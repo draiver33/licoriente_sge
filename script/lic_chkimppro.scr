@@ -1,0 +1,6 @@
+FUNC MAIN(cCodSuc,cTipDoc,cCliCod,cDocNum)
+          
+  LOCAL nImpPro
+  nImpPro:=SQLGET("DPMOVINV","SUM(MOV_IMPPRO)","MOV_CODSUC"+GetWhere("=",cCodSuc)+ "AND MOV_TIPDOC"+GetWhere("=",cTipDoc)+ "AND MOV_CODCTA"+GetWhere("=",cCliCod)+ "AND MOV_DOCUME"+GetWhere("=",cDocNum))
+
+RETURN nImpPro

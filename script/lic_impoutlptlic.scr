@@ -1,0 +1,317 @@
+// "NAME": "lic_impoutlptlic"
+// "DESCRIPTION": "Imprimir Documento en LPT - FORMA LIBRE LICOR"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI","DPMOVINV"]
+// "VERSION": "2023.06.23"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cDocSuc,cDocTip,cDocCod,nDocNum,lScreen)
+  LOCAL oTable,aData:={},I,J,cTipDoc,nLineas,nValCam:=0,cValCam:="",cHisMon:="",aLpt:={}
+  LOCAL cSql,cNombre,cCedula,cDir1,cDir2,cVendedor,cMemo:="",cLPT:=oDp:cLptPort,cOutLpt:=oDp:cLptPort //cLPT debe ser Igual al Puerto cOutLPT
+  LOCAL cComercial,cTelefono,nPorDes,cUndMed,nCantid,nPorIva,nTotUnd:=0,nTotBot:=0,nTotCaj:=0,nTotLit:=0,nUndTot,nLitros:=0
+  LOCAL cEntrega,lOk:=.T.,lTest:=.F.,lImpres,nItems:=06,lRound:=.F.,dFchImp
+
+  DEFAULT cDocSuc:=oDp:cSucursal,;
+          cDocTip:="FAV"        ,;
+          cDocCod:=STRZERO(1,10),;
+          nDocNum:=STRZERO(1,10),;
+          lScreen:=.T.
+
+    IF cLPT$cOutLpt .AND. !ISPRINTER()
+      MensajeErr("ERROR EN LA IMPRESORA "+cOutLpt+CRLF+CRLF+;
+                 "1- Está Conectada y Encedida?"+CRLF+CRLF+;
+                 "2- En Pausa o Falta Papel?","Impresora Fuera de Linea")
+      RETURN .F.
+    ENDIF
+
+// ?"lscreen",lscreen
+
+   dFchImp:=SQLGET("DPDOCCLI","DOC_FCHIMP","DOC_CODSUC"+GetWhere("=",cDocSuc)+" AND "+;
+                                               "DOC_TIPDOC"+GetWhere("=",cDocTip)+" AND "+;
+                                               "DOC_CODIGO"+GetWhere("=",cDocCod)+" AND "+;
+                                               "DOC_NUMERO"+GetWhere("=",nDocNum)+" AND "+;
+                                               "DOC_TIPTRA"+GetWhere("=","D"    )+" AND "+;
+                                               "DOC_ACT=1")
+
+
+
+  // ?DFCHIMP,dFchImp=CTOD("")
+
+
+// Validamos que el Documento NO este Anulado o Impreso
+    lImpres:=IIF(dFchImp=CTOD(""),.F.,.T.)
+    IF lImpres .AND. !lScreen
+      MensajeErr("Documento "+cDocTip+" Numero:"+nDocNum+" Fue Impreso o Anulado","Revise el Documento")
+      RETURN .F.
+    ENDIF
+
+IF lTest
+cDocTip:="FAV"
+cDocCod:="0000607822"
+nDocNum:="0000003270"
+
+//CHR(15) condensado on
+//CHR(18) condensado off
+//CHR(27)+CHR(69) negritas on
+//CHR(27)+CHR(70) negritas off
+
+ENDIF
+
+//Consulta para el Encabezado y Pie de Pagina
+    cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_CODVEN,DOC_NETO,"+;
+          "DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_CONDIC,DOC_FCHVEN,DOC_HORA,DOC_IMPOTR,DOC_VALCAM,"+;
+          "DOC_USUARI,DOC_BASNET,DOC_MTOIVA,DOC_MTOEXE,DOC_ASODOC,DOC_FACAFE,DOC_NUMFIS,DOC_CODSUC,"+;
+          "CLI_NOMBRE,CLI_RIF,CLI_OBS1,CLI_MARCA,"+;
+          "CONCAT(TRIM(CLI_DIR1),' ',TRIM(CLI_DIR2)) AS CLI_DIR1,"+;
+          "CONCAT(TRIM(CLI_DIR3),' ',TRIM(CLI_DIR4)) AS CLI_REF1,"+;
+          "CONCAT(TRIM(CLI_TEL1),' ',TRIM(CLI_CELUL1)) AS CLI_TEL1,"+;
+          "CCG_NOMBRE,CCG_RIF,CONCAT(TRIM(CCG_DIR1),' ',TRIM(CCG_DIR2)) AS CCG_DIR1,"+;
+          "CONCAT(TRIM(CCG_TEL1)) AS CCG_TEL1,"+;
+          ""+;
+          "VEN_CODIGO,VEN_NOMBRE "+;
+          "FROM DPDOCCLI "+;
+          "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+          "LEFT  JOIN DPCLIENTESCERO ON CCG_CODSUC=DOC_CODSUC AND CCG_TIPDOC=DOC_TIPDOC AND CCG_NUMDOC=DOC_NUMERO "+;
+          "INNER JOIN DPVENDEDOR ON VEN_CODIGO=CLI_CODVEN "+;
+          "WHERE DOC_CODSUC"+GetWhere("=",cDocSuc)+;
+          " AND DOC_TIPDOC "+GetWhere("=",cDocTip)+;
+          " AND DOC_CODIGO "+GetWhere("=",cDocCod)+;
+          " AND DOC_NUMERO "+GetWhere("=",nDocNum)+;
+          " AND DOC_ACT = 1 AND DOC_TIPTRA='D'"
+
+    oTable:=OpenTable(cSql,.T.)
+//oTable:Browse()
+
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("Hay un ERROR en los Datos del Cliente","Revisar Datos")
+      RETURN NIL
+    ENDIF
+
+    IF cDocCod="0000000000"
+      cNombre=oTable:CCG_NOMBRE
+      cComercial=oTable:CCG_NOMBRE
+      cCedula=oTable:CCG_RIF
+      cDir1=oTable:CCG_DIR1
+      cDir2=" "
+      cEntrega=oTable:CCG_DIR1
+      cTelefono=oTable:CCG_TEL1
+    ELSE
+      cNombre=oTable:CLI_NOMBRE
+      cComercial=oTable:CLI_MARCA
+      cCedula=oTable:CLI_RIF
+      cDir1=SUBSTR(oTable:CLI_DIR1, 1, 74)
+      cDir2=SUBSTR(oTable:CLI_DIR1, 75, 148)
+      cEntrega=oTable:CLI_REF1
+      cTelefono=oTable:CLI_TEL1
+    ENDIF
+
+    IF oTable:DOC_TIPDOC='FAV'
+      cTipDoc:="Factura Guia de Licor: "
+    ELSE
+      cTipDoc:="Nota de Credito Nro: "
+    ENDIF
+
+    cVendedor:=PADR(oTable:VEN_CODIGO,6)+"/"+PADR(oTable:VEN_NOMBRE,50)
+
+    //Dividir Neto entre Valor Cambiario
+    nValCam=0
+    cValCam=TRANSFORM((oTable:DOC_NETO/oTable:DOC_VALCAM),"@0")
+
+    oTable:GoTop()
+
+//           "  "+SPACE(75)+CHR(18)+CHR(27)+CHR(69)+cTipDoc+nDocNum+CHR(27)+CHR(70)+CHR(15)+CRLF+;
+
+**** ENCABEZADO
+    cMemo:="  "+CHR(15)+CRLF+;
+           "  "+CRLF+;
+           "  "+SPACE(98)+cTipDoc+nDocNum+CRLF+;
+           "  "+"Datos Fiscales"+SPACE(65)+" |Datos de Factura"+CRLF+;
+           "  "+PADR("RIF/CI: "+cCedula,28)+SPACE(51)+" |Fecha Emision: "+DTOC(oTable:DOC_FECHA)+"      "+PADR("Vendedor: "+cVendedor,45)+CRLF+;
+           "  "+PADR(cNombre,67)+"("+PADR(oTable:DOC_CODIGO,10)+")"+PADR(" |Condicion: "+oTable:DOC_CONDIC,33)+"Fecha de Vencimiento: "+DTOC(oTable:DOC_FECHA)+CRLF+;
+           "  "+PADR(cDir1,79)+" |Datos de Entrega"+CRLF+;
+           "  "+PADR(cDir2,79)+" |"+PADR(cComercial,68)+CRLF+;
+           "  "+PADR("Telf.:"+cTelefono,29)+PADR("Licencia Numero:"+oTable:CLI_OBS1,30)+PADR("Ref."+cValCam,20)+" |"+PADR(cEntrega,74)+CRLF+;
+           "  "+REPLICATE("-",155)+"  "+CRLF+;
+           "  "+"Caja   Bot    Und.  Grado  Cap.  Litros  Org. Codigo    Descripcion del Producto"+SPACE(25)+"Precio Neto   Imp.Nac.    %IVA"+SPACE(10)+"Total Neto "+CRLF+;
+           "  "+REPLICATE("-",155)+"  "
+
+
+**** CONTENIDO
+//Consulta para el Detalle del Documento
+
+    aData:=ASQL("SELECT INV_CODIGO,INV_DESCRI,INV_GRADOS,INV_CAPACI,INV_MESGAR,INV_PVPORG,INV_IMPPVP,"+;
+                "MOV_UNDMED,MOV_CANTID,MOV_TOTAL,MOV_DESCUE,MOV_PRECIO,MOV_IVA,MOV_IMPOTR,MOV_ITEM,MOV_CXUND,MOV_TIPIVA "+;
+                "FROM DPMOVINV "+;
+                "INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+                " WHERE MOV_CODSUC"+GetWhere("=",cDocSuc)+;
+                "   AND MOV_TIPDOC"+GetWhere("=",cDocTip)+;
+                "   AND MOV_CODCTA"+GetWhere("=",cDocCod)+;
+                "   AND MOV_DOCUME"+GetWhere("=",nDocNum)+;
+                "   AND MOV_TIPO  ='I' AND MOV_INVACT = 1")
+
+
+ // ??CLPCOPY(ODP:CSQL)
+//ViewArray(aData)
+
+    FOR  I=1 TO LEN(aData)
+      cUndMed:=aData[I,8]
+      nCantid:=ROUND(aData[I,9],0)
+      nPorIva:=ROUND(aData[I,13],1)
+      nUndTot:=ROUND(aData[I,9]*aData[I,16],0)
+      nLitros:=ROUND(aData[I,4]*aData[I,9]*aData[I,16],2)
+      
+      cMemo:=cMemo+;
+        IIF(Empty(cMemo),"",CRLF)+"   "+;
+        IIF(cUndMed='Caj',DECIMAL(PADR(nCantid,8)),"-    ")+;   //CAJ
+        IIF(cUndMed='Bot',DECIMAL(PADR(nCantid,8)),"-    ")+;   //BOT
+        PADR(nUndTot,6)+;                                       //UND
+        PADR(aData[I,3],4)+"   "+;                              //GRADOS
+        DECIMAL(PADR(aData[I,4],6))+;                           //CAPACIDAD
+        " "+DECIMAL(PADR(nLitros,6))+"  N   "+;                 //LITROS
+        PADL(aData[I,1],10)+;                                   //CODIGO
+        PADL(aData[I,2],43)+;                                   //DESCRIPCION
+        DECIMAL(TRAN(aData[I,12],"99,999,999,999.99"))+;        //PRECIO   X UNIDAD
+        DECIMAL(TRAN(aData[I,14],"9,999,999.99"))+;             //IMPUESTO X UNIDAD
+        "   "+PADR(aData[I,13],6)+;                             //TIPO DE IMPUESTO
+        DECIMAL(TRAN(aData[I,10],"999,999,999,999.99"))         //MONTO TOTAL
+
+
+//DECIMAL(TRAN(aData[I,11],"999.99"))+"%"+;                //% DESCUENTO
+
+//Acumula para Totales de Producto
+        nTotCaj=IIF(cUndMed='Caj',nTotCaj+nCantid,nTotCaj)      //TOTAL CAJ
+        nTotBot=IIF(cUndMed='Bot',nTotBot+nCantid,nTotBot)      //TOTAL BOT
+        nTotLit=(aData[I,4]*aData[I,9]*aData[I,16])+nTotLit     //TOTAL LITROS
+        NTotMto=aData[I,12]*nCantid
+     
+    NEXT I
+
+
+// Bloque de Ajuste de Pagina y Cantidad de Items Permitidos
+    nLineas:=nItems-LEN(aData)
+
+
+
+    IF nLineas < 0
+      MensajeErr("ERROR DE VALIDACION DE ITEMS"+CRLF+;
+                 "   ( "+cTipDoc+nDocNum+" ) "+CRLF+CRLF+;
+                 "Excede la Cantidad Permitida +"+ALLTRIM(STR(nLineas*-1)),+;
+                 "Maximo de Items: "+ALLTRIM(STR(nItems)))
+      RETURN .F.
+    ENDIF  
+   
+    FOR J=1 TO nLineas
+      cMemo:=cMemo+CRLF
+    NEXT J
+
+
+
+
+*** PIE DE PAGINA
+
+          //SPACE(119)+"MONTO GRAVABLE :  "+DECIMAL(TRAN(oTable:DOC_BASNET-oTable:DOC_MTOEXE,"9,999,999,999,999.99"))+CRLF+;
+
+    cMemo:=cMemo+CRLF+;
+           "  "+REPLICATE("-",155)+"  "+CRLF+;
+           SPACE(3)+"TOTALES:"+;
+           " | CAJAS:"+DECIMAL(TRAN(nTotCaj,"9,999,999"))+;
+           " | BOTELLAS:"+DECIMAL(TRAN(nTotBot,"999,999"))+;
+           " | LITROS:"+DECIMAL(TRAN(nTotLit,"999,999.99"))+;
+           SPACE(51)+"MONTO EXENTO   :  "+DECIMAL(TRAN(oTable:DOC_MTOEXE,"9,999,999,999,999.99"))+CRLF+;
+           SPACE(80)+"VALOR REF. "+DECIMAL(TRAN(DIV(oTable:DOC_NETO,oTable:DOC_VALCAM),"9,999,999.99"))+SPACE(16)+"MONTO GRAVABLE :  "+DECIMAL(TRAN(oTable:DOC_BASNET-oTable:DOC_MTOEXE,"9,999,999,999,999.99"))+CRLF+;
+           "   Chofer Designado "+SPACE(20)+"Recibe Conforme "+SPACE(26)+"REVISE SU MERCANCIA AL"+SPACE(15)+"TOTAL IVA (16%):  "+DECIMAL(TRAN(oTable:DOC_MTOIVA,"9,999,999,999,999.99"))+CRLF+;
+           "   Nombre:"+SPACE(30)+"Nombre:"+SPACE(35)+"MOMENTO DE RECIBIR."+SPACE(18)+"IMP.NAC LICORES:  "+DECIMAL(TRAN(oTable:DOC_IMPOTR,"9,999,999,999,999.99"))+CRLF+;
+           "   C.I.  :"+SPACE(30)+"C.I.  :"+SPACE(35)+"NO SE ACEPTARAN RECLAMOS"+SPACE(13)+"DESCUENTO      :  "+DECIMAL(TRAN(oTable:DOC_DCTO,  "9,999,999,999,999.99"))+CRLF+;
+           SPACE(82)+"POSTERIORES"+SPACE(26)+"TOTAL          :  "+DECIMAL(TRAN(oTable:DOC_NETO,  "9,999,999,999,999.99"))+CRLF+;
+           "   El monto pagado en Divisas, genera percepción del 3% de IGTF según providencia del SENIAT SNAT/2022/000013 de fecha 03/03/2022"+;
+           CRLF+CRLF+CRLF+CRLF+CRLF+CRLF+CRLF+CHR(18)
+
+*** CUADRO DE DIALOGO O IMPRESION DIRECTA
+    IIF(lScreen,lOk:=PANTALLA(cMemo,cOutLpt,cTipDoc),lOk:=PRINTLPT(cMemo,cOutLpt))
+    //lOk Validamos que la Impresion se Interrumpa con Cerrar en Pantalla
+
+    oTable:End()
+
+RETURN lOk
+
+FUNCTION PANTALLA(cMemo,cOutLpt,cTipDoc)
+   LOCAL oFont,oFontB,oDlg,oBtn,oMemo,lCerrar:=.T.
+   LOCAL nTop:=100,nLeft:=10,nAncho:=1310,nAlto:=550,nClrPane1:=16774636,cTitulo:="Licores "+cTipDoc+oTable:DOC_NUMERO
+
+   DEFINE FONT oFont   NAME "Courier New" SIZE 0, -14 BOLD
+   DEFINE FONT oFontB  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DEFINE DIALOG oDlg TITLE cTitulo;
+                 COLOR NIL, 16773862
+
+   @ 00,00 GET oMemo  VAR cMemo;
+           MEMO SIZE 80,80;
+           READONLY;
+           FONT oFont
+
+  // @ 13.50,45 BUTTON oBtn PROMPT " Imprimir ";
+           FONT oFontB;
+           SIZE 40,14 WHEN !lImpres;
+           ACTION (MsgRun("Imprimiendo","Por Favor Espere",{||lCerrar:=PRINTLPT(cMemo,cOutLpt)}),oDlg:End())
+
+   @ 13.50,75 BUTTON " Cerrar ";
+           FONT oFontB;
+           SIZE 40,14;
+           ACTION (lCerrar:=.F.,oDlg:End())
+
+   ACTIVATE DIALOG oDlg ON INIT (oDlg:Move(nTop,nLeft,nAncho,nAlto,.T.),;
+                                 oMemo:SetSize(nAncho-10,nAlto-70,.T.),;
+                                 oMemo:SetColor(NIL,12713983),;
+                                 DPFOCUS(oBtn),.F.)
+
+RETURN lCerrar
+
+FUNCTION PRINTLPT(cMemo,cOutLpt)
+  LOCAL lPrinter:=.T.,lResult
+
+    IF cLPT$cOutLpt .AND. !ISPRINTER()
+      MensajeErr("ERROR EN EL PROCESO DE IMPRESION A "+cOutLpt+CRLF+CRLF+;
+                 "1- Está Conectada y Encedida?"+CRLF+CRLF+;
+                 "2- En Pausa o Falta Papel?","Impresora Fuera de Linea")
+      RETURN .F.
+    ENDIF
+
+    lResult:=Set(24,cOutLpt,.T.) //Validamos el Error DPXBASE de por Falla en la Impresion
+
+    Set(24,cOutLpt,.T. )
+    Set(23,"ON" )
+
+    cMemo:=ANSITOOEM(cMemo)
+    QOut(cMemo)
+
+    Set(23,"OFF" )
+    Set PRINT OFF
+    Set PRINT TO
+
+    IF VALTYPE(lResult) = "L"
+      //? VALTYPE(lResult),"Tipo Logico, error de impresion"
+      lPrinter:=.F.  
+    ELSE
+      SqlUpdate("DPDOCCLI","DOC_IMPRES",.T.,"DOC_TIPTRA='D' AND "+;
+                                            "DOC_CODSUC"+GetWhere("=",oTable:DOC_CODSUC)+" AND "+;
+                                            "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                            "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                                            "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO))
+      SqlUpdate("DPDOCCLI","DOC_FCHIMP",oDp:dFecha,"DOC_TIPTRA='D' AND "+;
+                                            "DOC_CODSUC"+GetWhere("=",oTable:DOC_CODSUC)+" AND "+;
+                                            "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                            "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                                            "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO))
+    ENDIF
+
+RETURN lPrinter
+
+FUNCTION DECIMAL(cTexto)
+  cTexto:=strtran(cTexto,",","-")
+  cTexto:=strtran(cTexto,".",",")
+  cTexto:=strtran(cTexto,"-",".")
+RETURN cTexto
+//EOF()

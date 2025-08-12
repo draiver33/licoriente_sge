@@ -1,0 +1,735 @@
+// Programa   : BRW_SEVADU1
+// Fecha/Hora : 13/06/2017 14:57:08
+// Propósito  : "VENTAS_SEVADU"
+// Creado Por : Automáticamente por BRWMAKER
+// Llamado por: <DPXBASE>
+// Aplicación : Gerencia 
+// Tabla      : <TABLA>
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cWhere,cCodSuc,nPeriodo,dDesde,dHasta,cTitle)
+   LOCAL aData,aFechas,cFileMem:="USER\BRW_SEVADU1.MEM",V_nPeriodo:=4,cCodPar
+   LOCAL V_dDesde:=CTOD(""),V_dHasta:=CTOD("")
+   LOCAL cServer:=oDp:cRunServer
+   LOCAL lConectar:=.F.
+
+   oDp:cRunServer:=NIL
+
+   IF !Empty(cServer)
+
+     MsgRun("Conectando con Servidor "+cServer+" ["+ALLTRIM(SQLGET("DPSERVERBD","SBD_DOMINI","SBD_CODIGO"+GetWhere("=",cServer)))+"]",;
+            "Por Favor Espere",{||lConectar:=EJECUTAR("DPSERVERDBOPEN",cServer)})
+
+     IF !lConectar
+        RETURN .F.
+     ENDIF
+
+   ENDIF 
+
+
+   cTitle:="Ventas_SEVADU" +IF(Empty(cTitle),"",cTitle)
+
+   oDp:oFrm:=NIL
+
+   IF FILE(cFileMem) .AND. nPeriodo=NIL
+      RESTORE FROM (cFileMem) ADDI
+      nPeriodo:=V_nPeriodo
+   ENDIF
+
+   DEFAULT cCodSuc :=oDp:cSucursal,;
+           nPeriodo:=4 
+
+
+   // Obtiene el Código del Parámetro
+
+
+
+   IF !Empty(cWhere)
+ 
+      cCodPar:=ATAIL(_VECTOR(cWhere,"="))
+ 
+      IF TYPE(cCodPar)="C"
+        cCodPar:=SUBS(cCodPar,2,LEN(cCodPar))
+        cCodPar:=LEFT(cCodPar,LEN(cCodPar)-1)
+      ENDIF
+
+   ENDIF
+
+   IF .T. .OR. (!nPeriodo=10 .OR. (Empty(dDesde) .OR. Empty(dhasta)))
+
+       aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+       dDesde :=aFechas[1]
+       dHasta :=aFechas[2]
+
+   ENDIF
+
+   IF .F.
+
+      IF nPeriodo=10
+        dDesde :=V_dDesde
+        dHasta :=V_dHasta
+      ELSE
+        aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+        dDesde :=aFechas[1]
+        dHasta :=aFechas[2]
+      ENDIF
+
+     aData :=LEERDATA(HACERWHERE(dDesde,dHasta,cWhere),NIL,cServer)
+
+
+   ELSEIF (.T.)
+
+     aData :=LEERDATA(HACERWHERE(dDesde,dHasta,cWhere),NIL,cServer)
+
+   ENDIF
+
+   IF Empty(aData)
+      MensajeErr("no hay "+cTitle,"Información no Encontrada")
+      RETURN .F.
+   ENDIF
+
+   ViewData(aData,cTitle,oDp:cWhere)
+
+   oDp:oFrm:=oSEVADU1
+            
+RETURN .T. 
+
+
+FUNCTION ViewData(aData,cTitle,cWhere_)
+   LOCAL oBrw,oCol,aTotal:=ATOTALES(aData)
+   LOCAL oFont,oFontB
+   LOCAL aPeriodos:=ACLONE(oDp:aPeriodos)
+
+
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont 
+   DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DPEDIT():New(cTitle,"BRW_SEVADU1.EDT","oSEVADU1",.F.)
+
+   oSEVADU1:CreateWindow(NIL,NIL,NIL,550,1100)
+
+   oSEVADU1:cCodSuc  :=cCodSuc
+   oSEVADU1:lMsgBar  :=.F.
+   oSEVADU1:cPeriodo :=aPeriodos[nPeriodo]
+   oSEVADU1:cCodSuc  :=cCodSuc
+   oSEVADU1:nPeriodo :=nPeriodo
+   oSEVADU1:cNombre  :=""
+   oSEVADU1:dDesde   :=dDesde
+   oSEVADU1:cServer  :=cServer
+   oSEVADU1:dHasta   :=dHasta
+   oSEVADU1:cWhere   :=cWhere
+   oSEVADU1:cWhere_  :=cWhere_
+   oSEVADU1:cWhereQry:=""
+   oSEVADU1:cSql     :=oDp:cSql
+   oSEVADU1:oWhere   :=TWHERE():New(oSEVADU1)
+   oSEVADU1:cCodPar  :=cCodPar // Código del Parámetro
+
+
+   oSEVADU1:oBrw:=TXBrowse():New( oSEVADU1:oDlg )
+   oSEVADU1:oBrw:SetArray( aData, .F. )
+   oSEVADU1:oBrw:SetFont(oFont)
+
+   oSEVADU1:oBrw:lFooter     := .T.
+   oSEVADU1:oBrw:lHScroll    := .F.
+   oSEVADU1:oBrw:nHeaderLines:= 1
+   oSEVADU1:oBrw:nDataLines  := 1
+   oSEVADU1:oBrw:nFooterLines:= 1
+
+   oSEVADU1:aData            :=ACLONE(aData)
+
+   AEVAL(oSEVADU1:oBrw:aCols,{|oCol|oCol:oHeaderFont:=oFontB})
+
+   
+
+  oCol:=oSEVADU1:oBrw:aCols[1]
+  oCol:cHeader      :='DUSA_CODIGO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 65
+
+  oCol:=oSEVADU1:oBrw:aCols[2]
+  oCol:cHeader      :='CLIENTE_CODIGO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 75
+
+  oCol:=oSEVADU1:oBrw:aCols[3]
+  oCol:cHeader      :='CLIENTE_NOMBRE'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 450
+
+  oCol:=oSEVADU1:oBrw:aCols[4]
+  oCol:cHeader      :='CLIENTE_ZONA'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 120
+
+  oCol:=oSEVADU1:oBrw:aCols[5]
+  oCol:cHeader      :='CLIENTE_CIUDAD'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 120
+
+  oCol:=oSEVADU1:oBrw:aCols[6]
+  oCol:cHeader      :='PRODUCTO_CODIGO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 70
+
+  oCol:=oSEVADU1:oBrw:aCols[7]
+  oCol:cHeader      :='PRODUCTO_NOMBRE'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 140
+
+  oCol:=oSEVADU1:oBrw:aCols[8]
+  oCol:cHeader      :='UNIDAD_MEDIDA'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 50
+
+  oCol:=oSEVADU1:oBrw:aCols[9]
+  oCol:cHeader      :='CANTIDAD'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 60
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oSEVADU1:oBrw:aArrayData[oSEVADU1:oBrw:nArrayAt,9],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[9],'999,999,999.99')
+
+
+  oCol:=oSEVADU1:oBrw:aCols[10]
+  oCol:cHeader      :='MARCA_ALIADO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+
+  oCol:=oSEVADU1:oBrw:aCols[11]
+  oCol:cHeader      :='ESPECIE_PRODUCTO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+
+  oCol:=oSEVADU1:oBrw:aCols[12]
+  oCol:cHeader      :='FECHA_FACTURA'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 70
+
+  oCol:=oSEVADU1:oBrw:aCols[13]
+  oCol:cHeader      :='NOMBRE_VENDEDOR'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 280
+
+  oCol:=oSEVADU1:oBrw:aCols[14]
+  oCol:cHeader      :='NUMERO_FACTURA'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+
+  oCol:=oSEVADU1:oBrw:aCols[15]
+  oCol:cHeader      :='SEGMENTACION'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 48
+
+  oCol:=oSEVADU1:oBrw:aCols[16]
+  oCol:cHeader      :='CLIENTE_TIPO'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 48
+
+  oCol:=oSEVADU1:oBrw:aCols[17]
+  oCol:cHeader      :='RUTA_DISTRIBUCION'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 160
+
+  oCol:=oSEVADU1:oBrw:aCols[18]
+  oCol:cHeader      :='NOMBRE_SUPERVIDOR'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 104
+
+  oCol:=oSEVADU1:oBrw:aCols[19]
+  oCol:cHeader      :='PRECIO_PVP'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oSEVADU1:oBrw:aArrayData[oSEVADU1:oBrw:nArrayAt,19],FDP(nMonto,'999,999,999.99')}
+  oCol:cFooter      :=FDP(aTotal[19],'999,999,999.99')
+
+  oCol:=oSEVADU1:oBrw:aCols[20]
+  oCol:cHeader      :='TIPO_DOC'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oSEVADU1:oBrw:aArrayData ) } 
+  oCol:nWidth       := 40
+
+   oSEVADU1:oBrw:aCols[1]:cFooter:=" #"+LSTR(LEN(aData))
+
+   oSEVADU1:oBrw:bClrStd               := {|oBrw,nClrText,aData|oBrw:=oSEVADU1:oBrw,aData:=oBrw:aArrayData[oBrw:nArrayAt],;
+                                           nClrText:=0,;
+                                          {nClrText,iif( oBrw:nArrayAt%2=0, 15790320, 14671839 ) } }
+
+   oSEVADU1:oBrw:bClrHeader            := {|| {0,14671839 }}
+   oSEVADU1:oBrw:bClrFooter            := {|| {0,14671839 }}
+
+
+   oSEVADU1:oBrw:bLDblClick:={|oBrw|oSEVADU1:oRep:=oSEVADU1:RUNCLICK() }
+
+   oSEVADU1:oBrw:bChange:={||oSEVADU1:BRWCHANGE()}
+   oSEVADU1:oBrw:CreateFromCode()
+
+   oSEVADU1:Activate({||oSEVADU1:ViewDatBar(oSEVADU1)})
+
+RETURN .T.
+
+// Barra de Botones
+FUNCTION ViewDatBar(oSEVADU1)
+   LOCAL oCursor,oBar,oBtn,oFont,oCol
+   LOCAL oDlg:=oSEVADU1:oDlg
+   LOCAL nLin:=0
+
+   oSEVADU1:oBrw:GoBottom(.T.)
+   oSEVADU1:oBrw:Refresh(.T.)
+
+   IF !File("FORMS\BRW_SEVADU1.EDT")
+     oSEVADU1:oBrw:Move(44,0,1080,460)
+   ENDIF
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+
+   IF .F. .AND. Empty(oSEVADU1:cServer)
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\VIEW.BMP";
+            ACTION EJECUTAR("BRWRUNLINK",oSEVADU1:oBrw,oSEVADU1:cSql)
+
+     oBtn:cToolTip:="Consultar Vinculos"
+   ENDIF
+
+   IF Empty(oSEVADU1:cServer) .AND. !Empty(SQLGET("DPBRWLNK","EBR_CODIGO","EBR_CODIGO"+GetWhere("=","SEVADU1")))
+         DEFINE BUTTON oBtn;
+         OF oBar;
+         NOBORDER;
+         FONT oFont;
+         FILENAME "BITMAPS\XBROWSE.BMP";
+         ACTION EJECUTAR("BRWRUNBRWLINK",oSEVADU1:oBrw,"SEVADU1",oSEVADU1:cSql,oSEVADU1:nPeriodo,oSEVADU1:dDesde,oSEVADU1:dHasta)
+
+         oBtn:cToolTip:="Ejecutar Browse Vinculado(s)"
+
+         oSEVADU1:oBtnRun:=oBtn
+
+         oSEVADU1:oBrw:bLDblClick:={||EVAL(oSEVADU1:oBtnRun:bAction) }
+   ENDIF
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XFIND.BMP";
+          ACTION EJECUTAR("BRWSETFIND",oSEVADU1:oBrw)
+
+   oBtn:cToolTip:="Buscar"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\FILTRAR.BMP";
+          ACTION EJECUTAR("BRWSETFILTER",oSEVADU1:oBrw)
+
+   oBtn:cToolTip:="Filtrar Registros"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\OPTIONS.BMP",NIL,"BITMAPS\OPTIONSG.BMP";
+          ACTION EJECUTAR("BRWSETOPTIONS",oSEVADU1:oBrw);
+          WHEN LEN(oSEVADU1:oBrw:aArrayData)>1
+
+   oBtn:cToolTip:="Filtrar según Valores Comunes"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\REFRESH.BMP";
+          ACTION oSEVADU1:BRWREFRESCAR()
+
+   oBtn:cToolTip:="Refrescar"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\CRYSTAL.BMP";
+          ACTION EJECUTAR("BRWTODBF",oSEVADU1)
+
+   oBtn:cToolTip:="Visualizar Mediante Crystal Report"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\EXCEL.BMP";
+          ACTION (EJECUTAR("BRWTOEXCEL",oSEVADU1:oBrw,oSEVADU1:cTitle,oSEVADU1:cNombre))
+
+   oBtn:cToolTip:="Exportar hacia Excel"
+
+   oSEVADU1:oBtnXls:=oBtn
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\html.BMP";
+          ACTION (EJECUTAR("BRWTOHTML",oSEVADU1:oBrw))
+
+   oBtn:cToolTip:="Generar Archivo html"
+
+   oSEVADU1:oBtnHtml:=oBtn
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\PREVIEW.BMP";
+          ACTION (EJECUTAR("BRWPREVIEW",oSEVADU1:oBrw))
+
+   oBtn:cToolTip:="Previsualización"
+
+   oSEVADU1:oBtnPreview:=oBtn
+
+   IF ISSQLGET("DPREPORTES","REP_CODIGO","BRW_SEVADU1")
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XPRINT.BMP";
+            ACTION oSEVADU1:IMPRIMIR()
+
+      oBtn:cToolTip:="Imprimir"
+
+     oSEVADU1:oBtnPrint:=oBtn
+
+   ENDIF
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\QUERY.BMP";
+          ACTION oSEVADU1:BRWQUERY()
+
+   oBtn:cToolTip:="Imprimir"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xTOP.BMP";
+          ACTION (oSEVADU1:oBrw:GoTop(),oSEVADU1:oBrw:Setfocus())
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xSIG.BMP";
+          ACTION (oSEVADU1:oBrw:PageDown(),oSEVADU1:oBrw:Setfocus())
+
+  DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xANT.BMP";
+          ACTION (oSEVADU1:oBrw:PageUp(),oSEVADU1:oBrw:Setfocus())
+
+
+  DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xFIN.BMP";
+          ACTION (oSEVADU1:oBrw:GoBottom(),oSEVADU1:oBrw:Setfocus())
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oSEVADU1:Close()
+
+  oSEVADU1:oBrw:SetColor(0,15790320)
+
+  EVAL(oSEVADU1:oBrw:bChange)
+ 
+  oBar:SetColor(CLR_BLACK,15724527)
+
+  AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+  oSEVADU1:oBar:=oBar
+
+    nLin:=550
+
+  // Campo : Periodo
+  @ 10, nLin COMBOBOX oSEVADU1:oPeriodo  VAR oSEVADU1:cPeriodo ITEMS aPeriodos;
+                SIZE 100,NIL;
+                PIXEL;
+                OF oBar;
+                FONT oFont;
+                ON CHANGE oSEVADU1:LEEFECHAS()
+  ComboIni(oSEVADU1:oPeriodo )
+
+  @ 10, nLin+103 BUTTON oSEVADU1:oBtn PROMPT " < " SIZE 27,24;
+                 FONT oFont;
+                 PIXEL;
+                 OF oBar;
+                 ACTION (EJECUTAR("PERIODOMAS",oSEVADU1:oPeriodo:nAt,oSEVADU1:oDesde,oSEVADU1:oHasta,-1),;
+                         EVAL(oSEVADU1:oBtn:bAction))
+
+
+
+  @ 10, nLin+130 BUTTON oSEVADU1:oBtn PROMPT " > " SIZE 27,24;
+                 FONT oFont;
+                 PIXEL;
+                 OF oBar;
+                 ACTION (EJECUTAR("PERIODOMAS",oSEVADU1:oPeriodo:nAt,oSEVADU1:oDesde,oSEVADU1:oHasta,+1),;
+                         EVAL(oSEVADU1:oBtn:bAction))
+
+
+  @ 10, nLin+170 BMPGET oSEVADU1:oDesde  VAR oSEVADU1:dDesde;
+                PICTURE "99/99/9999";
+                PIXEL;
+                NAME "BITMAPS\Calendar.bmp";
+                ACTION LbxDate(oSEVADU1:oDesde ,oSEVADU1:dDesde);
+                SIZE 76,24;
+                OF   oBar;
+                WHEN oSEVADU1:oPeriodo:nAt=LEN(oSEVADU1:oPeriodo:aItems);
+                FONT oFont
+
+   oSEVADU1:oDesde:cToolTip:="F6: Calendario"
+
+  @ 10, nLin+252 BMPGET oSEVADU1:oHasta  VAR oSEVADU1:dHasta;
+                PICTURE "99/99/9999";
+                PIXEL;
+                NAME "BITMAPS\Calendar.bmp";
+                ACTION LbxDate(oSEVADU1:oHasta,oSEVADU1:dHasta);
+                SIZE 80,23;
+                WHEN oSEVADU1:oPeriodo:nAt=LEN(oSEVADU1:oPeriodo:aItems);
+                OF oBar;
+                FONT oFont
+
+   oSEVADU1:oHasta:cToolTip:="F6: Calendario"
+
+   @ 10, nLin+335 BUTTON oSEVADU1:oBtn PROMPT " > " SIZE 27,24;
+               FONT oFont;
+               OF oBar;
+               PIXEL;
+               WHEN oSEVADU1:oPeriodo:nAt=LEN(oSEVADU1:oPeriodo:aItems);
+               ACTION oSEVADU1:HACERWHERE(oSEVADU1:dDesde,oSEVADU1:dHasta,oSEVADU1:cWhere,.T.)
+
+
+
+
+RETURN .T.
+
+// Evento para presionar CLICK
+FUNCTION RUNCLICK()
+RETURN .T.
+
+// Imprimir
+FUNCTION IMPRIMIR()
+  LOCAL oRep,cWhere
+
+  oRep:=REPORTE("BRW_SEVADU1",cWhere)
+  oRep:cSql  :=oSEVADU1:cSql
+  oRep:cTitle:=oSEVADU1:cTitle
+
+RETURN .T.
+
+FUNCTION LEEFECHAS()
+  LOCAL nPeriodo:=oSEVADU1:oPeriodo:nAt,cWhere
+
+  oSEVADU1:nPeriodo:=nPeriodo
+
+  IF oSEVADU1:oPeriodo:nAt=LEN(oSEVADU1:oPeriodo:aItems)
+
+     oSEVADU1:oDesde:ForWhen(.T.)
+     oSEVADU1:oHasta:ForWhen(.T.)
+     oSEVADU1:oBtn  :ForWhen(.T.)
+
+     DPFOCUS(oSEVADU1:oDesde)
+
+  ELSE
+
+     oSEVADU1:aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+
+     oSEVADU1:oDesde:VarPut(oSEVADU1:aFechas[1] , .T. )
+     oSEVADU1:oHasta:VarPut(oSEVADU1:aFechas[2] , .T. )
+
+     oSEVADU1:dDesde:=oSEVADU1:aFechas[1]
+     oSEVADU1:dHasta:=oSEVADU1:aFechas[2]
+
+     cWhere:=oSEVADU1:HACERWHERE(oSEVADU1:dDesde,oSEVADU1:dHasta,oSEVADU1:cWhere,.T.)
+
+     oSEVADU1:LEERDATA(cWhere,oSEVADU1:oBrw,oSEVADU1:cServer)
+
+  ENDIF
+
+  oSEVADU1:SAVEPERIODO()
+
+RETURN .T.
+
+
+FUNCTION HACERWHERE(dDesde,dHasta,cWhere_,lRun)
+   LOCAL cWhere:=""
+
+   DEFAULT lRun:=.F.
+
+   IF !Empty(dDesde)
+       cWhere:=GetWhereAnd('DPDOCCLI.DOC_FECHA',dDesde,dHasta)
+   ELSE
+     IF !Empty(dHasta)
+       cWhere:=GetWhereAnd('DPDOCCLI.DOC_FECHA',dDesde,dHasta)
+     ENDIF
+   ENDIF
+
+
+   IF !Empty(cWhere_)
+      cWhere:=cWhere + IIF( Empty(cWhere),""," AND ") +cWhere_
+   ENDIF
+
+   IF lRun
+
+     IF !Empty(oSEVADU1:cWhereQry)
+       cWhere:=cWhere + oSEVADU1:cWhereQry
+     ENDIF
+
+     oSEVADU1:LEERDATA(cWhere,oSEVADU1:oBrw,oSEVADU1:cServer)
+
+   ENDIF
+RETURN cWhere
+
+
+FUNCTION LEERDATA(cWhere,oBrw,cServer)
+   LOCAL aData:={},aTotal:={},oCol,cSql,aLines:={}
+   LOCAL oDb
+
+   DEFAULT cWhere:=""
+
+   IF !Empty(cServer)
+
+     IF !EJECUTAR("DPSERVERDBOPEN",cServer)
+        RETURN .F.
+     ENDIF
+
+     oDb:=oDp:oDb
+
+   ENDIF
+
+
+   cSql:="SELECT '30930646' AS CODIGO_DUSA,CLI_CODIGO AS CLIENTE_CODIGO,CLI_NOMBRE AS CLIENTE_NOMBRE,"+;
+         "CLI_PAIS   AS CLIENTE_ZONA,CLI_MUNICI AS CLIENTE_CIUDAD,MOV_CODIGO AS CODIGO_PRODUCTO,"+;
+         "INV_DESCRI AS NOMBRE_PRODUCTO,"+;
+         "MOV_UNDMED AS UNIDAD_MEDIDA,"+;
+           "IF(MOV_CXUND=1,ROUND(MOV_CANTID/INV_MESGAR,2),MOV_CANTID)*MOV_FISICO*-1 AS CANTIDAD,"+;
+         "INV_CODMAR AS MARCA_ALIADO,"+;
+         "INV_GRUPO AS ESPECIE_PRODUCTO,DOC_FECHA AS FECHA_FACTURA,VEN_NOMBRE AS NOMBRE_VENDEDOR,"+;
+         "DOC_NUMERO AS NUMERO_FACTURA,CLI_ACTIVI AS SEGMENTACION,CLI_CODCLA AS CLIENTE_TIPO,"+;
+         "CLI_PARROQ AS RUTA_DISTRIBUCION,'SUPERVISOR' AS NOMBRE_SUPERVIDOR,MOV_PRECIO AS PRECIO_PVP,"+;
+         "DOC_TIPDOC AS TIPO_DOC "+; 
+         "FROM DPDOCCLI "+;  
+         "INNER JOIN DPCLIENTES ON CLI_CODIGO=DOC_CODIGO "+;  
+         "INNER JOIN DPMOVINV   ON MOV_DOCUME=DOC_NUMERO AND MOV_CODCTA=DOC_CODIGO AND MOV_TIPDOC=DOC_TIPDOC "+;  
+         "INNER JOIN DPINV      ON INV_CODIGO=MOV_CODIGO "+; 
+         "INNER JOIN DPVENDEDOR ON VEN_CODIGO=DOC_CODVEN "+; 
+         "WHERE "+cWhere+IIF(Empty(cWhere),""," AND ")+" DOC_TIPTRA='D' AND DOC_CXC<>0 AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON' OR DOC_TIPDOC='CRE' OR DOC_TIPDOC='DNE') "+;  
+         "AND DOC_ACT=1 AND DOC_CODSUC "+GetWhere("=",oDp:cSucursal)+" AND (DPINV.INV_CODMAR= '0000000002' OR DPINV.INV_CODMAR= '0000000003') "+;
+         " ORDER BY DOC_NUMERO,MOV_CODIGO ASC"
+
+   IF Empty(cWhere)
+     cSql:=STRTRAN(cSql,"<WHERE>","")
+   ELSE
+     cSql:=STRTRAN(cSql,"<WHERE>"," WHERE "+cWhere)
+   ENDIF
+
+//? CLPCOPY(cSql)
+
+   cSql:=EJECUTAR("WHERE_VAR",cSql)
+
+
+   aData:=ASQL(cSql,oDb)
+
+   oDp:cWhere:=cWhere
+
+
+   IF EMPTY(aData)
+      aData:=EJECUTAR("SQLARRAYEMPTY",cSql)
+   ENDIF
+
+   IF ValType(oBrw)="O"
+
+      oSEVADU1:cSql   :=cSql
+      oSEVADU1:cWhere_:=cWhere
+
+      aTotal:=ATOTALES(aData)
+
+      oBrw:aArrayData:=ACLONE(aData)
+      oBrw:nArrayAt  :=1
+      oBrw:nRowSel   :=1
+
+      
+      oCol:=oSEVADU1:oBrw:aCols[8]
+         oCol:cFooter      :=FDP(aTotal[8],'999,999,999.99')
+      oCol:=oSEVADU1:oBrw:aCols[18]
+         oCol:cFooter      :=FDP(aTotal[18],'999,999,999.99')
+
+      oSEVADU1:oBrw:aCols[1]:cFooter:=" #"+LSTR(LEN(aData))
+   
+      oBrw:Refresh(.T.)
+      AEVAL(oSEVADU1:oBar:aControls,{|o,n| o:ForWhen(.T.)})
+
+      oSEVADU1:SAVEPERIODO()
+
+   ENDIF
+
+RETURN aData
+
+
+FUNCTION SAVEPERIODO()
+  LOCAL cFileMem:="USER\BRW_SEVADU1.MEM",V_nPeriodo:=oSEVADU1:nPeriodo
+  LOCAL V_dDesde:=oSEVADU1:dDesde
+  LOCAL V_dHasta:=oSEVADU1:dHasta
+
+  SAVE TO (cFileMem) ALL LIKE "V_*"
+
+RETURN .T.
+
+// Permite Crear Filtros para las Búquedas
+FUNCTION BRWQUERY()
+     EJECUTAR("BRWQUERY",oSEVADU1)
+RETURN .T.
+
+// Ejecución Cambio de Linea 
+FUNCTION BRWCHANGE()
+RETURN NIL
+
+// Refrescar Browse
+FUNCTION BRWREFRESCAR()
+    LOCAL cWhere
+
+
+    IF Type("oSEVADU1")="O" .AND. oSEVADU1:oWnd:hWnd>0
+
+      cWhere:=" "+IIF(!Empty("oSEVADU1":cWhere_),"oSEVADU1":cWhere_,"oSEVADU1":cWhere)
+      cWhere:=STRTRAN(cWhere," WHERE ","")
+
+
+      oSEVADU1:LEERDATA(oSEVADU1:cWhere_,oSEVADU1:oBrw,oSEVADU1:cServer)
+      oSEVADU1:oWnd:Show()
+      oSEVADU1:oWnd:Maximize()
+
+    ENDIF
+
+RETURN NIL
+//EOF()

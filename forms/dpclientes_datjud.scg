@@ -1,0 +1,6 @@
+CLI_TIPPER	Figura Tributaria	COMBOBOX	C					T						F	F	F			T	
+CLI_RESIDE	Residente en el Pais	COMBOBOX	C					T						F	F	F		"Si"	T	
+CLI_ZONANL	Zona Comercial	COMBOBOX	C					T						F	F	F		"Nacional"	T	
+CLI_ACTECO	Actividad Económica Obtenida SENIAT	GET	C					T						F	F	F			T	
+CLI_CONTRI	Contribuyente de I.V.A.	COMBOBOX	C					T						F	F	F		"Si"	T	
+CLI_CONESP	Contribuyente especial	COMBOBOX	C					T						F	F	F			T		

@@ -1,0 +1,162 @@
+// "NAME": "dpdoccliposgra"
+// "DESCRIPTION": "Post-Grabar en DPDOCCLI"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN()
+  LOCAL cSerie,cWhere,nOption,lAutImp:=.F.,nAt,lIslr:=.F.
+
+    IF ValType(oDocCli:bPostRun)="C"
+      MACROEJE(oDocCli:bPostRun)
+    ENDIF
+
+    IF oDocCli:nOption=3
+      // Documentos Asociados
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+              "DOC_TIPAFE"+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+              "DOC_FACAFE"+GetWhere("=",oDocCli:DOC_CODIGO_)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO_)
+
+      SQLUPDATE("DPDOCCLI","DOC_FACAFE",oDocCli:DOC_NUMERO,cWhere)
+
+      cWhere:="MOV_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+              "MOV_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+              "MOV_CODCTA"+GetWhere("=",oDocCli:DOC_CODIGO_)+" AND "+;
+              "MOV_DOCUME"+GetWhere("=",oDocCli:DOC_NUMERO_)+" AND MOV_INVACT=1 AND MOV_APLORG='V' "
+
+      SQLUPDATE("DPMOVINV","MOV_FECHA",oDocCli:DOC_FECHA,cWhere)
+     
+      cWhere:="RTI_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+              "RTI_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+              "RTI_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO_)
+
+      SQLUPDATE("DPDOCCLIRTI","RTI_NUMERO",oDocCli:DOC_NUMERO,cWhere)
+
+      cWhere:="RXC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+              "RXC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+              "RXC_NUMDOC"+GetWhere("=",oDocCli:DOC_NUMERO_)
+
+      SQLUPDATE("DPDOCCLIISLR","RXC_DOCNUM",oDocCli:DOC_NUMERO,cWhere)
+
+
+      cWhere:="RXC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+              "RXC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+              "RXC_NUMDOC"+GetWhere("=",oDocCli:DOC_NUMERO_)
+
+
+      lIslr :=COUNT("DPDOCCLIISLR",cWhere)>0
+      IF lIslr
+        EJECUTAR("DPDOCISLR",oDocCli:DOC_CODSUC,;
+                             oDocCli:DOC_TIPDOC,;
+                             oDocCli:DOC_CODIGO,;
+                             oDocCli:DOC_NUMERO,;
+                             NIL , "V" , 0 , NIL)
+
+        oDoc:LoadData(3)
+        oGrid:Open() 
+        oGrid:BtnSave()
+        oGrid:Open()   
+      ENDIF
+    ENDIF
+
+    // Recalcular Neto
+
+    EJECUTAR("DPDOCCLIIMP",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,.T.,oDocCli:DOC_DCTO,oDocCli:DOC_RECARG,oDocCli:DOC_OTROS,"V")
+    //?oDp:nneto
+    oDocCli:oNeto:Refresh()
+
+
+    //Tarea Automatica Requiere Referencia
+    IF !Empty(oDocCli:cNumTar)
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO)+" AND "+;
+              "DOC_TIPTRA"+GetWhere("=","D")
+
+      SQLUPDATE("DPTAREASXEJEC",{"TXE_TABLA","TXE_TABWER"},;
+                                {"DPDOCCLI" ,cWhere      },;
+                                "TXE_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+                                "TXE_NUMERO"+GetWhere("=",oDocCli:cNumTar))
+
+    ENDIF
+  
+    oDocCli:oFocus:=oDocCli:oDOC_CODIGO
+    nOption       :=oDocCli:nOption
+
+    IF oDocCli:nOption<>1 .AND. !Empty(oDocCli:DOC_CBTNUM)
+      SQLDELETE("DPASIENTOS","MOC_NUMCBT"+GetWhere("=",oDocCli:DOC_CBTNUM_)+" AND "+;
+                             "MOC_FECHA "+GetWhere("=",oDocCli:DOC_FECHA_ )+" AND "+;
+                             "MOC_TIPO  "+GetWhere("=",oDocCli:DOC_TIPDOC_)+" AND "+;
+                             "MOC_DOCUME"+GetWhere("=",oDocCli:DOC_NUMERO_)+" AND "+;
+                             "MOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC_)+" AND "+;
+                             "MOC_ACTUAL"+GetWhere("=","N"                )+" AND "+;       
+                             "MOC_TIPTRA"+GetWhere("=","D"                )+" AND "+;
+                             "MOC_ORIGEN"+GetWhere("=","VTA"              )) 
+    ENDIF
+
+    IF (oDocCli:lPar_ConAut .AND. oDocCli:nPar_InvCon<>0) .OR. (oDocCli:nOption<>1 .AND. !Empty(oDocCli:DOC_CBTNUM))
+      MsgRun("Contabilizando Documento "+oDocCli:DOC_NUMERO ,"Por favor Espere",{||;
+               EJECUTAR("DPDOCCONTAB", NIL,oDocCli:DOC_CODSUC,;
+                                           oDocCli:DOC_TIPDOC,;
+                                           oDocCli:DOC_CODIGO,;
+                                           oDocCli:DOC_NUMERO,.T.,.F.) })
+
+    ENDIF
+
+
+
+    //Transacción InterEmpresa
+    IF oDocCli:DOC_TIPDOC="FAV" .AND. oDp:lInvConsol .AND. !Empty(oDp:cWhereExi)
+      MsgRun("Generando Documentos Inter"+GetFromVar("{oDp:xDPSUCURSAL}"),"Por Favor Espere",;
+            {||EJECUTAR("DPDOCINTERSUC",oDocCli:DOC_CODSUC, oDocCli:DOC_TIPDOC , oDocCli:DOC_CODIGO , oDocCli:DOC_NUMERO)})
+    ENDIF
+
+    // Procesar Cruce de Documentos de Forma Automatica
+   IF oDocCli:DOC_TIPDOC="CRE" .AND. oDp:lDocFacAfe
+     IF MsgYesNo("¿Desea Generar el Cruce Automatico?")
+       MsgRun("Aplicando Al Documento Afectado"+GetFromVar("{oDp:xDPSUCURSAL}"),"Por Favor Espere",;
+            {||EJECUTAR("erp_docfacafe",oDocCli:DOC_CODSUC, oDocCli:DOC_TIPDOC, oDocCli:DOC_CODIGO, oDocCli:DOC_NUMERO)})
+     ENDIF
+    ENDIF
+
+
+    DEFAULT oDocCli:lLimite:=.F.
+
+    // Se incluyó en Proforma 
+    IF oDocCli:lLimite .AND. oDocCli:nPar_CXC<>0
+      oDocCli:RECIBO()
+      RETURN .T.
+    ENDIF
+
+    // Al finalizar, Pagar e Imprimir (No presenta Menu)
+    //EJECUTAR("DPDOCCLIMNU",oDocCli:DOC_CODSUC , oDocCli:DOC_NUMERO , oDocCli:DOC_CODIGO , oDocCli:cTitle , oDocCli:DOC_TIPDOC , oDoc  )
+
+    IF oDocCli:lPar_AutoImp  .AND. oDocCli:nOption=1 
+      cSerie :=SQLGET("DPTIPDOCCLI"  ,"TDC_SERIEF,TDC_AUTIMP","TDC_TIPO"+GetWhere("=",oDocCli:DOC_TIPDOC))
+      lAutImp:=IF(Empty(oDp:aRow),.T.,oDp:aRow[2])
+   
+      IF !(ALLTRIM(cSerie)="BMC" .OR. "EPSON"=LEFT(cSerie,5) .OR. "BEMATECH"=ALLTRIM(cSerie) .OR. "SAMSUNG"$UPPER(cSerie) .OR. "ACLAS"$UPPER(cSerie) .OR. "OKIDATA"$UPPER(cSerie) .OR. "STAR"$UPPER(cSerie))
+        IF lAutImp
+          oDocCli:PRINTER()
+          // Se AutoEjecuta si es Salida por Impresora
+          IF (oDp:oGenRep:oRun:nOut=2 .OR. oDp:oGenRep:oRun:nOut=9)
+            oDp:oGenRep:Run()
+            oFrmRun:Close()
+            oDp:oGenRep:End()
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+
+    oDocCli:nOption:=0
+
+    IF oDocCli:nOption=1
+      Eval(oDocCli:aBtn[1,1]:bAction)
+    ENDIF
+
+RETURN .T.
+//EOF()

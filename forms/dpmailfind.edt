@@ -1,0 +1,6 @@
+TMDICHILD|1|0|0|661|561|15790320|0|1|1|Buscar Cliente desde Correo Devuelto|
+TMULTIGET|5|68|4|632|420|16777215|0|2|1||
+TSAY|5|47|4|268|16|15790320|0|3|1|Texto del Correo Devuelto|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

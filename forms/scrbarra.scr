@@ -1,0 +1,170 @@
+// Programa   : <cForm>
+// Fecha/Hora : <FECHA> <HORA>
+// Propósito  : Incluir/Modificar <cTable>
+// Creado Por : DpXbase
+// Llamado por: <cForm>.LBX
+// Aplicación : <cAplicacion>
+// Tabla      : <cTable>
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNCTION <cForm>(nOption,cCodigo)
+  LOCAL oBtn,oTable,oGet,oFont,oFontB,oFontG
+  LOCAL cTitle,cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  <LOCAL>
+
+  <EXCLUYE>
+
+  IF !ISRELEASE(<"GETRELEASE">,.T.)
+     RETURN .F.
+  ENDIF
+
+  DEFAULT cCodigo:="1234"
+
+  DEFAULT nOption:=1
+
+  DEFINE FONT oFont  NAME "Verdana" SIZE 0, -10 BOLD
+  DEFINE FONT oFontB NAME "Arial"   SIZE 0, -12 BOLD ITALIC
+  DEFINE FONT oFontG NAME "Arial"   SIZE 0, -11
+
+  nClrText:=10485760 // Color del texto
+
+  IF nOption=1 // Incluir
+    cSql     :=[SELECT * FROM <cTable> WHERE ]+BuildConcat("<cClave>")+GetWhere("=",cCodigo)+[]
+    cTitle   :=" Incluir {oDp:<cTable>}"
+  ELSE // Modificar o Consultar
+    cSql     :=[SELECT * FROM <cTable> WHERE ]+BuildConcat("<cClave>")+GetWhere("=",cCodigo)+[]
+    cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" <cTitle>"
+    cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" {oDp:<cTable>}"
+  ENDIF
+
+  oTable   :=OpenTable(cSql,"WHERE"$cSql) // nOption!=1)
+
+  IF nOption=1 .AND. oTable:RecCount()=0 // Genera Cursor Vacio
+     oTable:End()
+     cSql     :=[SELECT * FROM <cTable>]
+     oTable   :=OpenTable(cSql,.F.) // nOption!=1)
+  ENDIF
+
+  oTable:cPrimary:="PRIMARYKEY" // Clave de Validación de Registro
+
+  <cVar>:=DPEDIT():New(cTitle,"<cForm>.edt","<cVar>" , .F. )
+
+  <cVar>:nOption  :=nOption
+  <cVar>:SetTable( oTable , .F. ) // Asocia la tabla <cTabla> con el formulario <cVar>
+  <cVar>:SetScript()        // Asigna Funciones DpXbase como Metodos de <cVar>
+  <cVar>:SetDefault()       // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+  <cVar>:nClrPane:=oDp:nGris
+
+  IF <cVar>:nOption=1 // Incluir en caso de ser Incremental
+     // <cVar>:RepeatGet(NIL,"<cClave>") // Repetir Valores
+     <Repetir>
+     <Incremental>
+  ENDIF
+  //Tablas Relacionadas con los Controles del Formulario
+
+  <cVar>:CreateWindow()       // Presenta la Ventana
+
+  <VIEWTABLE>
+
+  <CAMPOS>
+
+
+  <cVar>:Activate({||<cVar>:ViewDatBar()})
+
+
+  STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+RETURN <cVar>
+
+/*
+// Barra de Botones
+*/
+FUNCTION ViewDatBar()
+   LOCAL oCursor,oBar,oBtn
+   LOCAL oDlg:=<cVar>:oDlg
+
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+
+
+   IF <cVar>:nOption=2 
+
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XSALIR.BMP";
+            ACTION (<cVar>:Close())
+
+     oBtn:cToolTip:="Salir"
+
+   ELSE
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XSAVE.BMP";
+            ACTION (<cVar>:Save())
+
+     oBtn:cToolTip:="Grabar"
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            FONT oFont;
+            NOBORDER;
+            FILENAME "BITMAPS\XCANCEL.BMP";
+            ACTION (<cVar>:Cancel()) CANCEL
+
+     oBtn:cToolTip:="Cancelar"
+
+   ENDIF
+
+   oBar:SetColor(CLR_BLACK,15724527)
+   AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+RETURN .T.
+
+
+/*
+// Carga de Datos, para Incluir
+*/
+FUNCTION LOAD()
+
+  IF <cVar>:nOption=1 // Incluir en caso de ser Incremental
+     <Repetir>
+     <Incremental>
+  ENDIF
+
+RETURN .T.
+/*
+// Ejecuta Cancelar
+*/
+FUNCTION CANCEL()
+RETURN .T.
+
+/*
+// Ejecución PreGrabar
+*/
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+  <PREGRABAR>
+
+RETURN lResp
+
+/*
+// Ejecución despues de Grabar
+*/
+FUNCTION POSTSAVE()
+RETURN .T.
+
+/*
+<LISTA>
+*/

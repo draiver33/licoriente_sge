@@ -1,0 +1,6 @@
+TMDICHILD|1|0|0|569|407|14215660|0|1|1|Exportar Tipos de Documentos |
+TCOMBOBOX|5|47|0|560|24|16777215|0|2|1||
+TXBROWSE|5|71|0|640|312|15790320|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Verdana",0,-12,.F.,0,.F.}

@@ -1,0 +1,192 @@
+// "NAME": "lic_docimplic"
+// "DESCRIPTION": "Determinar el IVA por cada Documento"
+// "CATEGORY": "Licores"
+// "DEPENDS": ["APLCOMv,"LIC_FACLICOR","LIC_DOCPROLOAD","LIC_TOTALDOC"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.02.16"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cTipDoc,cCodCli,cNumero,lSave,nDesc,nRecarg,nDocOtros,nDocImpOtr,cAplOrg)
+
+   LOCAL cSql,oTable,nPorVar,cWhere,nValue:=0,cVar,cTable
+   LOCAL nMtoIva:=0,nIvaNet:=0
+
+   DEFAULT cTipDoc:="FAV" , cCodSuc:=oDp:cSucursal , cCodCli:=STRZERO(1,10), cNumero:=STRZERO(2,10),lSave:=.T.,;
+           cAplOrg:="V"
+
+   SET DECI TO 2
+
+   cTable       :=IIF(cAplOrg="V","DPDOCCLI","DPDOCPRO")
+   oDp:nIva     :=0
+   oDp:nBruto   :=0
+   oDp:nNeto    :=0
+   oDp:nMtoIva  :=0
+   oDp:nIvaNet  :=0
+   oDp:nDesc    :=nDesc
+   oDp:nRecarg  :=nRecarg
+   oDp:nDocOtros:=nDocOtros
+   oDp:nImpOtr  :=nDocImpOtr
+   oDp:nBaseNet :=0
+   oDp:dDocFecha:=CTOD("")
+   oDp:aData    :={}
+   cWhere       :=" WHERE DOC_CODSUC"+GetWhere("=",cCodSuc)+;
+                  "   AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+;
+                  "   AND DOC_CODIGO"+GetWhere("=",cCodCli)+;
+                  "   AND DOC_NUMERO"+GetWhere("=",cNumero)+;
+                  "   AND DOC_TIPTRA='D'"
+
+
+   IF nDesc=NIL
+
+     cSql:="SELECT DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_FECHA FROM "+cTable+" "+;
+           cWhere
+
+     oTable:=OpenTable(cSql , .T.)
+
+// CAMBIOS AQUI AGREGADO "oDp:nFacAfe  :=oTable:DOC_FACAFE" - EYNG*01-11-2016*
+
+     cWhere       :=oTable:cWhere
+     oDp:nDesc    :=oTable:DOC_DCTO
+     oDp:nRecarg  :=oTable:DOC_RECARG
+     oDp:nDocOtros:=oTable:DOC_OTROS
+     oDp:dDocFecha:=oTable:DOC_FECHA
+     oDp:nFacAfe  :=oTable:DOC_FACAFE
+     oTable:End()
+
+   ENDIF
+
+   cSql:=" SELECT TIP_CODIGO , TIP_DESCRI , MOV_IVA , SUM(MOV_TOTAL+MOV_MTOCLA) AS MOV_TOTAL, 0 AS MOV_MTOIVA, "+;
+         " 0 AS MOV_PORVAR,0 AS MOV_BASNET,0 AS MOV_IVANET,SUM(MOV_IMPOTR+MOV_IMPPRO+MOV_EXPEND+MOV_BANDA) AS MOV_IMPOTR, "+;
+         " TIP_CTADEB,TIP_CTACRE,TIP_DESCRI "+;
+         " FROM DPMOVINV "+;
+         " INNER JOIN DPIVATIP ON MOV_TIPIVA=TIP_CODIGO  "+;
+         " WHERE MOV_CODSUC"+GetWhere("=",cCodSuc)+;
+         "   AND MOV_TIPDOC"+GetWhere("=",cTipDoc)+;
+         "   AND MOV_TIPO  "+GetWhere("=","I"    )+;
+         IIF( cAplOrg="V", "" , "   AND MOV_CODCTA"+GetWhere("=",cCodCli))+;
+         "   AND MOV_DOCUME"+GetWhere("=",cNumero)+;
+         "   AND MOV_APLORG"+GetWhere("=",cAplOrg)+;
+         "   AND MOV_INVACT=1 "+;
+         " GROUP BY TIP_CODIGO , TIP_DESCRI , MOV_IVA "
+
+   oTable:=OpenTable(cSql,.T.)
+
+   IF oTable:RecCount()=0
+
+      // No hay Impuestos Busca por Documentos
+
+      oTable:End()
+
+      RETURN EJECUTAR("DPDOCCLIIVA",cCodSuc,cTipDoc,cCodCli,cNumero,lSave,;
+                                    nDesc  ,nRecarg,nDocOtros,0,cAplOrg)
+
+   ENDIF
+
+   oDp:nBruto:=0
+
+   AEVAL(oTable:aDataFill , { |a,n| oDp:nBruto:=oDp:nBruto+a[4] })
+
+   oDp:nMtoDesc  :=Porcen(oDp:nBruto,oDp:nDesc  )
+   oDp:nMtoRecarg:=Porcen(oDp:nBruto,oDp:nRecarg)
+
+// Cambiado para que el Ajuste del Documento en el Campo Otros se pueda realizar sin afectar el Impuesto EYNG*06072017
+   oDp:nNeto     :=ROUND( oDp:nBruto + oDp:nMtoRecarg - oDp:nMtoDesc , 2 )  // Modificado EYNG*06072017
+
+//   oDp:nNeto     :=ROUND( oDp:nBruto + oDp:nMtoRecarg - oDp:nMtoDesc + oDp:nDocOtros  , 2 )  // Original
+
+   oDp:nMtoVar :=ROUND(oDp:nBruto - oDp:nNeto , 2 )
+// oDp:nPorVar :=ABS( (100-RATA(oDp:nNeto,oDp:nBruto))*-1 )
+   oDp:nPorVar := (100-RATA(oDp:nNeto,oDp:nBruto))*-1 // JN (5/12/2011) Debe respetar si es Recargo o Descuento
+   oDp:nBaseNet:=0
+   //oDp:nImpOtr :=0 // Otros Impuestos de Licores EYNG*18072017
+   oDp:nIva    :=0
+   oDp:nMontoEx:=0
+   oDp:nNeto   :=ROUND(oDp:nNeto+oDp:nDocOtros,2) // Se agrego "oDp:nDocOtros" al Neto ,sin IVA EYNG*06072017
+
+
+   oTable:Gotop()
+   oTable:Replace("MOV_PORVAR",oDp:nPorVar) // % de Variación Entre Descuentos y Recargos
+   oTable:Replace("MOV_BASNET",0)           // Base Neta
+   oTable:Replace("MOV_IVANET",0)           // Neto del Iva
+   oTable:Replace("MOV_MTOIVA",0)           // Neto del Iva
+
+   // Montos
+   oDp:IVA_GN:=0
+   oDp:IVA_RD:=0
+   oDp:IVA_EX:=0
+   oDp:IVA_S1:=0
+   oDp:IVA_S2:=0
+   // %
+   oDp:POR_GN:=0
+   oDp:POR_RD:=0
+   oDp:POR_EX:=0
+   oDp:POR_S1:=0
+   oDp:POR_S2:=0
+   // Base
+   oDp:BAS_GN:=0
+   oDp:BAS_RD:=0
+   oDp:BAS_EX:=0
+   oDp:BAS_S1:=0
+   oDp:BAS_S2:=0
+   oDp:nIvaMax:=0
+   oDp:nImpOtr:=0
+   oDp:nImpTra:=0
+
+   WHILE !oTable:Eof()
+
+      nMtoIva:=ROUND(oTable:MOV_TOTAL*(oTable:MOV_IVA/100) , 2 )
+      nIvaNet:=ROUND(nMtoIva + PORCEN(nMtoIva,oDp:nPorVar),2)
+
+      oTable:Replace("MOV_PORVAR",oDp:nPorVar)                           // % de Variación Entre Descuentos y Recargos
+      oTable:Replace("MOV_MTOIVA",nMtoIva )
+      oTable:Replace("MOV_BASNET",oTable:MOV_TOTAL -  PORCEN(oTable:MOV_TOTAL ,oDp:nPorVar*-1)) // *-1Base Neta
+      oTable:Replace("MOV_IVANET",nIvaNet ) // Neto del IVA
+
+      oDp:nIva    := ROUND(oDp:nIva    + nIvaNet,2)
+
+      // Comentado para que tome el Impuesto del Documento en la Factura de Compra de Licores, al Totalizar EYNG*18072017
+      //oDp:nImpOtr := oDp:nImpOtr + oTable:MOV_IMPOTR
+
+      IF oTable:MOV_IVA=0
+        oDp:nMontoEx:=oDp:nMontoEx+oTable:MOV_BASNET
+        // oDp:nMontoEx:=oDp:nMontoEx+oTable:MOV_BASNET+oTable:MOV_IMPTRA+ oTable:MOV_IMPOTR
+      ELSE
+         oDp:nBaseNet:=oDp:nBaseNet+oTable:MOV_BASNET
+         //oDp:nMontoEx:=oDp:nMontoEx+oTable:MOV_IMPTRA+ oTable:MOV_IMPOTR
+      ENDIF
+
+      oDp:nIvaMax:=MAX(oDp:nIvaMax,oTable:MOV_IVA)
+
+      cVar  :=ALLTRIM(oTable:TIP_CODIGO)
+      oDp:SET("IVA_"+cVar,nIvaNet          ) // Monto
+      oDp:SET("BAS_"+cVar,oTable:MOV_BASNET) // Base
+      oDp:SET("POR_"+cVar,oTable:MOV_IVA   ) // Porcentaje
+
+      oTable:DbSkip()
+
+   ENDDO
+
+   IF oDp:nImpOtr=NIL
+     "Aqui en 99"
+     oDp:nImpOtr:=99
+   ENDIF
+
+   oDp:nBase     :=oDp:nNeto
+   oDp:nNeto     :=ROUND(oDp:nNeto+oDp:nIva+oDp:nImpOtr,2)
+   //oDp:nNeto     :=ROUND(oDp:nNeto+oDp:nIva,2)
+
+   oDp:aArrayIva:=Aclone(oTable:aDataFill)
+   oTable:End()
+
+   oDp:nNeto     :=ROUND(oDp:nNeto,2)
+   oDp:nIva      :=ROUND(oDp:nIva,2)
+//   oDp:nBase     :=oDp:nNeto
+
+   //IF lSave
+// Se modifico para que siempre actualice. *EYNG06072017*
+     SQLUPDATE(cTable,{"DOC_NETO","DOC_IMPOTR","DOC_MTOIVA","DOC_BASNET","DOC_MTOEXE"},{oDp:nNeto,oDp:nImpOtr,oDp:nIva,oDp:nBase,oDp:nMontoEx},cWhere) // ,cAplOrg)
+   //ENDIF
+
+RETURN oDp:nIva
+//EOF

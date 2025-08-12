@@ -1,0 +1,114 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPINVUTILIZ}
+TABLE     :=DPINVUTILIZ
+SELECT    :=UTL_CODIGO,IF(INV_UTILIZ<>'',COUNT(*),0) AS CUANTOS
+INNER     :=LEFT JOIN DPINV ON UTL_CODIGO=INV_UTILIZ OR INV_UTILIZ IS NULL
+WHERE     :=
+INNER     :=
+ORDER BY  :=UTL_CODIGO
+GROUP BY  :=UTL_CODIGO
+WIDTH :=395
+HEIGHT:=326
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+COLORPANE2:=16772055
+COLORPANE1:=16767411
+
+STYLE     :=0
+FREEZE    :=0
+ 
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+// Productos Asociados
+BTN02_BMP    :=producto.BMP 
+BTN02_ACTION :=DPLBX("DPINV.LBX",oDp:DPINV+","+oDp:xDPINVUTILIZ+":"+oCursor:UTL_CODIGO,"INV_UTILIZ"+GetWhere("=",oCursor:UTL_CODIGO),NIL,NIL,NIL,{oCursor:UTL_CODIGO})
+BTN02_WHEN   :=.T.
+BTN02_TOOLTIP:=Productos
+BTN02_MESSAGE:=Productos
+BTN02_TYPE   :=VIEW
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=oDpLbx:PRINT()
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_WIDTH :=240
+COL01_HEADER:=Utilización
+COL02_HEADER:=Productos
+COL02_WIDTH :=095
+COL02_DATA  :=TRAN(oCursor:CUANTOS,"999999")
+
+//BTN01_ACTION:=SCRRUN("DPINVUTILIZ",1,IIF(oCursor:Eof(),NIL,oCursor:UTL_CODIGO))
+//BTN03_ACTION:=SCRRUN("DPINVUTILIZ",3,oCursor:UTL_CODIGO)
+//BTN05_ACTION:=EJECUTAR("DPINVUTILIZMNU",oCursor:UTL_CODIGO)
+//COL01_HEADER:=Utilización

@@ -1,0 +1,187 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPLINK}
+TABLE     :=DPLINK
+SELECT    :=LNK_TABLES,LNK_TABLED,LNK_FIELDS,LNK_FIELDD,LNK_FECHA,LNK_DELETE,LNK_UPDATE,LNK_RUN
+WHERE     :=
+ORDER BY  :=LNK_TABLES,LNK_TABLED,LNK_FIELDS
+GROUP BY  :=
+WIDTH :=1170
+HEIGHT:=621
+APLICACION:=
+
+STYLE     :=0
+COLORPANE1:=14087148
+COLORPANE2:=11790521
+NHEADERLINES:=2
+
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=42
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPLINK",1,IIF(oCursor:Eof(),NIL,oCursor:LNK_TABLES))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPLINK",2,IIF(oCursor:Eof(),NIL,oCursor:LNK_TABLES))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPLINK",3,oCursor:LNK_TABLES,oCursor:LNK_TABLED,oCursor:LNK_FIELDD,oCursor:LNK_FIELDS)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+//BTN04_ACTION :=oDpLbx:Delete()
+BTN04_ACTION :=EJECUTAR("DPLINKDEL",oDpLbx,oCursor:LNK_TABLES,oCursor:LNK_TABLED)
+
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Buscar Registro
+BTN04_TYPE   :=DELETE
+
+BTN06_BMP    :=OPTIONS.BMP
+BTN06_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Opciones de Contenidos Comunes
+BTN06_MESSAGE:=Opciones de Contenidos Comunes
+BTN06_TYPE   :=OTHER
+
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+BTN08_BMP    :=FILTRAR.BMP
+BTN08_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Filtrar Registros
+BTN08_MESSAGE:=Filtrar Registros
+BTN08_TYPE   :=OTHER
+
+// Ejecutar Query
+//BTN08_BMP    :=QUERY.BMP
+//BTN08_ACTION :=oDpLbx:Query()
+//BTN08_WHEN   :=.T.
+//BTN08_TOOLTIP:=Ejecutar Query de Búsqueda
+//BTN08_MESSAGE:=Ejecutar Query de Búsqueda
+//BTN08_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN09_BMP    :=xPRINT.BMP
+BTN09_ACTION :=Reporte("DPLINK")
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Ejecutar de Reporte
+BTN09_MESSAGE:=Ejecutar de Reporte
+BTN09_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN10_BMP    :=xCheckOn.bmp
+BTN10_ACTION :=EJECUTAR("DPTABLECHKINT",oCursor:LNK_TABLES,oCursor:LNK_TABLED)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Revisión de Integridad
+BTN10_MESSAGE:=Revisión de Integridad
+BTN10_TYPE   :=OTHER
+
+
+// Ejecutar Query
+BTN11_BMP    :=exports.bmp
+BTN11_ACTION :=EJECUTAR("LBXLNKEXPORT",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Exportar Tablas Vinculadas
+BTN11_MESSAGE:=Exportar Tablas Vinculadas
+BTN11_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN12_BMP    :=HTML.bmp
+BTN12_ACTION :=oDpLbx:CTOHTML()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Presentar Datos en HTML
+BTN12_MESSAGE:=Presentar Datos en HTML
+BTN12_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN13_BMP    :=xTOP.BMP
+BTN13_ACTION :=oBrw:GoTop()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Primer Registro
+BTN13_TYPE   :=TOP
+
+// Avance de Pagina
+BTN14_BMP    :=xSIG.BMP
+BTN14_ACTION :=oBrw:PageDown()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Avance de Página
+BTN14_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN15_BMP    :=xANT.BMP
+BTN15_ACTION :=oBrw:PageUp()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Avance de Página
+BTN15_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xFIN.BMP
+BTN16_ACTION :=oBrw:GoBottom()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Ultimo Registro
+BTN16_TYPE   :=BOTTOM
+
+//
+BTN17_BMP    :=xSALIR.BMP
+BTN17_ACTION :=oWnd:End()
+BTN17_WHEN   :=.T.
+BTN17_TOOLTIP:=Cerrar
+BTN17_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Tabla;Solicitante
+COL02_HEADER:=Tabla;Enlazada
+COL03_HEADER:=Campo(s);Solicitante
+COL03_WIDTH :=250
+COL04_HEADER:=Campo(s);Enlazados
+COL04_WIDTH :=250
+COL05_HEADER:=Fecha
+COL05_WIDTH :=80
+COL06_HEADER:=De-;lete
+COL06_VIEW  :=2
+COL06_WIDTH :=40
+COL07_HEADER:=Up-;date
+COL07_VIEW  :=2
+COL07_WIDTH :=40
+COL08_HEADER:=Run
+COL08_WIDTH :=40
+COL08_VIEW  :=2
+
+
+
+

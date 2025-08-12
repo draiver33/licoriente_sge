@@ -1,0 +1,170 @@
+// "NAME": "erp_guiafchent"
+// "DESCRIPTION": "Registrar Fecha de Entrega de la Guia"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["APLVTA","ERP_GUIACARGA"]
+// "DATA": ["DPGUIACARGA"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oGuia)
+  LOCAL oFont,oFontG,oFontB,nNumGtr
+  LOCAL cTitle:="Numero de Guia: "+oGuia:GTR_NUMERO, cFileEdt:="erp_guiafchent.edt"
+
+  DEFAULT nNumGtr:="00000001"
+
+    IF oGuia:GTR_ESTADO="A"
+      MsgAlert("Documento Anulado"+CRLF+"Proceso No Ejecutado","ALERTA POR: Anulacion")
+      RETURN NIL
+    ENDIF
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+  //CLASE():New("Titulo","Ruta Edt","oObjeto",bEditar,bModal)
+    DPEDIT():New(cTitle, cFileEdt, "oFchEnt",.T.,.T.)
+
+    oFchEnt:nNumGuia:=oGuia:GTR_NUMERO
+    oFchEnt:dFchEnt :=oGuia:GTR_FCHENT //oDp:dFecha
+
+    @ 2,0.5 GROUP oGrp TO 5, 15 PROMPT "Registrar Fecha de Entrega" FONT oFontG COLOR CLR_RED,15790320
+                                                                                          //16773862,14015216
+//Fecha de Recepcion
+    @ 3.5,4.0 BMPGET oFchEnt:oFchEnt VAR oFchEnt:dFchEnt;
+              PICTURE "99/99/9999";
+              NAME "bitmaps\Calendar.bmp";
+              ACTION LbxDate(oFchEnt:oFchEnt, oFchEnt:dFchEnt);
+              VALID !Empty(oFchEnt:dFchEnt);
+              FONT oFontB SIZE 50,10
+
+/*
+    @ oFchEnt:oFchEnt:nTop-12,oFchEnt:oFchEnt:nLeft+0;
+      SAY "Fecha" PIXEL;
+      FONT oFontB CENTER SIZE 50,10 COLOR CLR_HBLUE,16773862
+*/
+
+    oFchEnt:oFchEnt:cMsg    :="Fecha de Recepcion"
+    oFchEnt:oFchEnt:cToolTip:="Fecha de Recepcion"
+
+    //@ 2,19 GROUP oGrp TO 10, 15 PROMPT "Retirar Documentos" FONT oFontG COLOR CLR_RED,16773862
+
+    //oFchEnt:CreateWindow(NIL,70,1,80,80)
+    oFchEnt:oDlg:SetColor(CLR_HGREEN,15006950)
+    oFchEnt:Activate({||oFchEnt:ViewDatBar()})
+RETURN
+
+*** Barra de Botones
+FUNCTION ViewDatBar()
+  LOCAL oCursor, oBar, oBtn, oFont, oCol
+  LOCAL oDlg:=oFchEnt:oDlg
+
+  DEFINE CURSOR oCursor HAND
+  DEFINE BUTTONBAR oBar SIZE 45, 45 OF oDlg 3D CURSOR oCursor
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+    DEFINE BUTTON oBtn;
+           OF oBar;
+           NOBORDER;
+           FONT oFont;
+           FILENAME "bitmaps\xsave.bmp";
+           ACTION oFchEnt:Guardar()
+
+    oBtn:cToolTip:="Guardar"
+
+    DEFINE BUTTON oBtn;
+           OF oBar;
+           NOBORDER;
+           FONT oFont;
+           FILENAME "bitmaps\xsalir.bmp";
+           ACTION oFchEnt:Close()
+
+    oBtn:cToolTip:="Salir"
+
+    oBar:SetColor(CLR_BLACK,15006950)
+
+    AEVAL(oBar:aControls, {|o, n|o:SetColor(CLR_BLACK, 15006950)})
+
+    oFchEnt:oBar:=oBar
+RETURN .T.
+
+*** Validar y Actualizar
+FUNCTION Guardar()
+    IF oFchEnt:dFchEnt < oGuia:GTR_FECHA .AND. !EMPTY(oFchEnt:dFchEnt)
+      MensajeErr("Fecha Registrada: "+DTOC(oFchEnt:dFchEnt)+CRLF+"   <<<     Menor Que     <<<"+CRLF+;
+                 "Fecha de la Guia:  "+DTOC(oGuia:GTR_FECHA),"ERROR DE PROCESO: Fecha de Registro")
+      RETURN NIL
+    ENDIF
+
+    IF oFchEnt:dFchEnt > oDp:dFecha .AND. !EMPTY(oFchEnt:dFchEnt)
+      MensajeErr("Fecha Registrada: "+DTOC(oFchEnt:dFchEnt)+CRLF+"   >>>     Mayor Que     >>>"+CRLF+;
+                 "Fecha del Sistema: "+DTOC(oGuia:GTR_FECHA),"ERROR DE PROCESO: Fecha de Registro")
+      RETURN NIL
+    ENDIF
+
+    IF !EMPTY(oFchEnt:dFchEnt)
+      SQLUPDATE("DPGUIACARGA", {"GTR_FCHENT","GTR_ESTADO"},{oFchEnt:dFchEnt,"D"}, "GTR_NUMERO"+GetWhere("=", oFchEnt:nNumGuia))
+      UpDocCli(oFchEnt:nNumGuia)
+    ELSE
+      SQLUPDATE("DPGUIACARGA", {"GTR_FCHENT","GTR_ESTADO"},{"0000-00-00","T"}, "GTR_NUMERO"+GetWhere("=", oFchEnt:nNumGuia))
+     
+      MsgAlert("Fecha Vacia: "+DTOC(oFchEnt:dFchEnt)+CRLF+;
+               "Fecha del Sistema: "+DTOC(oGuia:GTR_FECHA),"ALERTA: Documentos en Transito")
+            UpDocCli(oFchEnt:nNumGuia)
+
+    ENDIF
+
+    oGuia:Cancel(.F.)
+    oGuia:nOption:=0
+    oGuia:LOAD()
+    oFchEnt:Close()
+RETURN NIL
+
+*** Actualizar Documentos Relacionados en Esta Guia -Pagados o NO-
+FUNCTION UpDocCli(nNumGuia)
+  LOCAL cSql,oTable,nContar:=0
+
+    cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_ACT "+;
+          "FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND DOC_ACT=1 AND DOC_NUMGTR"+GetWhere("=",nNumGuia)+;
+          " ORDER BY DOC_NUMERO "
+
+    oTable:=OpenTable(cSql,.T.)
+
+    IF oTable:RecCount()=0
+      oTable:End()
+      MsgAlert("No hay Registros para Actualizar","Numero de Guia")
+      RETURN .F.
+    ELSE
+      //oTable:Browse() 
+    ENDIF
+
+    oTable:GoTop()
+
+    WHILE !oTable:Eof()
+      nContar:=nContar+1
+
+      IF oTable:RecNo()%50=0
+        MsgRun("Ajustando Documentos en DPDOCCLI "+LSTR(oTable:RecNo())+"/"+LSTR(oTable:RecCount()))
+        SysRefresh(.T.)
+      ENDIF
+
+              SQLUPDATE("DPDOCCLI","DOC_NUMGTR",nNumGuia,;
+                                   "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                   "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                                   "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO)+" AND "+;
+                                   "DOC_FECHA "+GetWhere("=",oTable:DOC_FECHA )+" AND "+;
+                                   "DOC_ACT   "+GetWhere("=",oTable:DOC_ACT   ))
+
+           SQLUPDATE("DPDOCCLI","DOC_FCHENT",oFchEnt:dFchEnt,;
+                                   "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                   "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                                   "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO)+" AND "+;
+                                   "DOC_FECHA "+GetWhere("=",oTable:DOC_FECHA )+" AND "+;
+                                   "DOC_ACT   "+GetWhere("=",oTable:DOC_ACT   ))
+
+      oTable:DbSkip()
+    ENDDO
+
+    oTable:End()
+RETURN
+//EOF

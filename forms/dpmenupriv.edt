@@ -1,0 +1,12 @@
+TMDICHILD|1|0|0|321|427|15724527|0|1|1|Privilégios del Usuario |
+TGROUP|5|2|2|302|50|15724527|0|2|1|Número [00]|
+TSAY|5|18|12|284|25|15724527|8421504|3|1|Usuario|
+TSBUTTON|5|54|2|302|50|15724527|0|2|1|&Sistema|
+TSBUTTON|10|106|2|302|50|15724527|0|2|1|&Inventario|
+TSBUTTON|15|158|2|302|50|15724527|0|2|1|&Compras y Cuentas por Pagar|
+TSBUTTON|20|209|2|302|50|15724527|0|2|1|&Ventas y Cuentas por Cobrar|
+TSBUTTON|25|261|2|302|50|15724527|0|2|1|&Caja y Bancos|
+TSBUTTON|30|312|2|302|50|15724527|0|2|1|&Contabilidad y Activos Fijos|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}

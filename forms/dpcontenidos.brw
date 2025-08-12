@@ -1,0 +1,30 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     := Contenidos     //{oDp:DPCONTENIDOS}
+TABLE     :=DPCONTENIDOS
+SELECT    :=CON_CODIGO 	
+WHERE     :=
+ORDER BY  :=CON_CODIGO
+GROUP BY  :=
+TOP       :=3
+LEFT      :=20
+WIDTH     :=70
+HEIGHT    :=28
+LIMIT     :=0
+LVSCROLL  := .T.
+LHSCROLL  := .T.
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+COLORTEXT :=0
+STYLE     :=0
+FREEZE    :=0
+
+[BOTONES]
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Descripción
+COL01_FIELD :=CON_CODIGO
+COL01_WIDTH :=600
+[JOIN]

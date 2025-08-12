@@ -1,0 +1,7 @@
+TDIALOG|1|-21|29|665|435|15724527|0|1|1|Editar planos de Formulario C:\dpnmwin\FORMS\PROPIEDADES.EDT|
+TMULTIGET|5|12|0|652|300|16777215|0|2|1||
+TBUTTON|5|324|360|98|28|0|0|3|1|Grabar|
+TBUTTON|10|324|480|98|28|0|0|3|1|Cerrar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Courier New",7.04,16,.T.,700,.F.}
+FONT|{"Ms Sans Serif",5.28,12,.F.,0,.F.}

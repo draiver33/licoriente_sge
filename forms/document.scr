@@ -1,0 +1,118 @@
+// Programa   : <cForm>
+// Fecha/Hora : <FECHA> <HORA>
+// Propósito  : Documento <cTable>
+// Creado Por : DpXbase
+// Llamado por: <cForm>.LBX
+// Aplicación : <cAplicacion>
+// Tabla      : <cTable>
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNCTION <cForm>(nOption,cCodigo)
+  LOCAL oBtn,oTable,oGet,oFont,oFontB,oFontG
+  LOCAL cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  LOCAL oBrw,cSqlCuerpo,oCuerpo,oCol,oCursorC
+  <LOCAL>
+
+  <EXCLUYE>
+
+  DEFAULT cCodigo:="1234"
+
+  DEFAULT nOption:=0
+
+  DEFINE FONT oFont  NAME "Verdana" SIZE 0, -10 BOLD
+  DEFINE FONT oFontB NAME "Arial"   SIZE 0, -12 BOLD ITALIC
+  DEFINE FONT oFontG NAME "Arial"   SIZE 0, -11
+
+  nClrText:=10485760 // Color del texto
+
+  cTitle   :=" {oDp:<cTable>}"
+
+  cSql  :=[SELECT * FROM <cTable>]
+  oTable:=OpenTable(cSql,.F.) // nOption!=1)
+  oTable:cPrimary:="PRIMARYKEY" // Clave de Validación de Registro
+
+  <cVar>:=DPEDIT():New(cTitle,"<cForm>.edt","<cVar>" , .F. )
+
+  <cVar>:lDlg :=.T.            // Formulario Sin Dialog
+  <cVar>:nMode:=1              // Formulario Tipo de Documento
+  <cVar>:nClrPane:=oDp:nGris
+  <cVar>:nOption  :=nOption
+  <cVar>:SetTable( oTable , .F. ) // Asocia la tabla <cTabla> con el formulario <cVar>
+  <cVar>:SetScript()        // Asigna Funciones DpXbase como Metodos de <cVar>
+  <cVar>:SetDefault()       // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+
+  //Tablas Relacionadas con los Controles del Formulario
+  <CUERPOINI>
+
+  <cVar>:CreateWindow()        // Presenta la Ventana
+
+  <VIEWTABLE>
+
+  <CAMPOS>
+
+  IF <cVar>:oScroll<>NIL
+    <cVar>:oScroll:SetEdit(.F.)
+  ENDIF
+
+  <CUERPOPRE>
+  <CUERPOBOD>
+
+  <cVar>:SetEdit(!<cVar>:nOption=0)
+
+  <cVar>:Activate(NIL)
+
+  STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+RETURN <cVar>
+
+/*
+// Carga de los Datos
+*/
+FUNCTION LOAD()
+
+  IF <cVar>:nOption=0 // Incluir en caso de ser Incremental
+     <cVar>:SetEdit(.F.) // Inactiva la Edicion
+  ELSE
+     <cVar>:SetEdit(.T.) // Activa la Edicion
+  ENDIF
+
+  IF <cVar>:nOption=1 // Incluir en caso de ser Incremental
+     <Repetir>
+     <Incremental>
+  ENDIF
+
+  IF <cVar>:oScroll<>NIL
+    <cVar>:oScroll:SetEdit(<cVar>:nOption=1.OR.<cVar>:nOption=3)
+  ENDIF
+
+RETURN .T.
+
+/*
+// Ejecuta Cancelar
+*/
+FUNCTION CANCEL()
+RETURN .T.
+
+/*
+// Ejecución PreGrabar
+*/
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+  <PREGRABAR>
+
+RETURN lResp
+
+/*
+// Ejecución despues de Grabar
+*/
+FUNCTION POSTSAVE()
+RETURN .T.
+
+/*
+<LISTA>
+*/

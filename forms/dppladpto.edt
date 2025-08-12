@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|761|401|15724527|0|1|1|Distribución Departamento [Modificar]|
+TGROUP|5|41|2|518|46|15724527|0|2|1|Cuenta [  ]|
+TSAY|5|61|12|420|20|16744448|16777215|3|1|                                        |
+TCHECKBOX|5|54|566|180|20|15724527|0|1|1||
+TXBROWSE|5|90|0|751|250|16770764|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

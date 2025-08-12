@@ -1,0 +1,92 @@
+//
+// EDITOR DEL MENU DE APLICACIONES
+//
+[MAIN]
+TITLE     :=
+PRIMARYKEY:=
+DPXBASE   :=
+PRESAVE   :=
+CANCEL    :=
+DELETE    :=
+PREDELETE :=
+VIEW      :=
+RECORD    :=Registro
+MODULE    :=20  // Aplicación Asociada
+
+// Antes de Borrar
+[BOTONES]
+
+// Ir Final final del Archivo
+BTN10_BMP    :=TOP.BMP
+BTN10_ACTION :=oBrw:GoTop()
+BTN10_WHEN   :=(nOption=0)
+BTN10_TOOLTIP:=Primer Registro
+
+// Avance de Pagina
+BTN11_BMP    :=FORWARD.BMP
+BTN11_ACTION :=oBrw:PageDown()
+BTN11_WHEN   :=(nOption=0)
+BTN11_TOOLTIP:=Avance de Página
+
+// Pagina Previa
+BTN12_BMP    :=REWIND.BMP
+BTN12_ACTION :=oBrw:PageUp()
+BTN12_WHEN   :=(nOption=0)
+BTN12_TOOLTIP:=Avance de Página
+
+// Ir Final final del Archivo
+BTN13_BMP    :=BOTTOM.BMP
+BTN13_ACTION :=oBrw:GoBottom()
+BTN13_WHEN   :=(nOption=0)
+BTN13_TOOLTIP:=Ultimo Registro
+//
+BTN14_BMP    :=EXIT.BMP
+BTN14_ACTION :=oWnd:End()
+BTN14_WHEN   :=nOption=0
+BTN14_TOOLTIP:=Cerrar
+
+// Grabar
+BTN19_BMP    :=SAVEPRJ.BMP
+BTN19_ACTION :=oQuickBrw:Save()
+BTN19_WHEN   :=nOption!=0
+BTN19_TOOLTIP:=Grabar Registro
+
+// Cancelar
+BTN20_BMP    :=EXIT.BMP
+BTN20_ACTION :=oQuickBrw:Cancel()
+BTN20_WHEN   :=nOption!=0
+BTN20_TOOLTIP:=Cerrar
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+WIDTH:=579
+HEIGHT:=400

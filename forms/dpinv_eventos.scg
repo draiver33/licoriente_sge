@@ -1,0 +1,11 @@
+INV_ESTADO	Estado	COMBOBOX	C					T						F	F	F		"Activo"	T	
+INV_GRUPO	Grupo	GETBUTTON	C		SeekTable("DPGRU","GRU_CODIGO",INV_GRUPO,"DPGRU.LBX",oGet)	SeekField("DPGRU","GRU_CODIGO",INV_GRUPO,"GRU_DESCRI")	LbxTable("DPGRU","GRU_CODIGO",INV_GRUPO,"DPGRU.LBX")	T						T	F	F			T	
+INV_IMPPAT	Código del Impuesto s/patente	GETBUTTON	C		SeekTable("DPIMPPAT","IMP_CODIGO",INV_IMPPAT,"DPIMPPAT.LBX",oGet)	SeekField("DPIMPPAT","IMP_CODIGO",INV_IMPPAT,"IMP_DESCRI")	LbxTable("DPIMPPAT","IMP_CODIGO",INV_IMPPAT,"DPIMPPAT.LBX")	T						T	F	F			T	
+INV_CODDEP	Código del Departamento	GETBUTTON	C		SeekTable("DPDPTO","DEP_CODIGO",INV_CODDEP,"DPDPTOINV.LBX",oGet)	SeekField("DPDPTO","DEP_CODIGO",INV_CODDEP,"DEP_DESCRI")	LbxTable("DPDPTO","DEP_CODIGO",INV_CODDEP,"DPDPTOINV.LBX")	T						T	F	F			T	
+INV_OBS1	Observación 1	GET	C					T						F	F	F			T	
+INV_OBS2	Observación 2	GET	C					T						F	F	F			T	
+INV_OBS3	Observación 3	GET	C					T						F	F	F			T	
+INV_COMVTA	Comisión por Venta	GET	N					T	9999999.99					F	F	F			T	
+INV_EDITAR	Descripción Editable	COMBOBOX	C					T						F	F	F		"Si"	T	
+INV_REQMEM	Requiere Memo	COMBOBOX	C					T						F	F	F		"Si"
+	T		

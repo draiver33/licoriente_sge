@@ -1,0 +1,165 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPPROCESOS}
+TABLE     :=DPPROCESOS
+SELECT    :=PRC_CODIGO,PRC_DESCRI,PRC_FECHA,PRC_AUTOM,PRC_ACTIVO,PRC_ALLUSE
+
+WHERE      :=
+ORDER BY   :=PRC_CODIGO
+GROUP BY   :=
+WIDTH :=879
+HEIGHT:=562
+HEADERLINES:=2
+APLICACION :=
+TOPIC      :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15464417
+COLORPANE2:=14938575
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPPROCESOS",1,IIF(oCursor:Eof(),NIL,oCursor:PRC_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPPROCESOS",2,IIF(oCursor:Eof(),NIL,oCursor:PRC_CODIGO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPPROCESOS",3,oCursor:PRC_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Seleccionar
+BTN05_BMP    :=xunlock.BMP
+BTN05_ACTION :=EJECUTAR("DPUSUXEMP",oCursor:PRC_CODIGO,oCursor:PRC_DESCRI,"DPPROCESOS","Procesos por Usuario")
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Usuarios Autorizados
+BTN05_MESSAGE:=Usuarios Autorizados
+BTN05_TYPE   :=OTHER  
+
+
+// Eliminar
+BTN06_BMP    :=RUN.BMP
+BTN06_ACTION :=EJECUTAR("PRCRUN",oCursor:PRC_CODIGO,.T.)
+BTN06_WHEN   :=!oCursor:Eof()
+BTN06_TOOLTIP:=Ejecutar
+BTN06_MESSAGE:=Ejecutar
+BTN06_TYPE   :=OTHER
+
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+// Ejecutar Query
+BTN08_BMP    :=XPERSONAL.BMP
+BTN08_ACTION :=EJECUTAR("DPNOTEMPYTAR",NIL,oCursor:PRC_CODIGO,oCursor:PRC_DESCRI,"DPPROCESOS",NIL)
+BTN08_WHEN   :=.T.
+BTN08_TOOLTIP:=Definir Notificación
+BTN08_MESSAGE:=Definir Notificación
+BTN08_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN09_BMP    :=xPRINT.BMP
+BTN09_ACTION :=REPORTE("DPPROCESOS")
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Ejecutar de Reporte
+BTN09_MESSAGE:=Ejecutar de Reporte
+BTN09_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL04_VIEW:=2
+COL05_VIEW:=2
+COL06_VIEW:=2
+
+
+COL01_HEADER:=Código
+COL01_WIDTH :=180
+COL02_HEADER:=Descripción
+COL03_HEADER:=Fecha
+COL04_HEADER:=Automático
+COL05_HEADER:=Activo
+COL06_HEADER:=Todos;Usuarios
+COL06_WIDTH :=100

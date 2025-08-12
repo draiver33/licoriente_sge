@@ -1,0 +1,71 @@
+// Programa   : DPRECIBOSCLINCI
+// Fecha/Hora : 07/10/2006 06:19:58
+// Propósito  : LLamar NCI Desde Recibos del Cliente
+// Creado Por : Juan Navas
+// Llamado por: DPRECIBOSCLI
+// Aplicación : Tesorería
+// Tabla      : DPRECIBOSCLI
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oCliRec)
+
+    LOCAL cCodSuc,cTipDoc,cCodigo,cNumDoc,nAt:=oCliRec:oBrwD:nArrayAt,cNomDoc
+
+    IIF(oCliRec:oBrwD:aCols[4]:oEditGet=NIL,NIL,oCliRec:oBrwD:aCols[4]:oEditGet:End())
+    IIF(oCliRec:oBrwD:aCols[5]:oEditGet=NIL,NIL,oCliRec:oBrwD:aCols[5]:oEditGet:End())
+
+    oCliRec:oBrwD:aCols[4]:oEditGet:=NIL
+    oCliRec:oBrwD:aCols[5]:oEditGet:=NIL
+    oCliRec:oBrwD:DrawLine()
+
+    cTipDoc:=oCliRec:aDocOrg[nAt,5]
+    cNumDoc:=oCliRec:oBrwD:aArrayData[nAt,2]
+    cNomDoc:=oCliRec:oBrwD:aArrayData[nAt,1]
+    cCodigo:=oCliRec:aDocOrg[nAt,1]
+
+
+
+    SysRefresh(.T.)
+
+    // si ya existe la Retencion solo debera Editarla
+
+ 
+    IF cTipDoc = "CON"
+     //cCodSuc,cTipDoc,cNumero,dFecha,dFchDes,cTipDes)
+
+     //?"SUC",oCliRecX:REC_CODSUC,;
+                            "TIPDOC",cTipDoc,;
+                             "NUMDOC",cNumDoc,;
+                             "FECHA",oCliRecX:aDocOrg[oBrw:nArrayAt,8],;
+                             oCliRecX:REC_FECHA
+     // EJECUTAR("LICGENDOCNCI",oCliRecX:REC_CODSUC,;
+                             oCliRecX:aDocOrg[oBrw:nArrayAt,5],;
+                             oCliRecX:aDocOrg[oBrw:nArrayAt,6],;
+                             oCliRecX:aDocOrg[oBrw:nArrayAt,8],;
+                             oCliRecX:REC_FECHA         )
+
+      EJECUTAR("LICGENDOCNCI",oCliRec:REC_CODSUC,;
+                            cTipDoc,;
+                             cNumDoc,;
+                             oCliRec:aDocOrg[oBrw:nArrayAt,8],;
+                             oCliRec:REC_FECHA         )
+
+
+
+
+        oCliRec:ImportDoc()
+       // oProPagX:ASIGNARET(nAt)
+
+
+    ENDIF
+
+   // oFrmRti:oPagos:=oProPagX // 18/04/2017 restaurar
+
+ // oCliRecX:oBrwD:nArrayAt:=nAt
+
+     
+RETURN .T.
+
+// EOF
+

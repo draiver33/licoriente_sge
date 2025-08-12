@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|766|411|15724527||1|1|Cuentas Bancarias del Proveedor [Modificar]|
+TGROUP|5|41|11|730|50|15724527|0|2|1|Cuentas Bancarias del Proveedor  [ V248962124 ]|
+TSAY|5|58|16|720|20|15724527|0|2|1|Proveedor Recuperado|
+TXBROWSE|5|104|0|750|240|16773345|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

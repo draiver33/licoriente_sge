@@ -1,0 +1,25 @@
+ENT_SUCURS	Cantidad de Sucursales	GET	N				XCalendar(oGet)	T	99					T	F	F			
+ENT_MEDIO	Medio de Captación	COMBOBOX	C				XCalendar(oGet)	T						F	F	F			
+ENT_PRESER	Prestador de Servicios	COMBOBOX	C				XCalendar(oGet)	T						T	F	F			
+ENT_MAYOR	Mayorista	COMBOBOX	C				XCalendar(oGet)	T						T	F	F		"N"	
+ENT_DETAL	Detal o Punto de Venta	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						T	F	F		"N"	
+ENT_FRANC	Franquiciador	COMBOBOX	C				XCalendar(oGet)	T						T	F	F		"N"	
+ENT_PETROL	Petróleo	COMBOBOX	C				XCalendar(oGet)	T						F	F	F		"No"	
+ENT_FABRIC	Fabricante	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						T	F	F		"N"	
+ENT_IMPORT	Importador	COMBOBOX	C				XCalendar(oGet)	T						T	F	F		"N"	
+ENT_MONEXT	Utiliza Moneda Extranjera	COMBOBOX	C				XCalendar(oGet)	T						T	F	F		"N"	
+ENT_CONREM	Cant. de Conexiones Remotas	GET	N		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T	99					F	F	F			
+ENT_SERVID	Sistema Operativo Servidor	COMBOBOX	C				XCalendar(oGet)	T						T	F	F			
+ENT_BASEDA	Base de Datos	COMBOBOX	C					T						F	F	F		"No Posee"	
+ENT_ECOMME	Comercio Electrónico	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						T	F	F		"No Posee"	
+ENT_SISADM	Sistema Administrativo	COMBOBOX	C				XCalendar(oGet)	T						F	F	F			
+ENT_SISCON	Sistema de Contabilidad	COMBOBOX	C				XCalendar(oGet)	T						F	F	F			
+ENT_SISNOM	Sistema Nómina	COMBOBOX	C				XCalendar(oGet)	T						F	F	F			
+ENT_TRABAJ	Cantidad de Trabajadores	GET	N				XCalendar(oGet)	T	9999					F	F	F			
+ENT_CONCOL	Contrato Colectivo	GET	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						F	F	F		"LOT"	
+ENT_WINDOW	Migrar de DOS hacia Windows	COMBOBOX	C				XCalendar(oGet)	T						F	F	F		"N"	
+ENT_SISOTR	Otros Sistemas Instalados	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_NUEPRO	Otros Productos Requeridos	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_OSPC	Sistemas Operativos PC	GET	C				XCalendar(oGet)	T						T	F	F		"Windows XP"	
+ENT_CONTRA	Interesado en Contratos de Servicio	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						F	F	F			
+ENT_CURSOS	Interesado en Cursos Académicos	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						F	F	F				

@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|603|403|15724527|0|1|1|Privilégios para Parámetros para Punto de Venta [01: Nombre ]|
+TSAY|5|8|12|180|14|15724527|0|2|1|Puerto para la Gaveta:|
+TCOMBOBOX|5|22|8|104|21|16777215|0|2|1||
+TSBUTTON|5|282|368|96|36|14215660|0|2|1|Grabar|
+TSBUTTON|10|282|468|96|36|14215660|0|2|1|Cancelar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-9,.T.,700,.F.}

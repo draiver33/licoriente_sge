@@ -1,0 +1,9 @@
+TDIALOG|1|205|200|921|341|15790320|0|1|1|DpEdit Class|
+TXBROWSE|5|50|0|915|260|16777215|0|2|1||
+TSAY||3|240|120|20|15790320|0|3|1| Lista de Precio |
+TSAY||3|390|130|20|15790320|0|3|1| Cant. Requerida |
+TSAY||26|390|130|22|15790320|0|3|1| Precio de Venta |
+TSAY||3|708|120|20|15790320|0|3|1| Und/Med |
+FONT|{"TAHOMA",0,-12,.F.,0,.F.}
+FONT|{"Calibri",0,-14,.F.,0,.F.}
+FONT|{"Calibri",0,-14,.T.,700,.F.}

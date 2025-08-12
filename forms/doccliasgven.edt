@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|873|401|15790320|0|1|1|Asignar Vendedor a Documentos de Clientes |
+TSAY|5|76|16|472|20|9408399|16777215|2|1|Tipo de Documento|
+TCOMBOBOX|5|118|16|328|24|16777215|0|3|1||
+TXBROWSE|5|160|8|848|202|16773862|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

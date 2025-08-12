@@ -1,0 +1,687 @@
+// "NAME": "dplibrtitxt"
+// "DESCRIPTION": "Generar Libro de Retenciones de Compras"
+// "CATEGORY": "Tributacion"
+// "DEPENDS": ["DPMENU"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(lConEsp,nAno,nMes,nPeriodo,cNumReg,dFchReg,oFrm)
+  LOCAL oBtn,oFont,cModelo:="",aSeries:={},oSay
+  LOCAL cTipDoc:="PRT",cWhere,dFecha
+  LOCAL dDesde,dHasta,cRefere,cLibCom,cTitle
+
+  DEFAULT lConEsp :=(oDp:cTipCon="E"),;
+          nPeriodo:=1,;
+          nAno    :=YEAR(oDp:dFecha),;
+          nMes    :=MONTH(FCHINIMES(oDp:dFecha))
+
+  oDp:dDesde:=CTOD("01/01/"+LSTR(nAno))
+  oDp:dhasta:=CTOD("31/12/"+LSTR(nAno))
+
+
+// Requiere Planificación
+  cWhere:="PLP_CODSUC"+GetWhere("=",oDp:cSucMain)+" AND PLP_TIPDOC"+GetWhere("=",cTipDoc)
+
+  IF Empty(cNumReg) .AND. COUNT("DPDOCPROPROG",cWhere+" AND "+GetWhereAnd("PLP_FECHA",oDp:dDesde,oDp:dHasta))>0
+     EJECUTAR("BRCALFISDET",cWhere)
+     RETURN .F.
+  ENDIF
+
+  dFchReg:=SQLGET("DPDOCPROPROG","PLP_FECHA,PLP_REFERE","PLP_NUMREG"+GetWhere("=",cNumReg)+" AND "+cWhere)
+  dFecha :=FCHINIMES(dFchReg)
+  cRefere:=DPSQLROW(2,"")
+
+/*
+  cLibCom:=EJECUTAR("GETNUMLIBCOMPRA",dFecha)
+
+  IF Empty(cLibCom)
+     MsgMemo("No hay registro de Planificación para "+DTOC(oDp:dDesde)+"-"+DTOC(oDp:dHasta),"Libro Electrónico de Retenciones de IVA")
+  ENDIF
+*/
+
+  IF "2Q"$cRefere
+    dFecha :=FCHINIMES(dFchReg)-1  // Corresponde el Año Pasado
+  ENDIF
+
+  nAno  :=YEAR(dFecha)
+  nMes  :=MONTH(dFecha)
+
+  dDesde:=CTOD("01/"+STRZERO(nMes,2)+"/"+STRZERO(nAno,4))
+  dHasta:=FCHFINMES(dDesde)
+
+  cTitle:="Libro de Retenciones de IVA "
+
+  IF !Empty(cLibCom)
+    cTitle:=cTitle+"[Reg/Lib/Compra:"+cLibCom+"]"
+  ENDIF
+
+  DPEDIT():New(cTitle,"forms\DPLIBRTITXT.edt","oLibTxt",.T.)
+
+  oLibTxt:aMeses  :={"Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"}
+  oLibTxt:nMes    :=nMes // MONTH(FCHINIMES(oDp:dFecha))
+  oLibTxt:nAno    :=nAno // YEAR(oDp:dFecha)
+  oLibTxt:dDesde  :=dDesde
+  oLibTxt:dHasta  :=dhasta
+  oLibTxt:oFrm    :=oFrm
+  oLibTxt:dFecha  :=dFecha
+
+  oLibTxt:nRecord :=0
+  oLibTxt:cCodSuc :=oDp:cSucursal
+  oLibTxt:cModelo :=cModelo
+  oLibTxt:lConEsp :=lConEsp
+  oLibTxt:lMsgBar :=.F.
+  oLibTxt:cFileTxt:=CURDRIVE()+":\"+CURDIR()+PADR("\temp\retiva.txt",200)
+  oLibTxt:nRadio  :=nPeriodo
+  oLibTxt:cNumReg :=cNumReg
+  oLibTxt:dFchReg :=dFchReg
+  oLibTxt:lGuardar:=.F.
+  oLibTxt:cCodSuc :=oDp:cSucMain
+  oLibTxt:cTipDoc :=cTipDoc
+  oLibCom:cCodigo :="LIBROTXT"
+  oLibCom:cLibCom :=cLibCom
+
+  @ 3,2 SAY "Año:" RIGHT
+  @ 3,2 SAY "Mes:" RIGHT
+
+  @ 0.5,3 GET oLibTxt:nAno PICTURE "9999" SPINNER;
+          VALID oLibTxt:HACERFECHA() WHEN Empty(oLibTxt:cNumReg)
+
+  @ 3,2 SAY oLibTxt:oSayRecord PROMPT "Registros:"
+
+// Modelos
+  @ 2.0,3 COMBOBOX oLibTxt:oMes VAR oLibTxt:nMes ITEMS oLibTxt:aMeses;
+          ON CHANGE oLibTxt:HACERFECHA() WHEN EMPTY(oLibTxt:cNumReg)
+
+  ComboIni(oLibTxt:oMes)
+
+  oLibTxt:oMes:cMsg    :="Seleccione el Mes"
+  oLibTxt:oMes:cTooltip:="Seleccione el Mes"
+
+// SUCURSAL
+  @ .1,06 BMPGET oLibTxt:oCodSuc VAR oLibTxt:cCodSuc;
+                 VALID CERO(oLibTxt:cCodSuc,NIL,.T.) .AND.;
+                            oLibTxt:FindCodSuc();
+                 WHEN Empty(oLibTxt:cNumReg);
+                 NAME "BITMAPS\FIND.BMP";
+                 ACTION (oDpLbx:=DpLbx("DPSUCURSAL",NIL,NIL),;
+                         oDpLbx:GetValue("SUC_CODIGO",oLibTxt:oCodSuc));
+                 SIZE 48,10
+
+  @ 3,2 SAY oLibTxt:oSucNombre PROMPT SQLGET("DPSUCURSAL","SUC_DESCRI","SUC_CODIGO"+GetWhere("=",oLibTxt:cCodSuc));
+            UPDATE
+
+  @ 02,01 METER oLibTxt:oMeter VAR oLibTxt:nRecord
+
+  @ 4,1 SAY GetFromVar("{oDp:xDPSUCURSAL}")+":"
+
+  @ 4,1 SAY "Nombre y Ubicacion del Archivo:"
+
+
+// Campo : cFilexml
+// Uso   : Dirección del Archivo
+
+  @ 5,1      BMPGET oLibTxt:oFileTxt    VAR oLibTxt:cFileTxt  ;
+             NAME "BITMAPS\FIND.BMP";
+             ACTION  (cFile:=cGetFile32("Fichero(*.txt) |*.xml|Ficheros (*.txt) |*.txt",;
+                     "Seleccionar Archivo (*.txt)",1,cFilePath(oLibTxt:cFileTxt),.f.,.t.),;
+                     cFile:=STRTRAN(cFile,"/","/"),;
+                     oLibTxt:cFileTxt:=IIF(!EMPTY(cFile),cFile,oLibTxt:cFileTxt),;
+                     oLibTxt:oFileTxt:KeyBoard(13));
+                     SIZE 200,10
+
+// SUCURSAL
+
+  @ .1,06 BMPGET oLibTxt:oDesde VAR oLibTxt:dDesde;
+                 NAME "BITMAPS\CALENDAR.BMP";
+                 WHEN Empty(oLibTxt:cNumReg);
+                 ACTION (LbxDate(oLibTxt:oDesde ,oLibTxt:dDesde));
+                 SIZE 48,10
+
+  @ .1,06 BMPGET oLibTxt:oHasta VAR oLibTxt:dHasta;
+                 NAME "BITMAPS\CALENDAR.BMP";
+                 WHEN Empty(oLibTxt:cNumReg);
+                 ACTION (LbxDate(oLibTxt:oHasta ,oLibTxt:dHasta));
+                 SIZE 48,10
+
+  @ 1,2 SAY "Desde:"
+  @ 2,2 SAY "Hasta:"
+
+  @ 3,1 SAY oSay PROMPT "Probar desde Seniat.gob.ve"
+
+    SayAction(oSay,{||EJECUTAR("WEBRUN","http://retenciones.seniat.gob.ve/retencionesivaext/prueba.do",.F.)})
+
+  @ 1, 10 GROUP oGroup TO 2,16 PROMPT " Periodo "
+
+  @ 02,10  RADIO oLibTxt:oRadio VAR oLibTxt:nRadio;
+           ITEMS "&Definido", "&Primera Quincena", "&Segunda Quincena" SIZE 60, 13 ;
+           ON CHANGE oLibTxt:HACERFECHA();
+           WHEN Empty(oLibTxt:cNumReg);
+
+  oLibTxt:Activate({||oLibTxt:IniBar()})
+
+RETURN .t.
+
+// Barra de Botones
+FUNCTION IniBar()
+   LOCAL oCursor,oBar,oBtn,oFont,oCol
+   LOCAL oDlg:=oLibTxt:oDlg
+   LOCAL nLin:=330
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSAVE.BMP";
+          ACTION (CursorWait(),;
+                  oLibTxt:lGuardar:=.T.,;
+                  oLibTxt:HACERLIBCOM(oLibTxt:dDesde,oLibTxt:dHasta))
+
+   oBtn:cToolTip:="Ejecutar y Guardar"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\RUN.BMP";
+          ACTION (CursorWait(),;
+                  oLibTxt:lGuardar:=.F.,;
+                  oLibTxt:HACERLIBCOM(oLibTxt:dDesde,oLibTxt:dHasta))
+
+   oBtn:cToolTip:="Ejecutar y Visualizar"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oLibTxt:Close()
+
+  IF !Empty(oLibTxt:cNumReg)
+
+    @ 2,nLin SAY "Registro: " OF oBar;
+             SIZE 70,20;
+             PIXEL BORDER RIGHT
+
+    @ 2,nLin+71 SAY " "+oLibTxt:cNumReg+" " OF oBar;
+              SIZE 90,20;
+              PIXEL BORDER
+
+    @ 20,nLin SAY "Fecha : " OF oBar;
+              SIZE 70,20;
+              PIXEL BORDER RIGHT
+
+    @ 20,nLin+71 SAY " "+DTOC(oLibTxt:dFchReg)+" " OF oBar;
+                 SIZE 90,20;
+                 PIXEL BORDER
+
+  ENDIF
+
+  oBar:SetColor(CLR_BLACK,15724527)
+
+  AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+  oLibTxt:HACERFECHA()
+
+RETURN .T.
+
+FUNCTION HACERLIBCOM(dDesde,dHasta,dFecha)
+   LOCAL cSql,oTable,aTipDoc,nContar:=0,oDpMovi,cSqlMovi,cClave:="",cFileHead,nLine:=0,cWhere:="",cRifAge:=""
+   LOCAL aData,aStruct:={},cIndex,aSort,nIVA,nFECHA,nNUMERO,nRecord:=0,nRecAct:=0,nBase:=0,I,aLine,nAt
+   LOCAL nMontoRti:=0,aTipIva:={}
+   LOCAL nIntBas :=0,nIntIva:=0 // Ventas Internas
+   LOCAL nExpBas :=0            // Ventas Exportación
+   LOCAL nGNBas  :=0,nGNIva:=0  // Ventas Internas Alicuota General
+   LOCAL nS1Bas  :=0,nS1Iva:=0  // Ventas Internas Alicuota Adicional S1
+   LOCAL nS2Bas  :=0,nS2Iva:=0  // Ventas Internas Alicuota Adicional S2
+   LOCAL nRDBas  :=0,nRDIva:=0  // Ventas Internas Alicuota Adicional Reducida
+   LOCAL cTempo  :="__"+cTempFile(),aFiles,nHandle,cPeriodo,cNum
+   LOCAL cFileTxt:=ALLTRIM(oLibTxt:cFileTxt),cRif,cSep,cLinea,cPeriodo
+   LOCAL cTipDoc,cFchDoc,cNumDoc,cDocFis,cMonto,cDocFis,cMtoIva:="",cBase:="",cNumCom,cDocAso
+   LOCAL cMontoEx:="",cAlicuota:="",cExpedien:="",cError:=""
+   LOCAL aIva    :={},nCrr:=0
+   LOCAL cNumComp,f
+   LOCAL nTotal  :=0,nLen
+
+   DEFAULT dDesde:=FCHINIMES(oDp:dFecha),dHasta:=FCHFINMES(oDp:dFecha),dFecha:=oDp:dFecha
+
+   aFiles:=ARRAY(ADIR("__*."))
+   ADIR("__*." , aFiles )
+
+   AEVAL(aFiles , { |a,n| FERASE(a) })
+
+   CursorWait()
+
+   oLibTxt:oSayRecord:SetText("Leyendo Datos...")
+
+   EJECUTAR("DPCAMPOSADD","DPDOCPRORTI","RTI_LIBCOM","C",05,0,"Número del Libro de Compras")
+
+   aTipDoc:=ASQL("SELECT TDC_TIPO   FROM DPTIPDOCPRO WHERE TDC_LIBCOM=1")
+   aTipIva:=ASQL("SELECT TIP_CODIGO FROM DPIVATIP")
+
+//Optimización VIEW_DOCPRORTI (Excluye retenciones Anuladas)
+
+   cSql:="SELECT DOC_NETO  ,"+;
+         "       DOC_FECHA ,"+;
+         "       DOC_ORIGEN,"+;
+         "       DPDOCPRORTI.RTI_DOCNUM,"+;
+         "       DPDOCPRORTI.RTI_PORCEN,"+;
+         "       DPDOCPRORTI.RTI_FECHA ,"+;
+         "       DOC_CODIGO,"+;
+         "       PRO_NIT    ,"+;
+         "       DOC_CODSUC,"+;
+         "       IF(DOC_CODIGO='0000000000',DPPROVEEDORCERO.CCG_RIF   ,DPPROVEEDOR.PRO_RIF   ) AS PRO_RIF    ,"+;
+         "       IF(DOC_CODIGO='0000000000',DPPROVEEDORCERO.CCG_NOMBRE,DPPROVEEDOR.PRO_NOMBRE) AS PRO_NOMBRE ,"+;
+         "       IF(DOC_TIPDOC='FAC'       ,DOC_NUMERO              ,SPACE(10)             ) AS DOC_FACTURA,"+;
+         "       IF(DOC_TIPDOC='DEB'       ,DOC_NUMERO              ,SPACE(10)             ) AS DOC_DEBITO ,"+;
+         "       IF(DOC_TIPDOC='CRE'       ,DOC_NUMERO              ,SPACE(10)             ) AS DOC_CREDITO,"+;
+         "       IF(DOC_TIPDOC='DEV'       ,'03-DEV'                ,'01-REG'              ) AS DOC_TIPTRAN,"+;
+         "       DOC_NUMFIS, "+;
+         "       DOC_TIPDOC, "+;
+         "       DOC_NUMERO, "+;
+         "       DOC_FACAFE, "+;
+         "       DOC_DCTO  , "+;
+         "       DOC_RECARG, "+;
+         "       DOC_OTROS , "+;
+         "       DOC_ESTADO, "+;
+         "       DOC_ANUFIS, "+;
+         "       TDC_LIBTRA, "+;
+         "       DOC_CXP   , "+;
+         "       DOC_PLAIMP, "+;
+         "       DOC_EXPIMP, "+;
+         "       DPDOCPRORTI.RTI_NUMERO, "+;
+         "       DPDOCPRORTI.RTI_NUMTRA, "+;
+         "       DPDOCPRORTI.RTI_NUMRET, "+;
+         "       DPDOCPRORTI.RTI_NUMMRT, "+;
+         "       DPDOCPRORTI.RTI_NUMCRR, "+;
+         "       DOC_NETO   , "+;
+         "       DOC_TIPAFE "+;
+         " FROM DPDOCPRO "+;
+         " INNER JOIN DPPROVEEDOR ON DOC_CODIGO=PRO_CODIGO "+;
+         " INNER JOIN DPTIPDOCPRO ON DOC_TIPDOC=TDC_TIPO   "+;
+         " LEFT  JOIN DPPROVEEDORCERO ON DOC_CODSUC=CCG_CODSUC AND "+;
+         "            DOC_TIPDOC=CCG_TIPDOC AND "+;
+         "            DOC_NUMERO=CCG_NUMDOC "+;
+         " INNER JOIN DPDOCPRORTI ON DOC_CODSUC=RTI_CODSUC AND "+;
+         "                           DOC_TIPDOC=RTI_TIPDOC AND "+;
+         "                           DOC_CODIGO=RTI_CODIGO AND "+;
+         "                           DOC_NUMERO=RTI_NUMERO AND "+;
+         "                           DOC_TIPTRA=RTI_TIPTRA     "+;
+         " INNER JOIN VIEW_DOCPRORTI ON DOC_CODSUC=VIEW_DOCPRORTI.RTI_CODSUC AND "+;
+         "                              DOC_TIPDOC=VIEW_DOCPRORTI.RTI_TIPDOC AND "+;
+         "                              DOC_CODIGO=VIEW_DOCPRORTI.RTI_CODIGO AND "+;
+         "                              DOC_NUMERO=VIEW_DOCPRORTI.RTI_NUMDOC AND "+;
+         "                              VIEW_DOCPRORTI.RTI_ACT=1 "+;
+         " WHERE DOC_CODSUC "+GetWhere("=",oLibTxt:cCodSuc)+cWhere+;
+         "   AND "+GetWhereOr("DOC_TIPDOC",aTipDoc)+;
+         "   AND DOC_TIPTRA='D' "+;
+         "   AND "+GetWhereAnd("DPDOCPRORTI.RTI_FECHA",dDesde,dHasta)+;
+         "   AND DOC_ACT=1 "+;
+        " GROUP BY DPDOCPRORTI.RTI_NUMTRA "+;
+         " ORDER BY DPDOCPRORTI.RTI_NUMTRA"
+
+   oTable:=OpenTable(cSql,.T.)
+
+   WHILE !oTable:Eof()
+
+      oTable:Replace("DOC_TIPTRAN",oTable:TDC_LIBTRA)
+
+      IF oTable:DOC_ANUFIS
+        oTable:Replace("DOC_TIPTRAN","03-ANU")
+      ENDIF
+
+      IF oTable:DOC_TIPDOC='DEB'
+         oTable:Replace("DOC_FACTURA",SPACE(10))
+         oTable:Replace("DOC_DEBITO" ,oTable:DOC_NUMERO)
+      ENDIF
+
+      IF oTable:DOC_TIPDOC='CRE'
+         oTable:Replace("DOC_FACTURA",SPACE(10))
+         oTable:Replace("DOC_CREDITO",oTable:DOC_NUMERO)
+      ENDIF
+
+      IF !oLibTxt:lConEsp
+        oTable:Replace("DOC_TIPTRAN","Registro")
+      ENDIF
+
+      IF !oLibTxt:lConEsp .AND. oTable:DOC_ANUFIS
+        oTable:Replace("DOC_TIPTRAN","Anulación")
+      ENDIF
+
+      // JN 14/10/2016 asigna Número del Libro de Compra con el objetivo de hacer la conciliación Tributaria
+      SQLUPDATE("DPDOCPRORTI","RTI_LIBCOM",oLibCom:cLibCom,"RTI_CODSUC"+GetWhere("=",oTable:DOC_CODSUC)+" AND "+;
+                                                           "RTI_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                                           "RTI_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                                                           "RTI_NUMERO"+GetWhere("=",oTable:DOC_NUMERO)+" AND "+;
+                                                           "RTI_TIPTRA"+GetWhere("=","D"))
+      oTable:DbSkip()
+
+   ENDDO
+
+   oTable:Replace("DOC_OPERAC",STRZERO(0,6)) // N£mero de Transaccion
+   oTable:Replace("DOC_FACAFE",0        )    // Factura Afectada
+   oTable:Replace("DOC_MTOIVA",0        )    // Monto de Retencion
+   oTable:Replace("DOC_EXONER",0        )    // Exento
+   oTable:Replace("DOC_MTORTI",0        )    // Monto de Retención RTI
+   oTable:Replace("DOC_BASE"  ,0        )    // Base
+
+   oTable:Gotop()
+
+   nIVA   := oTable:FieldPos("MOV_IVA")
+   nFECHA := oTable:FieldPos("DOC_FECHA")
+   nNUMERO:= oTable:FieldPos("DOC_NUMERO")
+
+// Busca los Impuestos de los Documentos
+
+   oTable:GoTop()
+
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+
+   WHILE !oTable:Eof()
+
+       oLibTxt:oMeter:Set(oTable:RecNo())
+
+
+
+       EJECUTAR("DPDOCCLIIMP",oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,.F.,;
+                              oTable:DOC_DCTO  ,oTable:DOC_RECARG,oTable:DOC_OTROS,"C")
+
+       oTable:REPLACE("DOC_MTOIVA",oDp:nIva   )
+       oTable:Replace("MOV_IVA"   ,oDp:nIvaMax) // IVA Maximo
+      // oTable:Replace("DOC_EXONER",oDp:BAS_EX ) // Excento
+
+      // ?oTable:DOC_NUMERO,"exe",oDp:nMontoEx,"otr",oDp:nImpOtr,"base",oDp:nBase
+       oTable:Replace("DOC_EXONER",oDp:nMontoEx+oDp:nImpOtr)
+
+      oTable:Replace("DOC_BASE",oDp:nBase)
+      oTable:DbSkip()
+
+   ENDDO
+
+   oTable:GoTop()
+   oTable:CTODBF("CRYSTAL\DPLIBCOMCE.DBF")
+   CLOSE ALL
+   USE ("CRYSTAL\DPLIBCOMCE.DBF") EXCLU
+   USE
+
+/*
+1. RIF_Contribuyente CHARACTER(10) 10 RIF. Ej.J999999999
+2. Período _ impositivo NUMBER(6) 6 Ej. 200204 (aaaamm)
+3. Fecha_Documento CHARACTER (10) 10 Factura, Nota de Débito, etc. Ej. 2002-01-01 (aaaammdd)
+4. Tipo_Operación CHARACTER(1) 1 C = Compra, V = Venta Ej. V o C
+5. Tipo_Documento CHARACTER(2) 2 01 Factura, 02 Nota de Débito, 03 Nota de Crédito
+6. RIF_Comprador_Vendedor CHARACTER(10) 10 Ej. J999999999
+7. Número_Documento CHARACTER(20) 20 Ej. WS2345678
+8. Número_Control_Documento CHARACTER(20) 20 Ej. 234567890
+9. Monto_Documento NUMBER(15,2) 15 Ej. 1345990.90
+10. Base_Imponible NUMBER(15,2) 15 Ej. 1345990.90
+11. Monto_IVA  RETENIDO NUMBER(15,2) 15 Ej. 1345990.90
+12. Número_Documento_Afectado CHARACTER(20) 20 Ej. BB45678903
+13. Número_Comprobante NUMBER (14) 14 Ej. 20021012345670
+14. Monto_Exento_IVA NUMBER(15,2) 15 Ej. 12365.25
+15. Alícuota NUMBER(5,2) 5 Porcentaje de la alícuota aplicada. Ej. 14.50
+16. Número_Expediente CHARACTER(15) 15 Número de control de Confrontación de la de operación de Importación.
+Probar con: http://www.seniat.gov.ve/retencionesIVA/servletvalidarusuario
+*/
+
+   oTable:Gotop()
+
+   fcreate(cTempo)
+   nHandle:=FOPEN(cTempo,1)
+   cPeriodo:=LEFT(DTOS(dDesde),6)
+   cNum    :=""
+   cSep    :=CHR(9)
+
+   cRifAge :=UPPE(STRTRAN(oDp:cRif,"-","")) // RIF Agente/Empresa
+   cRifAge :=PADR(cRifAge,10)
+
+   IF Empty(cRifAge)
+      MensajeErr("Falta Rif de la Empresa")
+   ENDIF
+
+   IF LEN(ALLTRIM(cRifAge))<>10
+      MensajeErr("Rif de la Empresa Requiere 10 Dígitos")
+   ENDIF
+
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+
+   WHILE !oTable:Eof()
+
+      oLibTxt:oMeter:Set(oTable:Recno())
+
+      //aIva     :=EJECUTAR("DOCPRORTIXTASA",oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO)
+
+     // FOR nCrr=1 TO LEN(aIva)
+
+       cRif     :=UPPE(oTable:PRO_RIF)
+       cRif     :=STRTRAN(cRif,"-","")
+       cRif     :=PADR(cRif,10)
+       cNumComp :=GETNUMCOMP()
+       cExpedien:=""
+
+       cFchDoc  :=DTOS(oTable:DOC_FECHA)
+       cFchDoc  :=LEFT(cFchDoc,4)+"-"+SUBS(cFchDoc,5,2)+"-"+RIGHT(cFchDoc,2)
+       cTipDoc  :=oTable:DOC_TIPDOC
+
+       cTipDoc  :=IIF(cTipDoc="FAC","01",cTipDoc)
+       cTipDoc  :=IIF(oTable:DOC_CXP= 1 .AND. cTipDoc<>"01","02",cTipDoc)  //  cTipDoc  :=IIF(oTable:DOC_CXP= 1 .AND. cTipDoc<>"01","03",cTipDoc)
+       cTipDoc  :=IIF(oTable:DOC_CXP=-1 .AND. cTipDoc<>"01","03",cTipDoc)  //  cTipDoc  :=IIF(oTable:DOC_CXP= 1 .AND. cTipDoc<>"01","02",cTipDoc)
+       cNumCom  :=LEFT(DTOS(oTable:RTI_FECHA),6)+cNumComp
+
+
+    //Numero del Documento
+       cNumDoc  :=oTable:DOC_NUMERO
+       cNumDoc  :=STRTRAN(cNumDoc,"-","")
+       cNumDoc:=ALLTRIM(cNumDoc)
+
+    //Numero de Control
+       cDocFis  :=oTable:DOC_NUMFIS
+       cDocFis  :=STRTRAN(cDocFis,"-","")
+       cDocFis:=ALLTRIM(cDocFis)
+
+    //Numero de Documento Afectado
+       nLen     :=SQLGET("DPTIPDOCPRO","TDC_LEN","TDC_TIPO"+GetWhere("=",oTable:DOC_TIPAFE))
+       cDocAso  :=ALLTRIM(oTable:DOC_FACAFE)
+
+       IF Empty(oTable:DOC_FACAFE)
+          cDocAso:="0"
+       ELSE
+          cDocAso:=ALLTRIM(cDocAso)
+       ENDIF
+
+       cMonto   :=ALLTRIM(STR(oTable:DOC_NETO  ,15,2))
+      // cBase    :=ALLTRIM(STR(oTable:DOC_BASE-oTable:DOC_EXONER  ,15,2))
+       cBase    :=ALLTRIM(STR(oTable:DOC_BASE,15,2))
+
+
+       cMtoIva  :=ALLTRIM(STR(ROUND((oTable:DOC_MTOIVA*oTable:RTI_PORCEN/100),2),15,2))
+       cMontoEx :="0"
+
+       cAlicuota:=ALLTRIM(STR(oTable:MOV_IVA    ,05,2)) // En el Reglamento no
+       cExpedien:=IIF(Empty(cExpedien),"0","")          // Expediente
+
+     //  IF nCrr=LEN( aIva)
+         cMontoEx :=ALLTRIM(STR(oTable:DOC_EXONER ,15,2))
+     //  ENDIF
+
+
+      // ?"2",oTable:DOC_NUMERO,"EXONE",oTable:DOC_EXONER,"BASE",oTable:DOC_base,nCrr,LEN( aIva)
+
+      // ? oTable:DOC_NUMERO,aIva[nCrr,2],aIva[nCrr,3]
+       //cMonto   :=LSTR(aIva[nCrr,2]+aIva[nCrr,3],15,2)
+
+      /*
+      cAlicuota:=LSTR(aIva[nCrr,1],05,2)
+       cBase    :=LSTR(aIva[nCrr,6],15,2)  // LSTR(aIva[nCrr,2],15,2)
+       cMtoIva  :=LSTR(aIva[nCrr,5],15,2)  // Iva Retenido
+      */
+
+       cLinea   :=PADR(cRifAge,10)            +cSep  // 1  A cRif
+       cLinea   :=cLinea+cPeriodo         +cSep  // 2  B cPeriodo Impositivo
+       cLinea   :=cLinea+cFchDoc          +cSep  // 3  C cFchDoc Fecha del Documen
+       cLinea   :=cLinea+"C"              +cSep  // 4  D Tipo de Operación Compra
+       cLinea   :=cLinea+cTipDoc          +cSep  // 5  E Tipo de Documento
+       cLinea   :=cLinea+PADR(cRif   ,10) +cSep  // 6  F Rif
+       cLinea   :=cLinea+alltrim(cNumDoc) +cSep  // 7  G Número de Documento
+       cLinea   :=cLinea+alltrim(cDocFis) +cSep  // 8  H Documento Fiscal
+       cLinea   :=cLinea+cMonto           +cSep  // 9  I Monto del Documento
+       cLinea   :=cLinea+cBase            +cSep // 10 J Base Imponible
+       cLinea   :=cLinea+cMtoIva          +csEP // 11 K Monto del IVA "RETENIDO"
+       cLinea   :=cLinea+alltrim(cDocAso) +cSep // 12 L Documento Afectado
+       cLinea   :=cLinea+cNumCom          +cSep // 13 M Número de Comprobante
+       cLinea   :=cLinea+cMontoEx +cNum   +cSep // 14 N Monto Exento
+       cLinea   :=cLinea+cAlicuota+cNum   +cSep // 15 O Alicuota
+       cLinea   :=cLinea+cExpedien              // 16 P Expediente
+       cLinea   :=cLinea+CHR(13)+CHR(10)
+
+       nTotal   :=nTotal+VAL(cMtoIva)
+
+       fwrite(nHandle,cLinea)
+
+   // NEXT nCrr
+
+      oTable:DbSkip()
+
+   ENDDO
+
+   oTable:End()
+
+   fclose(nHandle)
+   ferase(cFileTxt)
+
+   IF FILE(cFileTxt)
+      MensajeErr("Archivo "+cFileTxt+" Posiblemente Compartido")
+   ENDIF
+
+   __COPYFILE(cTempo,cFileTxt)
+
+   HRBLOAD("dpgenrep.hrb")
+
+   RepViewTxt(cTempo,"Libro de Retenciones de IVA",.T.)
+
+   oTable:End()
+
+   AADD(aStruct,{"LIB_EMPRES","C",120,0})
+   AADD(aStruct,{"LIB_RIF"   ,"C",020,0})
+   AADD(aStruct,{"LIB_NIT"   ,"C",020,0})
+   AADD(aStruct,{"LIB_DESDE" ,"D",008,0})
+   AADD(aStruct,{"LIB_HASTA" ,"D",008,0})
+   AADD(aStruct,{"LIB_FECHA" ,"D",008,0})
+   AADD(aStruct,{"LIB_INTBAS","N",019,2})
+   AADD(aStruct,{"LIB_INTIVA","N",019,2})
+   AADD(aStruct,{"LIB_EXPBAS","N",019,2})
+   AADD(aStruct,{"LIB_GNBAS" ,"N",019,2})
+   AADD(aStruct,{"LIB_GNIVA" ,"N",019,2})
+   AADD(aStruct,{"LIB_ADBAS" ,"N",019,2})
+   AADD(aStruct,{"LIB_ADIVA" ,"N",019,2})
+   AADD(aStruct,{"LIB_RDBAS" ,"N",019,2})
+   AADD(aStruct,{"LIB_RDIVA" ,"N",019,2})
+
+   cFileHead:="CRYSTAL\DPLIBCOMCE_.DBF"
+   FERASE(cFileHead)
+
+   IF FILE(cFileHead)
+      MensajeErr(cFileHead+" est  Abierto")
+   ENDIF
+
+   DBCREATE(cFileHead,aStruct,"DBFCDX")
+   USE (cFileHead) SHARED VIA "DBFCDX"
+   APPEND BLANK
+   BLOC()
+
+   REPLACE LIB_DESDE  WITH dDesde,;
+           LIB_HASTA  WITH dHasta,;
+           LIB_FECHA  WITH dFecha,;
+           LIB_EMPRES WITH oDp:cEmpresa,;
+           LIB_RIF    WITH oDp:cRif,;
+           LIB_NIT    WITH oDp:cNit,;
+           LIB_INTBAS WITH nIntBas ,;
+           LIB_INTIVA WITH nIntIva ,;
+           LIB_GNBAS  WITH nGNBas  ,;
+           LIB_ADIVA  WITH nS1Iva+nS2Iva  ,;
+           LIB_ADBAS  WITH nS1Bas+nS2Bas  ,;
+           LIB_RDIVA  WITH nRDIva         ,;
+           LIB_RDBAS  WITH nRDBas
+
+   USE
+
+   IF oLibTxt:lGuardar
+
+      EJECUTAR("DPDOCPROPROGUP",oLibTxt:cCodSuc,NIL,"PRT",oLibTxt:cNumReg,nTotal,DPFECHA(),0)
+
+      IF TYPE("oCALFISDET")="O" .AND. oCALFISDET:oWnd:hWnd>0
+        oCALFISDET:BRWREFRESCAR()
+      ENDIF
+
+   ENDIF
+
+RETURN .T.
+
+FUNCTION FINDCODSUC()
+   oLibTxt:oSucNombre:Refresh(.T.)
+
+   IF !oLibTxt:cCodSuc==SQLGET("DPSUCURSAL","SUC_CODIGO","SUC_CODIGO"+GetWhere("=",oLibTxt:cCodSuc))
+
+      EVAL(oLibTxt:oCodSuc:bAction)
+
+      RETURN .F.
+
+   ENDIF
+RETURN .T.
+
+FUNCTION HACERFECHA()
+  oLibTxt:oMes:nAt:=MAX(1,oLibTxt:oMes:nAt)
+
+  oLibTxt:dDesde:=CTOD("01/"+STRZERO(oLibTxt:oMes:nAt,2)+"/"+STRZERO(oLibTxt:nAno))
+  oLibTxt:dHasta:=FCHFINMES(oLibTxt:dDesde)
+
+  IF oLibTxt:nRadio=2
+    oLibTxt:dHasta:=CTOD("15/"+STRZERO(oLibTxt:oMes:nAt,2)+"/"+STRZERO(oLibTxt:nAno))
+  ENDIF
+
+  IF oLibTxt:nRadio=3
+    oLibTxt:dDesde:=CTOD("16/"+STRZERO(oLibTxt:oMes:nAt,2)+"/"+STRZERO(oLibTxt:nAno))
+  ENDIF
+
+  oLibTxt:oDesde:VarPut(oLibTxt:dDesde,.T.)
+  oLibTxt:oHasta:VarPut(oLibTxt:dHasta,.T.)
+RETURN .T.
+
+FUNCTION FILLZERO(cExp,nLen)
+   IF ValType(cExp)="N"
+     cExp:=ALLTRIM(STR(cExp))
+   ENDIF
+   cExp:=LEFT(ALLTRIM(cExp),nLen)
+   cExp:=REPLI("0",nLen-LEN(cExp))+cExp
+RETURN cExp
+
+FUNCTION GETNUMCOMP()
+LOCAL cNumComp
+ IF !oDp:lRetIvaMul
+
+  IF oDp:lRetIva_M=.F.
+     cNumComp:=oTable:RTI_NUMTRA
+  ELSE
+     cNumComp:=oTable:RTI_NUMCRR
+  ENDIF
+
+ ELSE
+
+  // IF !oDp:lRetIva_M
+
+  IF oDp:lRetIvaMul=.F.
+     cNumComp:=oTable:RTI_NUMTRA
+  ELSE
+     cNumComp:=oTable:RTI_NUMMRT
+  ENDIF
+
+  ENDIF
+RETURN cNumComp
+//EOF

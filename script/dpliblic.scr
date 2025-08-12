@@ -1,0 +1,243 @@
+// Programa   : DPLIBLIC
+// Fecha/Hora : 12/09/2006 16:33:36
+// Propósito  : Libro de Licores
+// Creado Por : Oscar Londoño
+// Llamado por: DPMENU
+// Aplicaci¢n : Inventario
+// Tabla      : DPMOVINV
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+  LOCAL oBtn,oFont
+
+  oDpLibLic:=DPEDIT():New("Libro de Licores","DPLIBLIC.EDT","oDpLibLic",.T.)
+  oDpLibLic:aMeses  :={"Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"} 
+  oDpLibLic:nMes    :=MONTH(oDp:dFecha)
+  oDpLibLic:nAno    :=YEAR(oDp:dFecha)
+  oDpLibLic:cTran   :="Entradas"
+  oDpLibLic:cTipo   :="Con Lineas"
+  oDpLibLic:nRecord :=0
+  oDpLibLic:lMsgBar :=.F.
+  oDpLibLic:cCodSuc :=oDp:cSucursal
+
+  @ 3,2 SAY "Año:" RIGHT
+  @ 3,2 SAY "Mes:" RIGHT
+  @ 4,1 SAY GetFromVar("{oDp:xDPSUCURSAL}")+":"
+  @ 3,2 SAY "Transaccion:" RIGHT
+  @ 3,2 SAY "Tipo de Libro:" RIGHT
+  @ 3,2 SAY "Sucursal:" RIGHT
+  @ 3,2 SAY oDpLibLic:oSucNombre PROMPT SQLGET("DPSUCURSAL","SUC_DESCRI","SUC_CODIGO"+GetWhere("=", oDpLibLic:cCodSuc));
+            UPDATE BORDER
+  @ 3,2 SAY oDpLibLic:oSayRecord PROMPT "Registros:"
+
+
+  @ 0.5,3 GET oDpLibLic:nAno PICTURE "9999" SPINNER
+
+  @ 2.0,3 COMBOBOX oDpLibLic:oMes VAR oDpLibLic:nMes ITEMS oDpLibLic:aMeses
+
+  @ 2.0,3 COMBOBOX oDpLibLic:oTran VAR oDpLibLic:cTran ITEMS {"Entradas", "Salidas"}
+
+  @ 2.0,3 COMBOBOX oDpLibLic:oTipo VAR oDpLibLic:cTipo ITEMS {"Con Lineas", "Sin Lineas"}
+
+
+  // Sucursal
+  @ 1,1 BMPGET oDpLibLic:oCodSuc VAR oDpLibLic:cCodSuc;
+         VALID CERO(oDpLibLic:cCodSuc,NIL,.T.);
+         NAME "BITMAPS\FIND.BMP"; 
+         ACTION (oDpLbx:=DpLbx("DPSUCURSAL",NIL,NIL),;
+                 oDpLbx:GetValue("SUC_CODIGO",oDpLibLic:oCodSuc)); 
+         SIZE 48,10
+
+
+  @ 1,1 METER oDpLibLic:oMeter VAR oDpLibLic:nRecord
+
+
+  @ 1,1 SBUTTON oBtn ;
+         SIZE 42, 23 FONT oFont;
+         FILE "BITMAPS\RUN.BMP" ;
+         LEFT PROMPT "Ejecutar";
+         NOBORDER;
+         COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+         ACTION (CursorWait(),;
+                 oDpLibLic:dDesde:=CTOD("01/"+STRZERO(oDpLibLic:oMes:nAt,2)+"/"+Str(oDpLibLic:nAno)),;
+                 oDpLibLic:dHasta:=FCHFINMES(oDpLibLic:dDesde),;
+                 oDpLibLic:HACERLIBLIC(oDpLibLic:dDesde,oDpLibLic:dHasta))
+
+  @ 1,1 SBUTTON oBtn ;
+         SIZE 42, 23 FONT oFont;
+         FILE "BITMAPS\XSALIR.BMP" ;
+         LEFT PROMPT "Cerrar";
+         NOBORDER;
+         COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+         ACTION (CursorWait(),;
+                 oDpLibLic:Close())
+
+  oDpLibLic:Activate(NIL)
+
+RETURN .T.
+
+/*
+// Hacer Libro de Licores
+*/
+FUNCTION HACERLIBLIC(dDesde,dHasta)
+  LOCAL oTable, oSaldo
+  LOCAL aStruct:={}
+  LOCAL cFileHead, cAno, cMes, cTran, cTipo, cMesAnt, cSql
+  LOCAL dDesdeAnt, dHastaAnt
+  LOCAL nTotEnt:=0, nTotSal:=0, nEntradas:=0, nSalidas:=0, nTotalMes:=0
+
+  dDesdeAnt:=CTOD("01/"+StrZero(IIF(oDpLibLic:nMes=1, 12, (oDpLibLic:nMes-1)), 2)+"/"+IIF(oDpLibLic:nMes=1, Str(oDpLibLic:nAno-1), Str(oDpLibLic:nAno)))
+  dHastaAnt:=FCHFINMES(dDesdeAnt)
+
+  nTotEnt:=SqlGet("DPLIBLIC", "SUM(LIB_TOTENT)", "LIB_FCHHAS"+GetWhere("<=", dHastaAnt))
+  nTotSal:=SqlGet("DPLIBLIC", "SUM(LIB_TOTSAL)", "LIB_FCHHAS"+GetWhere("<=", dHastaAnt))
+  nEntradas:=SqlGet("DPLIBLIC", "LIB_TOTENT", "LIB_FCHHAS"+GetWhere("=", dHasta))
+  nSalidas :=SqlGet("DPLIBLIC", "LIB_TOTSAL", "LIB_FCHHAS"+GetWhere("=", dHasta))
+   
+  cAno:=StrZero(oDpLibLic:nAno,4)
+  cMes:=oDpLibLic:aMeses[oDpLibLic:nMes]
+  cTran:=SubStr(oDpLibLic:cTran, 1, 1)
+  cTipo:=SubStr(oDpLibLic:cTipo, 1, 1)
+  cMesAnt:=oDpLibLic:aMeses[IIF(oDpLibLic:nMes=1, (12), (oDpLibLic:nMes-1))]
+
+  IF cTran="E" .AND. nSalidas=0 .AND. SqlGet("DPLIBLIC", "COUNT(LIB_TOTSAL)", "LIB_FCHHAS"+GetWhere("=", dHasta))=0
+
+   MensajeErr("Debe Ejecutar el Libro de Salidas Inicialmente", "Libro de Entradas")
+   RETURN .F.
+  ENDIF
+
+/*
+  IF cTran="S" .AND. nEntradas<>0
+   MensajeErr("Ya Se Ejecuto El Libro de Entradas, No se puede Ejecutar el de Salida de Nuevo", "Libro de Salidas")
+   RETURN .F.
+  ENDIF
+*/
+
+  IF cTran="E"
+   cSql:="SELECT MOV_FECHA,DOC_NUMERO,PRO_NOMBRE,PRO_RIF,INV_PROCED,PRO_ESTADO,GRU_DESCRI,INV_GRADOS,(MOV_LITROS*DOC_CXP) AS MOV_LITROS "+;
+         "FROM DPDOCPRO "+;
+         "INNER JOIN DPPROVEEDOR ON DOC_CODIGO=PRO_CODIGO "+;
+         "INNER JOIN DPMOVINV ON DOC_CODSUC=MOV_CODSUC AND DOC_TIPDOC=MOV_TIPDOC AND DOC_CODIGO=MOV_CODCTA AND DOC_NUMERO=MOV_DOCUME "+;
+         "INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+         "INNER JOIN DPGRU ON INV_GRUPO=GRU_CODIGO "+;
+         "INNER JOIN DPFABRICANTES ON INV_CODFAB=FAB_CODIGO "+;
+         "WHERE DOC_CODSUC"+GetWhere("=",oDpLibLic:cCodSuc)+" AND DOC_TIPTRA='D' AND (DOC_TIPDOC IN ('FAC','FCL','CRE')) AND DOC_ACT=1 AND DOC_ANUFIS=0 AND "+;
+               "MOV_FECHA"+GetWhere(">=",dDesde)+" AND MOV_FECHA"+GetWhere("<=",dHasta)+" AND MOV_INVACT=1 AND MOV_FISICO<>0 AND LEFT(INV_UTILIZ,1)='V' AND INV_GRADOS>0 "+;
+         "ORDER BY DOC_NUMERO"
+  ELSE
+   cSql:="SELECT MOV_FECHA,DOC_NUMERO,CLI_MARCA AS CLI_NOMFIS,CLI_RIF,CLI_ESTADO,CLI_LICENC,GRU_DESCRI,INV_GRADOS,(MOV_LITROS*DOC_CXC) AS MOV_LITROS "+;
+         "FROM DPDOCCLI "+;
+         "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+         "INNER JOIN DPMOVINV ON DOC_CODSUC=MOV_CODSUC AND DOC_TIPDOC=MOV_TIPDOC AND DOC_CODIGO=MOV_CODCTA AND DOC_NUMERO=MOV_DOCUME "+;
+         "INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+         "INNER JOIN DPGRU ON INV_GRUPO=GRU_CODIGO "+;
+         "INNER JOIN DPFABRICANTES ON INV_CODFAB=FAB_CODIGO "+;
+         "WHERE DOC_CODSUC"+GetWhere("=",oDpLibLic:cCodSuc)+" AND DOC_TIPTRA='D' AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CRE') AND DOC_ACT=1 AND DOC_ANUFIS=0 AND "+;
+               "MOV_FECHA"+GetWhere(">=",dDesde)+" AND MOV_FECHA"+GetWhere("<=",dHasta)+" AND MOV_INVACT=1 AND MOV_FISICO<>0 AND LEFT(INV_UTILIZ,1)='V' AND INV_GRADOS>0 "+;
+         "ORDER BY DOC_NUMERO"
+  ENDIF
+
+
+  // ?clpcopy(csql)
+
+  oTable:=OpenTable(cSql,.T.)
+
+  //IF oTable:RecCount()=0
+   // oTable:End()
+   // MensajeErr("Información no Encontrada")
+  //  RETURN .F.
+  //ENDIF
+
+  oTable:Gotop()
+  oDpLibLic:oMeter:SetTotal(oTable:RecCount())
+
+  WHILE !oTable:Eof()
+   oDpLibLic:oSayRecord:SetText("Fecha: "+DTOC(oTable:MOV_FECHA)+" "+LSTR(oTable:RecCount())+"/"+LSTR(oTable:Recno()))
+   oDpLibLic:oMeter:Set(oTable:Recno())
+   nTotalMes:=nTotalMes+oTable:MOV_LITROS
+   oTable:DbSkip()
+  ENDDO
+
+  // Actualizo la Tabla de Saldos
+  oSaldo:=OpenTable("SELECT * FROM DPLIBLIC WHERE LIB_FCHHAS"+GetWhere("=",dHasta), .T.)
+
+ // ?clpcopy(odp:csql)
+  IIF(oSaldo:RecCount()=0, oSaldo:Append(), NIL) 
+  oSaldo:Replace("LIB_FCHHAS", dHasta)
+  oSaldo:Replace(IIF(cTran="E", "LIB_TOTENT", "LIB_TOTSAL"), nTotalMes)
+  oSaldo:Commit(IIF(oSaldo:RecCount()=0, NIL, oSaldo:cWhere))
+  oSaldo:End()
+
+  oTable:CTODBF("CRYSTAL\DPLIBLIC"+cTran+".DBF")
+  oTable:End()
+
+  // Datos de la Empresa
+  AADD(aStruct,{"LIB_EMPRES","C",120,0})
+  AADD(aStruct,{"LIB_RIF"   ,"C",012,0})
+  AADD(aStruct,{"LIB_NIT"   ,"C",012,0})
+  AADD(aStruct,{"LIB_MAIL"  ,"C",040,0})
+  AADD(aStruct,{"LIB_WEB"   ,"C",040,0})
+  AADD(aStruct,{"LIB_DIR1"  ,"C",040,0})
+  AADD(aStruct,{"LIB_DIR2"  ,"C",040,0})
+  AADD(aStruct,{"LIB_DIR3"  ,"C",040,0})
+  AADD(aStruct,{"LIB_DIR4"  ,"C",040,0})
+  AADD(aStruct,{"LIB_TEL1"  ,"C",012,0})
+  AADD(aStruct,{"LIB_TEL2"  ,"C",012,0})
+  AADD(aStruct,{"LIB_TEL3"  ,"C",012,0})
+  AADD(aStruct,{"LIB_TEL4"  ,"C",012,0})
+  AADD(aStruct,{"LIB_CODSUC","C",006,0})
+
+  // Datos de la Cabeza
+  AADD(aStruct,{"LIB_MESANT","C",030,0})
+  AADD(aStruct,{"LIB_MESACT","C",030,0})
+  AADD(aStruct,{"LIB_ANOACT","C",004,0})
+  AADD(aStruct,{"LIB_ENTACT","N",019,2})
+  AADD(aStruct,{"LIB_SALACT","N",019,2})
+  AADD(aStruct,{"LIB_ENTANT","N",019,2})
+  AADD(aStruct,{"LIB_SALANT","N",019,2})
+
+  cFileHead:="CRYSTAL\DPLIBLIC"+cTran+"_.DBF"
+  FERASE(cFileHead)
+
+  IF FILE(cFileHead)
+   MensajeErr(cFileHead+" est  Abierto")
+  ENDIF
+
+  DBCREATE(cFileHead,aStruct,"DBFCDX")
+  USE (cFileHead) SHARED VIA "DBFCDX"
+  APPEND BLANK
+  BLOC()
+
+  REPLACE LIB_EMPRES WITH oDp:cEmpresa,;
+          LIB_RIF    WITH oDp:cRif,;
+          LIB_NIT    WITH oDp:cNit,;
+          LIB_MAIL   WITH oDp:cMail,;
+          LIB_WEB    WITH oDp:cWeb,;
+          LIB_DIR1   WITH oDp:cDir1,;
+          LIB_DIR2   WITH oDp:cDir2,;
+          LIB_DIR3   WITH oDp:cDir3,;
+          LIB_DIR4   WITH oDp:cDir4,;
+          LIB_TEL1   WITH oDp:cTel1,;
+          LIB_TEL2   WITH oDp:cTel2,;
+          LIB_TEL3   WITH oDp:cTel3,;
+          LIB_TEL4   WITH oDp:cTel4,;
+          LIB_CODSUC WITH oDp:cSucursal,;
+          LIB_MESANT WITH cMesAnt,;
+          LIB_MESACT WITH cMes,;
+          LIB_ANOACT WITH cAno,;
+          LIB_ENTACT WITH nEntradas,;
+          LIB_SALACT WITH nSalidas,;
+          LIB_ENTANT WITH nTotEnt,;
+          LIB_SALANT WITH nTotSal
+  USE
+
+  IF !FILE("CRYSTAL\DPLIBLIC"+cTran+cTipo+".RPT")
+   MensajeErr("Reporte : CRYSTAL\DPLIBLIC"+cTran+cTipo+".RPT no Existe")
+   RETURN .T.
+  ENDIF
+
+  RunRpt("CRYSTAL\DPLIBLIC"+cTran+cTipo+".RPT",{cFileHead},1,"Libro de Licores")
+
+RETURN NIL
+// EOF

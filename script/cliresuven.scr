@@ -1,0 +1,132 @@
+// "NAME": "cliresuven"
+// "DESCRIPTION": "Calcula Resumen de CXC por Cliente"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["00000003"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2021.03.31"
+
+#INCLUDE "dpxbase.ch"
+#INCLUDE "dpxreport.ch"
+
+FUNC MAIN(oGenRep)
+  LOCAL oTable,cSql,cTipREP:="",cWhere:=""
+  LOCAL cCodIni:=RGO_I1,cCodFin:=RGO_F1,nNumIni:=RGO_I2,nNumFin:=RGO_F2,dFchIni:=RGO_I3,dFchFin:=RGO_F3,dVenIni:=RGO_I4,dVenFin:=RGO_F4
+  LOCAL cMonRep:=RGO_C1,cTipDoc:=RGO_C2,cCodVen:=RGO_C3
+  LOCAL dFchVen:=RGO_C4,nVence1:=RGO_C5,nVence2:=RGO_C6,nVence3:=RGO_C7,nVence4:=RGO_C8
+
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      RETURN .F.
+    ENDIF
+
+    cTipREP:="cliresuven_det"
+
+/*
+    IF !EMPTY(dFchVen) .OR. !EMPTY(nVence1) .OR. !EMPTY(nVence2) .OR. !EMPTY(nVence3) .OR. !EMPTY(nVence4)
+      MensajeErr("Falta Algun Criterio de Vencimiento "+CRLF+;
+                 "No Pueden Estar Vacios...")
+      RETURN .F.	
+    ENDIF
+*/
+
+    IF !EMPTY(cCodIni) .AND. !EMPTY(cCodFin)
+      cWhere:=cWhere+" AND (DOC_CODIGO"+GetWhere(">=",cCodIni)+" AND DOC_CODIGO"+GetWhere("<=",cCodFin)+") "
+    ENDIF
+
+    IF !EMPTY(nNumIni) .AND. !EMPTY(nNumFin)
+      cWhere:=cWhere+" AND (DOC_NUMERO"+GetWhere(">=",nNumIni)+" AND DOC_NUMERO"+GetWhere("<=",nNumFin)+") "
+    ENDIF
+
+    IF !EMPTY(dFchIni) .AND. !EMPTY(dFchFin)
+      cWhere:=cWhere+" AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "
+    ENDIF
+
+    IF !EMPTY(dVenIni) .AND. !EMPTY(dVenFin)
+      cWhere:=cWhere+" AND (DOC_FCHVEN"+GetWhere(">=",dVenIni)+" AND DOC_FCHVEN"+GetWhere("<=",dVenFin)+") "
+    ENDIF    
+
+    IF !EMPTY(cTipDoc)
+      cWhere:=cWhere+" AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+" "
+    ENDIF    
+
+    IF !EMPTY(cCodVen)
+      cWhere:=cWhere+" AND DOC_CODVEN"+GetWhere("=",cCodVen)+" "
+    ENDIF    
+
+    IF cMonRep="Bs"
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_CODVEN,SUM(DOC_NETO*DOC_CXC) AS DOC_NETO,"+; 
+            "DOC_VALCAM,DOC_FCHVEN,TO_DAYS("+GetWhere("",dFchVen)+")-TO_DAYS(DOC_FCHVEN) AS DOC_DIASVE,CLI_NOMBRE,VEN_NOMBRE "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+; 
+            "INNER JOIN DPVENDEDOR ON DOC_CODVEN=VEN_CODIGO "+;
+            "WHERE DOC_CXC<>0 AND DOC_ACT=1 AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+cWhere+;  
+            "GROUP BY DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO "+;
+            "HAVING SUM(DOC_NETO*DOC_CXC) > 0.01 "+;
+            "ORDER BY DOC_CODIGO,DOC_CODVEN "
+    ELSE
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_CODVEN,SUM((IF(DOC_VALCAM<=1,0,DOC_NETO/DOC_VALCAM))*DOC_CXC) AS DOC_NETO,"+; 
+            "DOC_VALCAM,DOC_FCHVEN,TO_DAYS("+GetWhere("",dFchVen)+")-TO_DAYS(DOC_FCHVEN) AS DOC_DIASVE,CLI_NOMBRE,VEN_NOMBRE "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+; 
+            "INNER JOIN DPVENDEDOR ON DOC_CODVEN=VEN_CODIGO "+;
+            "WHERE DOC_CXC<>0 AND DOC_ACT=1 AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+cWhere+;  
+            "GROUP BY DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO "+;
+            "HAVING SUM(DOC_NETO*DOC_CXC) > 0.01 "+;
+            "ORDER BY DOC_CODIGO,DOC_CODVEN "
+    ENDIF            
+
+    IF oDp:lDevel=.T.
+      ? CLPCOPY(cSql)
+    ENDIF
+
+    oTable:=OpenTable(cSql,.T.)
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("No Hay Registros Con Estos Parametros","REVISAR")
+      RETURN
+    ENDIF
+
+    oTable:Replace("DOC_PORVEN",0)
+    oTable:Replace("DOC_VENCE1",0)
+    oTable:Replace("DOC_VENCE2",0)
+    oTable:Replace("DOC_VENCE3",0)
+    oTable:Replace("DOC_VENCE4",0)
+    oTable:Replace("DOC_VENCE5",0)
+    oTable:Replace("DOC_TOTVEN",0)
+    oTable:Replace("CUANTOS"   ,0)
+
+    WHILE !oTable:Eof()
+     oTable:Replace("DOC_DIASVE",CTOO(oTable:DOC_DIASVE,"N"))
+     oTable:Replace("DOC_PORVEN",IIF(oTable:DOC_DIASVE<=0                                      ,oTable:DOC_NETO,oTable:DOC_PORVEN))
+     oTable:Replace("DOC_VENCE1",IIF(oTable:DOC_DIASVE>0       .AND. oTable:DOC_DIASVE<=nVence1,oTable:DOC_NETO,oTable:DOC_VENCE1))
+     oTable:Replace("DOC_VENCE2",IIF(oTable:DOC_DIASVE>nVence1 .AND. oTable:DOC_DIASVE<=nVence2,oTable:DOC_NETO,oTable:DOC_VENCE2))
+     oTable:Replace("DOC_VENCE3",IIF(oTable:DOC_DIASVE>nVence2 .AND. oTable:DOC_DIASVE<=nVence3,oTable:DOC_NETO,oTable:DOC_VENCE3))
+     oTable:Replace("DOC_VENCE4",IIF(oTable:DOC_DIASVE>nVence3 .AND. oTable:DOC_DIASVE<=nVence4,oTable:DOC_NETO,oTable:DOC_VENCE4))
+     oTable:Replace("DOC_VENCE5",IIF(oTable:DOC_DIASVE>nVence4                                 ,oTable:DOC_NETO,oTable:DOC_VENCE5))
+     oTable:Replace("DOC_TOTVEN",oTable:DOC_TOTVEN+oTable:DOC_NETO)
+     oTable:DbSkip()
+    ENDDO
+
+    //oTable:Browse()
+
+    oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+    oTable:End()
+
+    FERASE(oDp:cPathCrp+cTipREP+".cdx")
+      USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+      INDEX ON DOC_CODIGO TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+    CLOSE ALL
+
+*** REGISTRO FINAL DEL REPORTE
+    cSql:="SELECT "+GetWhere("","'True'"      )+" AS LPRINT ,"+;
+                    GetWhere("",oDp:cForInv   )+" AS CTIPREP,"+;
+                    GetWhere("",cMonRep       )+" AS CMONREP,"+;
+                    GetWhere("",oDp:cMoneda   )+" AS CMONNAC,"+;
+                    GetWhere("",oDp:cMonedaExt)+" AS CMONEXT "+;
+          "FROM DPDOCCLI LIMIT 1"
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.)
+      RETURN .F.
+    ENDIF
+
+RETURN .T.

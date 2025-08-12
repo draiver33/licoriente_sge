@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|528|413|15724527|0|1|1|Definir Importación de Productos |
+TGROUP|5|1|0|514|63|14671839|0|2|1|Cliente [0000000001]|
+TSAY|5|20|16|392|28|7303023|16777215|2|1|Equipos de Computación TelQuip, C.A.|
+TSBUTTON|5|16|418|92|42|15591915|0|2|1|Cerrar|
+TXBROWSE|5|66|1|516|312|16777215|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Verdana",0,-12,.F.,0,.F.}

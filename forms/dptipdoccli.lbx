@@ -1,0 +1,195 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPTIPDOCCLI}
+TABLE     :=DPTIPDOCCLI
+SELECT    :=TDC_TIPO  ,TDC_DESCRI,TDC_PRODUC,TDC_INVCON,TDC_INVFIS,TDC_INVLOG,TDC_IVA ,TDC_LIBVTA ,TDC_ACTIVO,TDC_EXIVAL 
+WHERE     :=
+ORDER BY  :=TDC_TIPO  
+GROUP BY  :=
+WIDTH :=768
+HEIGHT:=491
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+COLFIND   :=2      // Indica el Numero de Columna de Búsqueda,
+//TYPEFIND  :=FILTER // Indica el boton de busqueda o FIND
+
+
+STYLE     :=0
+COLORPANE1:=14810111
+COLORPANE2:=12383486
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPTIPDOCCLI",1,IIF(oCursor:Eof(),NIL,oCursor:TDC_TIPO))
+BTN01_WHEN   :=(oDp:cIdApl="9")
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPTIPDOCCLICON",NIL,oCursor:TDC_TIPO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPTIPDOCCLI",3,oCursor:TDC_TIPO)
+BTN03_WHEN   :=
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Eliminar
+BTN05_BMP    :=RUN.BMP
+BTN05_ACTION :=EJECUTAR("CXCFIX",oCursor:TDC_TIPO )
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Replantear CxC e Inventario
+BTN05_MESSAGE:=Replantear CxC e Inventario
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=variacion.bmp
+BTN07_ACTION :=scrrun("MODIMPCXC",oCursor:TDC_TIPO)
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Modelo de Implantación
+BTN07_MESSAGE:=Modelo de Implantación
+BTN07_TYPE   :=MODIMP
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPTIPDOCCLI")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Importar
+BTN09_BMP    :=IMPORTAR.BMP
+BTN09_ACTION :=EJECUTAR("DPTIPDOCCLIIMP",oCursor:TDC_TIPO,oCursor:TDC_DESCRI )
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Definir Importación
+BTN09_MESSAGE:=Definir Importación
+BTN09_TYPE   :=OTHER
+
+
+// Importar
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Importar
+BTN11_BMP    :=MENU.BMP
+BTN11_ACTION :=EJECUTAR("DPTIPDOCCLIMNU",oCursor:TDC_TIPO )
+BTN11_WHEN   :=!oCursor:Eof() .AND. oDp:nVersion>=5
+BTN11_TOOLTIP:=Menú de Opciones
+BTN11_MESSAGE:=Menú de Opciones
+BTN11_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN12_BMP    :=xTOP.BMP
+BTN12_ACTION :=oBrw:GoTop()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Primer Registro
+BTN12_TYPE   :=TOP
+
+// Avance de Pagina
+BTN13_BMP    :=xSIG.BMP
+BTN13_ACTION :=oBrw:PageDown()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN14_BMP    :=xANT.BMP
+BTN14_ACTION :=oBrw:PageUp()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Avance de Página
+BTN14_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN15_BMP    :=xFIN.BMP
+BTN15_ACTION :=oBrw:GoBottom()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ultimo Registro
+BTN15_TYPE   :=BOTTOM
+
+//
+BTN17_BMP    :=xSALIR.BMP
+BTN17_ACTION :=oWnd:End()
+BTN17_WHEN   :=.T.
+BTN17_TOOLTIP:=Cerrar
+BTN17_TYPE   :=EXIT
+
+
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL03_VIEW:=2
+COL04_VIEW:=2
+COL05_VIEW:=2
+COL06_VIEW:=2
+COL07_VIEW:=2
+COL01_HEADER:=Tipo
+COL01_WIDTH :=40
+COL02_HEADER:=Descripción
+COL02_WIDTH :=240
+COL03_HEADER:=Productos
+COL03_WIDTH :=50
+COL04_HEADER:=Conta;ble
+COL04_WIDTH :=50
+COL05_HEADER:=Físico
+COL05_WIDTH :=50
+COL06_HEADER:=Lógico 
+COL06_WIDTH :=50
+COL07_HEADER:=I.V.A.
+COL07_WIDTH :=50
+COL07_HEADER:=IVA
+COL07_WIDTH :=50
+COL08_HEADER:=Libro;Venta
+COL08_WIDTH :=50
+COL09_HEADER:=Activo
+COL09_WIDTH :=50
+COL09_VIEW  :=2
+COL10_HEADER:=Valida;Exist. 
+COL10_WIDTH :=50
+
+

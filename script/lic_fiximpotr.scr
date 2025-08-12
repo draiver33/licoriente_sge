@@ -1,0 +1,62 @@
+// "NAME": "lic_fiximpotr"
+// "DESCRIPTION": "corregir DOC_IMPOTR al cargar FCL"
+// "CATEGORY": "Licores"
+// "DEPENDS": ["APLCOM","LIC_FACLICOR"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.02.16"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cTipDoc,cCodCli,cDocNum)
+  LOCAL I,cSql,oTable,nNeto,nImpOtr
+
+    CursorWait()
+
+    cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_NETO,DOC_IMPOTR,DOC_BASNET,DOC_MTOIVA,DOC_MTOEXE,DOC_ESTADO,DOC_ACT "+;
+          "FROM DPDOCPRO WHERE DOC_TIPTRA='D' AND DOC_CODSUC"+GetWhere("=",cCodSuc)+;
+                                            " AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+;
+                                            " AND DOC_CODIGO"+GetWhere("=",cCodCli)+;
+                                            " AND DOC_NUMERO"+GetWhere("=",cDocNum)+;
+                                            " "
+
+    oTable:=OpenTable(cSql,.T.)
+
+    IF oTable:RecCount()=0
+      oTable:End()
+      RETURN .F.
+    ELSE
+      //oTable:Browse() 
+    ENDIF
+
+    oTable:GoTop()
+
+    WHILE !oTable:Eof()
+
+        nImpOtr:=SQLGET("DPMOVINV","ROUND(SUM(MOV_IMPOTR*MOV_CANTID),2)","MOV_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+;
+                                     " AND MOV_CODCTA"+GetWhere("=",oTable:DOC_CODIGO)+;
+                                     " AND MOV_DOCUME"+GetWhere("=",oTable:DOC_NUMERO)+;
+                                     " AND MOV_INVACT"+GetWhere("=",1))
+        nNeto:=oTable:DOC_BASNET+oTable:DOC_MTOIVA+nImpOtr
+
+       //? nNeto
+
+        SQLUPDATE("DPDOCPRO",{"DOC_NETO","DOC_IMPOTR","DOC_TIPAFE"},;
+                             {nNeto,nImpOtr,''},;
+                             "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                             "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+                             "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO)+" AND "+;
+                             "DOC_FECHA "+GetWhere("=",oTable:DOC_FECHA )+" AND "+;
+                             "DOC_NETO  "+GetWhere("=",oTable:DOC_NETO  )+" AND "+;
+                             "DOC_TIPTRA"+GetWhere("=",'D'              )+" AND "+;
+                             "DOC_ESTADO"+GetWhere("=",oTable:DOC_ESTADO)+" AND "+;
+                             "DOC_ACT   "+GetWhere("=",oTable:DOC_ACT   ))
+
+      oTable:DbSkip()
+    ENDDO
+
+    oTable:End()
+
+    //? "Proceso Completado"
+
+RETURN .T.
+//EOF()

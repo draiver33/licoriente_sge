@@ -1,0 +1,4 @@
+BAN_CASILL	Casillero postal	GET	C					T						F	F	F			
+BAN_EMAIL	Correo Electrónico	GET	C					T						F	F	F			
+BAN_COMEN1	Comentario 1	GET	C					T						F	F	F			
+BAN_COMEN2	Comentario 2	GET	C					T						F	F	F				

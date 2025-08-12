@@ -1,0 +1,364 @@
+// Programa      : GENFORVTAEXC
+// Fecha/Hora    : 01/10/2011 13:52:15
+// Propósito     : Genera formato de Pedidos en Excel
+// Creado por    : DR
+// Llamado por   : Menú Procesos
+// Aplicación    : Ventas y cuentas por Cobrar
+// Tabla         : DPDOCCLI,DPMOVINV
+// 07/01/2019. Modificacion de los totales de la pestaña extrato para que busque la esencia, en toda la hoja.
+// 08/01/2019. Se coloco contadores para verificar el status del proceso.
+// 09/01/2019. Coloca pestaña componentes primero, para que sea mas rapido el proceso
+// 17/07/2019. Amplia rango de de lectura en totales relacionado a recetas en las diferentes present.
+
+                 
+
+#INCLUDE "DPXBASE.CH"
+
+PROCE MAIN()
+  LOCAL oBtn,oFont
+
+  DEFINE FONT oFont NAME "Arial"   SIZE 0, -14
+
+  SET DELETE ON
+
+  DPEDIT():New("Generar Formato de Inventario a Excel",NIL,"oGenForPedExc",.T.)
+
+  oGenForPedExc:nCuantos :=0
+  oGenForPedExc:lMsgBar  :=.F.
+  oImpPedExc:oGroup   :=.F.
+  oGenForPedExc:cDir     :=PADR("C:\Pedidos",150)
+  oGenForPedExc:oDir     :=NIL
+  oGenForPedExc:cCodVen :=SPACE(6)
+
+  //oImpPrc:cDir   :=CURDRIVE()+":\"+CURDIR()+PADR("\datadbf\",30)
+  //oImpPrc:oCdir  :=NIL
+
+
+
+
+
+ // @ 1,2 SAY "Archivo:"
+
+
+// @ 1.0,8.0 BMPGET oGenForPedExc:oDir VAR oGenForPedExc:cDir NAME "BITMAPS\FOLDER5.BMP" SIZE 200,16; 
+                          ACTION (cDir:=cGetDir(oGenForPedExc:cDir),;
+                          IIF(!EMPTY(cDir),oGenForPedExc:PUTVAR("cDir",PADR(cDir,30)),NIL),DPFOCUS(oGenForPedExc:oDir))
+
+/*
+  @ 1,2 SAY "Vendedor:" RIGHT
+
+ // @ 4,1 SAY oInvCal:oSayRecord PROMPT "Registros:"
+
+  // SUCURSAL
+
+  @ 1.0,8.0 BMPGET oGenForPedExc:oCodVen VAR oGenForPedExc:cCodVen;
+                 NAME "BITMAPS\FIND.BMP"; 
+                 ACTION (oDpLbx:=DpLbx("DPVENDEDOR",NIL,NIL),;
+                         oDpLbx:GetValue("VEN_CODIGO",oGenForPedExc:oCodVen)); 
+                SIZE 48,10
+
+            //     VALID oGenForPedExc:FINDCODVEN(oGenForPedExc:cCodVen,oGenForPedExc:oCodVen);
+
+  @ 1.0,18.0 SAY oGenForPedExc:oInvNombre1 PROMPT MYSQLGET("DPVENDEDOR","VEN_NOMBRE","VEN_CODIGO"+GetWhere("=",oGenForPedExc:cCodVen));
+            UPDATE
+
+*/
+
+
+/*
+ @ 1,1 BMPGET oImpPrc:oCdir VAR oImpPrc:cDir NAME "BITMAPS\FOLDER5.BMP";
+                          ACTION (cDir:=cGetDir(oImpPrc:cDir),;
+                          IIF(!EMPTY(cDir),oImpPrc:PUTVAR("cDir",PADR(cDir,30)),NIL),DPFOCUS(oImpPrc:OcDir))
+
+*/
+
+  @ 09,3 SAY oGenForPedExc:oSayProgress PROMPT "Lectura de Registros" 
+
+  @ 07,2 METER oGenForPedExc:oMeter VAR oGenForPedExc:nCuantos SIZE 250,25
+
+  @09, 24 SBUTTON oBtn ;
+          FILE "BITMAPS\RUN.BMP" ;
+          FONT oFont;
+          LEFT PROMPT "Ejecutar";
+          NOBORDER SIZE 60,25;
+          COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+          ACTION oGenForPedExc:HACEREC()
+  
+  oBtn:cToolTip:="Ejecutar Proceso"
+                 
+  @09, 36  SBUTTON oBtn ;
+           FONT oFont;
+           FILE "BITMAPS\XSALIR.BMP" ;
+           LEFT PROMPT "Cerrar";
+           NOBORDER SIZE 60,25;
+           COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+           ACTION oGenForPedExc:Close()
+
+  oGenForPedExc:Activate({||oGenForPedExc:INICIO()})
+
+RETURN
+
+FUNCTION INICIO()
+
+RETURN .T.
+
+
+
+FUNCTION HACEREC()
+  LOCAL oExcel,oText,oHoja,aEncab:=ARRAY(46),aData:={},aDataTem:={},oTable
+  LOCAL nCol,nFila,lEnd:=.T.,nLine,nWidth
+  LOCAL cDir,cFile:=cDir+"\Pedidofor.xls",	lDepura:=.T.
+  LOCAL cFileDBF,cIndex,cMsg:="",I:=1,cVar1:="",cVar2:="",cVar3:="",cVar4:="",cVar5:="",cVar6:="",cVar7:="",cVar8:=""
+  LOCAL cCodVar1,cCodVar2,cCodVar3,cCodVar4,cCodVar5,cCodVar6,cCodVar7,cCodVar8
+  LOCAL nContar:=1,cSql,oTable,cNumero,cWhere:="",cCodInv,cDescri,cCodInv2
+  LOCAL dFecha:=oDp:dFecha,cHora:=TIME(),J:=1,cHoja,nNumHoja,cError:="0",cError2:="0"
+  LOCAL cCodCli:=STRZERO(2,10),cCodVen:=STRZERO(1,6),cRelleno:="-",cLimit:="",cLimit2:=""
+  LOCAL cNomHoja,cText0,cText1,cText2,cText3,cText4,cText5,cText6,cText7,cText8,cText9,cText10,cText11,cTextTot
+  LOCAL nIncFor:=0
+
+
+ CursorWait()
+
+  IF lDepura
+  cLimit:=" LIMIT 30 ",cLimit2:=" LIMIT 110 "
+ ELSE
+  cLimit:=" ",cLimit2:="  "
+ ENDIF
+
+  //oMeter:SetTotal(11)
+
+  //oText:SetSize(160,15)
+  //oText:SETTEXT("Abriendo Excel")
+
+  //FOR J=1 TO 2
+  I:=1
+  oExcel := TOleAuto():New( "Excel.Application" )
+
+  IF oExcel:hObj=0
+     MensajeErr("Excel.Application no ha sido detectada")
+     oExcel:End()
+     RETURN .F.
+  ENDIF
+
+ // Crear el Libro
+
+ // Unidades
+ //----------------------------------------------------------------------------------------
+  //Crear Libro
+  oExcel:WorkBooks:Add()
+
+  aEncab:=ARRAY(1)
+  aEncab[01]:={"product_id","main_unit","measure_unit"} 
+
+
+   aData:=ASQL("SELECT IME_CODIGO AS PRODUCT_ID,IME_CANTID AS MAIN_UNIT,IME_UNDMED AS MEASURE_UNIT FROM DPINVMED "+cLimit)
+   HOJAS(1,.T.,"Unidades")
+
+  // Guadar Libro
+  GuardarLibro("Unidades.xlsx")
+
+
+
+ //----------------------------------------------------------------------------------------
+
+
+
+// Clientes
+ //----------------------------------------------------------------------------------------
+  //Crear Libro
+  oExcel:WorkBooks:Add()
+
+  aEncab:=ARRAY(1)
+  aEncab[01]:={"code","type_document","name","seller","address","email","price_list","phone"} 
+
+   aData:=ASQL("SELECT CAST(CLI_CODIGO AS UNSIGNED) AS CODE, CLI_RIF AS TYPE_DOCUMENT,CLI_NOMBRE AS NAME,CAST(CLI_CODVEN AS UNSIGNED) AS SELLER,CONCAT(CLI_DIR1,CLI_DIR2,CLI_DIR3) AS ADDRESS,CLI_EMAIL AS EMAIL,"+;
+                                           "CLI_LISTA AS PRICE_LIST,CONCAT(CLI_AREA,CLI_TEL1) AS PHONE FROM DPCLIENTES WHERE LEFT(CLI_SITUAC,1)= 'A'"+cLimit)
+   HOJAS(1,.T.,"Clients")
+
+  // Guadar Libro
+  GuardarLibro("Clients.xlsx")
+
+
+
+ //----------------------------------------------------------------------------------------
+
+
+  oHoja:End()
+
+  oExcel:End()
+
+  STORE NIL TO aData,oHoja,oExcel
+
+ // NEXT J
+
+RETURN .T.
+// EOF
+
+.
+
+FUNCTION GuardarLibro(cNombre)
+
+ // Guardar el Libro
+   oExcel:DisplayAlerts:=0
+   oExcel:ActiveWorkbook:SaveAs(Filename:="D:\TEMP\"+cNombre)
+    oExcel:DisplayAlerts:=1
+
+  // Guardar el Libro, ya viene con una hoja
+
+  
+ //   oExcel:Workbooks:Save()
+
+
+
+  //Nombre de Libro Activo
+  //oExcel:ActiveWorkBook:Name
+
+   //Agrega una Hoja
+   //oExcel:Worksheets:Add()
+
+  // Cierra el Libro
+  oExcel:Workbooks:Close()
+
+RETURN .T.
+
+FUNCTION HOJAS(nNumHoja,lMostrar,cDescriH,nSalto,cDesSalto)
+LOCAL cHoja:="Hoja"+ALLTRIM(STR(nNumHoja))  
+LOCAL aPicture:={}
+
+  DEFAULT lMostrar:=.F.,;
+          cDescriH:="",;
+          nSalto:=0,;
+          cDesSalto:=""
+ 
+  //oExcel:Sheets(cHoja):Select() 
+ //Seleccionar Hoja Activa
+  //oExcel:Sheets(1):Select() 
+  oExcel:Sheets(nNumHoja):Select()  
+  oHoja := oExcel:ActiveSheet()
+
+
+ //Worksheets(5).Select
+  //Sheets(6).Selec
+
+
+  oHoja:Cells:Font:Name := "Arial"
+  oHoja:Cells:Font:Size := 10
+
+
+ 
+  
+  // Header
+  //-----------------------------------------------------------------------
+   FOR nFila:=1 TO LEN(aEncab)
+
+    
+    FOR nCol:=1 TO LEN(aEncab[nFila])
+  
+     IF nFila>LEN(aEncab)   //.OR. EMPTY(oBrw:aCols[nCol]:cHeader)
+        EXIT FOR
+     ENDIF
+
+      oHoja:Cells( nFila, nCol ):Value :=aEncab[nFila,nCol]
+    
+    // oHoja:Cells( nFila, nCol ):Font:Size := 10
+     //oHoja:Cells( nFila, nCol ):Font:Bold := .T.
+
+    
+    // oHoja:Cells( nFila, nCol ):WrapText=.T. 
+
+    NEXT nCol
+  
+  
+
+  NEXT nFila
+
+  // FIN Header
+  //-----------------------------------------------------------------------
+
+ 
+ // Data
+ //------------------------------------------------------------------------
+
+ //?aData[1,1],aData[2,1],aData[3,1]
+
+  //IF LEN(aData)>0
+  FOR nFila:=1 TO LEN(aData)
+
+    FOR nCol:=1 TO  LEN(aData[nFila])
+
+
+   IF CTOO(aData[nFila,nCol],"N")>0
+        oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=aData[nFila,nCol]
+   ELSE
+
+    // Si empieza por cero agregar '
+    IF (LEFT(aData[nFila,nCol],1)=CHR(48))  //.AND. nNumHoja=2
+       oHoja:Cells(  nFila+LEN(aEncab), nCol ):Value :=CHR(39)+ALLTRIM(aData[nFila,nCol])
+    ELSE
+       //?nnumhoja
+      // ?aData[nFila,nCol]
+       oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=ALLTRIM(aData[nFila,nCol])
+    ENDIF
+    ENDIF
+
+  
+
+  // Precios y Existencia de Productos
+  
+
+     //oHoja:Cells( nFila+LEN(aEncab), nCol ):Value := IIF(LEFT(aData[nFila,nCol],1)=CHR(48),CHR(39),"")+ALLTRIM(aData[nFila,nCol])
+
+      IF ValType(aData[nFila,nCol])$"N" 
+        //oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=aData[nFila,nCol]
+        //oHoja:Cells( nFila+LEN(aEncab), nCol):NumberFormat :="#.##0,00"
+     ENDIF
+
+    NEXT nCol
+
+   // IF lEnd
+   //    EXIT
+   // ENDIF
+
+  IF lMostrar 
+  // MsgRun("Hoja "+cDescriH+STR(nFila)+" de "+str(oTable:RecCount())+"...","Procesando Hoja "+STR(nNumHoja)+" de 9")
+   oGenForPedExc:oSayProgress:SetText("Hoja "+STR(nIncFor)+" de 9 . "+STR(nFila)+" de "+str(LEN(aData))+"...")
+  ENDIF
+
+   NEXT nFila
+  //ENDIF
+
+ // FIN Data
+ //------------------------------------------------------------------------
+
+   oHoja:Columns():AutoFit
+
+
+
+
+
+ // MsgInfo(  STR(nFiles)+ " Pedido(s) Procesado(s)","Proceso Concluido")
+
+
+RETURN .T.
+
+
+FUNCTION Refrescar()
+  oGenForPedExc:oDir:Refresh(.T.)
+ 
+RETURN .T.
+
+FUNCTION FINDCODVEN(cCod,oGet)
+
+   oGenForPedExc:oInvNombre1:Refresh(.T.) 
+
+   IF !ISMYSQLGET("DPVENDEDOR","VEN_CODIGO",cCod)
+
+      oGet:KEYBOARD(VK_F6)
+
+      RETURN .F.
+
+   ENDIF
+
+RETURN .T.
+
+

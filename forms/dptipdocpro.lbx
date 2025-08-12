@@ -1,0 +1,212 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPTIPDOCPRO}
+TABLE     :=DPTIPDOCPRO
+SELECT    :=TDC_TIPO,TDC_DESCRI,TDC_INVCON,TDC_INVFIS,TDC_INVLOG,TDC_IVA,TDC_LIBCOM,TDC_PAGOS,TDC_CXP,TDC_ACTIVO  
+WHERE     :=
+ORDER BY  :=TDC_TIPO  
+GROUP BY  :=
+WIDTH :=910
+HEIGHT:=530
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15397375
+COLORPANE2:=10342143
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPTIPDOCPRO",1,IIF(oCursor:Eof(),NIL,oCursor:TDC_TIPO))
+BTN01_WHEN   :=(oDp:cIdApl="9")
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPTIPDOCPRO",2,IIF(oCursor:Eof(),NIL,oCursor:TDC_TIPO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPTIPDOCPRO",3,oCursor:TDC_TIPO)
+//BTN03_WHEN   :=!oCursor:Eof() .AND. (oDp:cIdApl="9")
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Eliminar
+BTN05_BMP    :=RUN.BMP
+BTN05_ACTION :=EJECUTAR("CXPFIX",oCursor:TDC_TIPO )
+BTN05_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("DPTIPDOCPRO")
+BTN05_TOOLTIP:=Redefinir CxP 
+BTN05_MESSAGE:=Redefinir CxP
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=variacion.bmp
+BTN07_ACTION :=scrrun("MODIMPCXP",oCursor:TDC_TIPO)
+BTN07_WHEN   :=ISTABMOD("DPTIPDOCPRO")
+BTN07_TOOLTIP:=Modelo de Implantación
+BTN07_MESSAGE:=Modelo de Implantación
+BTN07_TYPE   :=MODIMP
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPTIPDOCPRO")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+
+// Importar
+BTN09_BMP    :=IMPORTAR.BMP
+BTN09_ACTION :=EJECUTAR("DPTIPDOCPROIMP",oCursor:TDC_TIPO,oCursor:TDC_DESCRI )
+BTN09_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("DPTIPDOCPRO")
+BTN09_TOOLTIP:=Definir Importación
+BTN09_MESSAGE:=Definir Importación
+BTN09_TYPE   :=OTHER
+
+// Importar
+//BTN10_BMP    :=PRIVILEGIOS.BMP
+//BTN10_ACTION :=EJECUTAR("DPUSUTIPDOCPRO",oCursor:TDC_TIPO,oCursor:TDC_DESCRI )
+//BTN10_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("DPTIPDOCPRO")
+//BTN10_TOOLTIP:=Privilegios Tipo de Documento de Compra
+//BTN10_MESSAGE:=Privilegios Tipo de Documento de Compra
+//BTN10_TYPE   :=OTHER
+
+
+// Importar
+BTN10_BMP    :=MENU.BMP
+BTN10_ACTION :=EJECUTAR("DPTIPDOCPROMNU",oCursor:TDC_TIPO,oCursor:TDC_DESCRI )
+BTN10_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("DPTIPDOCPRO")
+BTN10_TOOLTIP:=Menú de Opciones
+BTN10_MESSAGE:=Menú de Opciones
+BTN10_TYPE   :=MENU
+
+
+//DPTIPDOCPROMNU
+
+//filtro
+BTN11_BMP    :=FILTRAR.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Filtrar Registros
+BTN11_MESSAGE:=Filtrar Registros
+BTN11_TYPE   :=OTHER
+
+
+// Importar
+BTN13_BMP    :=AUDITORIA.BMP
+BTN13_ACTION :=EJECUTAR("VIEWAUDITOR","DPTIPDOCPRO",oCursor:TDC_TIPO,oCursor:TDC_DESCRI )
+BTN13_WHEN   :=!oCursor:Eof() .AND. ISTABCON("DPTIPDOCPRO")
+BTN13_TOOLTIP:=Visualizar Auditoría
+BTN13_MESSAGE:=Visualizar Auditoría
+BTN13_TYPE   :=OTHER
+
+
+BTN14_BMP    :=OPTIONS.BMP
+BTN14_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN14_WHEN   :=.T.
+BTN14_TOOLTIP:=Opciones de Contenidos Comunes
+BTN14_MESSAGE:=Opciones de Contenidos Comunes
+BTN14_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN15_BMP    :=xTOP.BMP
+BTN15_ACTION :=oBrw:GoTop()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Primer Registro
+BTN15_TYPE   :=TOP
+
+// Avance de Pagina
+BTN16_BMP    :=xSIG.BMP
+BTN16_ACTION :=oBrw:PageDown()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Avance de Página
+BTN16_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN17_BMP    :=xANT.BMP
+BTN17_ACTION :=oBrw:PageUp()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Avance de Página
+BTN17_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN18_BMP    :=xFIN.BMP
+BTN18_ACTION :=oBrw:GoBottom()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Ultimo Registro
+BTN18_TYPE   :=BOTTOM
+
+//
+BTN19_BMP    :=xSALIR.BMP
+BTN19_ACTION :=oWnd:End()
+BTN19_WHEN   :=.T.
+BTN19_TOOLTIP:=Cerrar
+BTN19_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL03_VIEW:=2
+COL04_VIEW:=2
+COL05_VIEW:=2
+COL06_VIEW:=2
+COL07_VIEW:=2
+COL08_VIEW:=2
+COL10_VIEW:=2
+COL01_HEADER:=Tipo
+COL02_HEADER:=Descripción
+COL02_HEADER:=200
+COL03_HEADER:=Inventario;Contable
+COL03_WIDTH :=80
+COL04_HEADER:=Inventario;Físico
+COL04_WIDTH :=80
+COL05_HEADER:=Inventario;Lógico
+COL05_WIDTH :=80
+COL06_HEADER:=IVA
+COL06_WIDTH :=66
+COL07_HEADER:=Libro;Compra
+COL07_WIDTH :=60
+COL08_HEADER:=Pagos
+COL09_HEADER:=CxP
+COL10_HEADER:=Activo

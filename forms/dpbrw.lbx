@@ -1,0 +1,180 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPBRW}
+TABLE     :=DPBRW
+SELECT    :=BRW_CODIGO,BRW_TITULO,BRW_TABLE,BRW_FECHA,BRW_ACTIVO,BRW_MENU,BRW_EMANAG 
+WHERE     :=
+ORDER BY  :=BRW_CODIGO
+GROUP BY  :=
+WIDTH :=967
+HEIGHT:=430
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE2:=9690879
+COLORPANE1:=14217982
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("BRWMAKER",1,IIF(oCursor:Eof(),NIL,""))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("BRWMAKER",2,IIF(oCursor:Eof(),NIL,oCursor:BRW_CODIGO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("BRWMAKER",3,oCursor:BRW_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Enlazar
+BTN05_BMP    :=LINK.BMP
+BTN05_ACTION :=EJECUTAR("GRD_DPBRWLNK",oCursor:BRW_CODIGO)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Enlazar
+BTN05_MESSAGE:=Enlazar Registro
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+BTN07_BMP    :=FILTRAR.BMP
+BTN07_ACTION :=oDpLbx:SetFilter()
+BTN07_WHEN   :=!oCursor:Eof()
+BTN07_TOOLTIP:=Filtrar Registros
+BTN07_MESSAGE:=Filtrar Registros
+BTN07_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPBRW")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN09_BMP    :=RUN.BMP
+BTN09_ACTION :=EJECUTAR("BRWRUN",oCursor:BRW_CODIGO)
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Ejecutar Browse
+BTN09_MESSAGE:=Ejecutar Browse
+BTN09_TYPE   :=QUERY
+
+// Acceso
+BTN10_BMP    :=xunlock.BMP
+BTN10_ACTION :=EJECUTAR("DPUSUXEMP",oCursor:BRW_CODIGO,oCursor:BRW_TITULO,"DPBRW","Usuarios por "+GetFromVar("DPBRW"))
+BTN10_WHEN   :=oDp:lPermisos
+BTN10_TOOLTIP:=Usuarios Autorizados
+BTN10_MESSAGE:=Usuarios Autorizados
+BTN10_TYPE   :=OTHER  
+
+
+// Acceso
+BTN11_BMP    :=CONFIG.BMP
+BTN11_ACTION :=EJECUTAR("DPBRWATRIB",oCursor:BRW_CODIGO)
+BTN11_WHEN   :=ISTABMOD("DPBRW")
+BTN11_TOOLTIP:=Usuarios Autorizados
+BTN11_MESSAGE:=Usuarios Autorizados
+BTN11_TYPE   :=OTHER  
+
+// Acceso
+BTN12_BMP    :=programa.BMP
+BTN12_ACTION :=DPXBASEEDIT(3,"BR"+oCursor: BRW_CODIGO,)
+BTN12_WHEN   :=ISTABMOD("DPPROGRA")
+BTN12_TOOLTIP:=Editar Programa Fuente
+BTN12_MESSAGE:=Editar Programa Fuente
+BTN12_TYPE   :=OTHER  
+
+
+
+// Ir Final final del Archivo
+BTN13_BMP    :=xTOP.BMP
+BTN13_ACTION :=oBrw:GoTop()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Primer Registro
+BTN13_TYPE   :=TOP
+
+// Avance de Pagina
+BTN14_BMP    :=xSIG.BMP
+BTN14_ACTION :=oBrw:PageDown()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Avance de Página
+BTN14_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN15_BMP    :=xANT.BMP
+BTN15_ACTION :=oBrw:PageUp()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Avance de Página
+BTN15_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xFIN.BMP
+BTN16_ACTION :=oBrw:GoBottom()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Ultimo Registro
+BTN16_TYPE   :=BOTTOM
+
+//
+BTN17_BMP    :=xSALIR.BMP
+BTN17_ACTION :=oWnd:End()
+BTN17_WHEN   :=.T.
+BTN17_TOOLTIP:=Cerrar
+BTN17_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_WIDTH :=401
+COL02_HEADER:=Título
+COL03_HEADER:=Tabla
+COL03_WIDTH :=100
+COL04_HEADER:=Fecha
+COL05_HEADER:=Activo
+COL05_VIEW  :=2
+COL06_HEADER:=Menú
+COL06_VIEW  :=2
+COL07_HEADER:=Emanager
+COL07_VIEW  :=2

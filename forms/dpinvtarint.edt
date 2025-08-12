@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|845|268|15724527|0|1|1|Definición de Tareas Internas|
+TGET|5|48|112|160|22|16777215|0|2|1||
+TSAY|5|48|8|96|14|15724527|0|3|1|Código:|
+TGET|10|72|112|488|22|16777215|0|2|1||
+TSAY|10|72|8|96|14|15724527|0|3|1|Descripción:|
+TXBROWSE|5|104|0|824|112|16773862||4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-13,.T.,700,.F.}
+FONT|{"Verdana",0,-13,.T.,700,.F.}
+FONT|{"Ms Sans Serif",0,-8,.F.,0,.F.}

@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|1149|577|15790320|0|1|1|Componentes del Proyecto Código 0|
+TXBROWSE|5|44|0|1108|276|15790320|0|2|1||
+TMULTIGET|5|326|4|1020|184|16777215|0|3|1||
+TSBUTTON|5|472|1032|105|40|15790320|0|3|1|GuardarM|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}

@@ -1,0 +1,150 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPPCLOG}
+TABLE     :=DPPCLOG
+SELECT    :=PC_NOMBRE,PC_IP,PC_FECHAI,PC_HORAI,PC_HORAA,PC_FECHAE,PC_HORAE,PC_ACTIVO,PC_FECHAACT,PC_HORAACT,PC_USUARIO,PC_ACTSRV,PC_ACTBD
+WHERE     :=
+ORDER BY  :=PC_NOMBRE     
+GROUP BY  :=
+WIDTH :=1195
+HEIGHT:=601
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15724527
+COLORPANE2:=16773345
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPPCLOGCON",oCursor:PC_NOMBRE)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Consultar
+BTN03_BMP    :=XEDIT.BMP
+BTN03_ACTION :=EJECUTAR("DPPCLOG",3,oCursor:PC_NOMBRE)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Activar o Desactivar PC
+BTN03_MESSAGE:=Activar o Desactivar PC
+BTN03_TYPE   :=EDIT
+
+
+
+// Seleccionar
+BTN05_BMP    :=xunlock.BMP
+BTN05_ACTION :=EJECUTAR("DPUSUXEMP",oCursor:PC_IP ,oCursor:PC_NOMBRE ,"DPPCLOG","Usuarios por PC")
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Usuarios Autorizados
+BTN05_MESSAGE:=Usuarios Autorizados
+BTN05_TYPE   :=OTHER  
+
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPPCLOG")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL08_VIEW:=2
+COL01_HEADER:=Nombre del PC
+COL02_HEADER:=Dirección IP
+COL02_WIDTH :=120
+COL03_HEADER:=F/Ingreso
+COL04_HEADER:=H/Ingreso
+COL05_HEADER:=H/Activa
+COL06_HEADER:=F/Salida
+COL07_HEADER:=H/Salida
+COL08_HEADER:=Activo
+COL09_HEADER:=Fecha/Bin
+COL10_HEADER:=Hora/Bin
+COL11_HEADER:=Usuario
+COL12_HEADER:=Act;Remota
+COL12_WIDTH :=55
+COL13_HEADER:=Act;BD
+COL13_WIDTH :=55
+COL13_VIEW:=2
+COL12_VIEW:=2
+
+

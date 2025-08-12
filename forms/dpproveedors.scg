@@ -1,0 +1,40 @@
+PRO_SITUAC	Situación	COMBOBOX	C					T						F	F	F		"Activo"	T	
+PRO_PAIS	País	GETBUTTON	C		EJECUTAR("DPPAISSEEK",PRO_PAIS)	SeekField("DPPAISES","PAIS",PRO_PAIS,"PAIS")	ejecutar("DPPAISSEL",oForm:PRO_PAIS,oScrollGet)	T						F	F	F		oDp:cPais	T	
+PRO_ESTADO	Estado	GET	C					T						F	F	F			T	
+PRO_MUNICI	Municipio	GET	C					T						F	F	F			T	
+PRO_PARROQ	Parroquia	GET	C					T						F	F	F			T	
+PRO_DIR1	Avenida/Calle/Esquina/Carrera	GET	C					T						F	F	F			F	
+PRO_DIR2	Edificio/Residencia/Quinta/Local	GET	C					T						F	F	F			F	
+PRO_DIR3	Piso/Nivel/Apartamento/Oficina	GET	C					T						F	F	F			F	
+PRO_DIR4	Punto de Referencia	GET	C					T						F	F	F			T	
+PRO_AREA	Código de Area (teléfonico)	GET	C					T						F	F	F			F	
+PRO_TEL1	Teléfono 1	GET	C					T	9999999					F	F	F			F	
+PRO_TEL2	Teléfono 2	GET	C					T	9999999					F	F	F			T	
+PRO_TEL3	Teléfono 3	GET	C					T	9999999					F	F	F			T	
+PRO_TEL4	Teléfono 4	GET	C					T	9999999					F	F	F			T	
+PRO_TEL5	Teléfono 5	GET	C					T	9999999					F	F	F			T	
+PRO_TEL6	Teléfono 6 (Fax)	GET	C					T	9999999					F	F	F			T	
+PRO_CELUL1	Celular 1	GET	C					T	9999-999.9999					F	F	F			T	
+PRO_CELUL2	Celular 2	GET	C					T	9999-999.9999					F	F	F			T	
+PRO_EMAIL	Correo Electrónico E-Mail	GET	C					T						F	F	F			T	
+PRO_WEB	Página Web	GET	C					T						F	F	F			T	
+PRO_LOGIN	Login de la Web	GET	C					T						F	F	F			T	
+PRO_CLAVE	Clave de Acceso	GET	C					T						F	F	F			T	
+PRO_ACTIVI	Actividad Económica	GETBUTTON	C		SeekTable("DPACTIVIDAD_E","ACT_CODIGO",PRO_ACTIVI,"DPACTIVIDAD_E.LBX",oGet)	SeekField("DPACTIVIDAD_E","ACT_CODIGO",PRO_ACTIVI,"ACT_DESCRI")	LbxTable("DPACTIVIDAD_E","ACT_CODIGO",PRO_ACTIVI,"DPACTIVIDAD_E.LBX")	T						F	F	F		oDp:cActividad	T	
+PRO_CODCLA	Clasificación	GETBUTTON	C		SeekTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX",oGet)	SeekField("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"CLP_DESCRI")	LbxTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX")	T						F	F	F		oDp:cActProvee	T	
+PRO_TIPPER	Figura Tributaria	COMBOBOX	C					T						F	F	F		"Jurídica"	T	
+PRO_RESIDE	Residente	COMBOBOX	C					T						F	F	F			T	
+PRO_ZONANL	Zona Comercial	COMBOBOX	C					T						F	F	F		"Nacional"	T	
+PRO_CREFIS	Derecho a Crédito Fiscal	COMBOBOX	C					T						F	F	F			T	
+PRO_CONESP	Contribuyente especial	COMBOBOX	C					T						F	F	F		"No"	T	
+PRO_RETIVA	% Retención de IVA	GET	N					T	999.99					F	F	F			T	
+PRO_OBS1	Comentario 1	GET	C					T						F	F	F			T	
+PRO_OBS2	Comentario 2	GET	C					T						F	F	F			T	
+PRO_DESCUE	Descuento en Compras	GET	N					T	999.99					F	F	F			T	
+PRO_DIAS	Días de Plazo	GET	N					T	9999					F	F	F			T	
+PRO_CONDIC	Condiciones de Pago	GET	C					T						F	F	F			T	
+PRO_LIMITE	Límite de Crédito	GET	N					T	99999999999.99					F	F	F			T	
+PRO_DIAVEN	Días en que Vence plazo de crédito	GET	N					T	999					F	F	F			T	
+PRO_MTOVEN	Límite de Monto en Vencimiento	GET	N					T	99999999999.99					F	F	F			T	
+PRO_ENOTRA	C x Pagar en  Moneda Extranjera	COMBOBOX	C					T						F	F	F		"No"	T	
+PRO_CATEGO	Categoría	COMBOBOX	C					T						F	F	F		"Excelente"	F		

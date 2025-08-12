@@ -1,0 +1,186 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPCBTEPAGO}
+TABLE     :=DPCBTEPAGO
+SELECT    :=PAG_NUMERO,PAG_CODSUC,PAG_NUMMEM,PAG_FECHA,PAG_CODIGO,PAG_TIPPAG,PAG_CODCAJ,PAG_VALCAM,PAG_CODMON,PAG_HORA,PAG_ACT,PAG_TIPDOC,PAG_NUMDOC,PAG_COMEN1,PAG_COMEN2,PAG_CENCOS,PAG_CBTNUM,PAG_MONTO,PAG_NUMRMU,PAG_MTOIVA,PAG_IMPRES,PAG_USUAR2,PAG_AUTORI,PAG_NUMORD,PAG_ESTADO,PAG_RETIRO,PAG_FILMAI
+WHERE     :=
+ORDER BY  :=PAG_NUMERO          
+GROUP BY  :=
+WIDTH     :=650
+HEIGHT    :=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=14671839
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPCBTEPAGO",1,IIF(oCursor:Eof(),NIL,oCursor:PAG_NUMERO          ))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPCBTEPAGOCON",oCursor:PAG_NUMERO          )
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPCBTEPAGO",3,oCursor:PAG_NUMERO          )
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Menu
+BTN05_BMP    :=MENU.BMP
+BTN05_ACTION :=EJECUTAR("DPCBTEPAGOMNU",oCursor:PAG_NUMERO          )
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Menú de Opciones
+BTN05_MESSAGE:=Menú de Opciones
+BTN05_TYPE   :=MENU
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Print
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=oDpLbx:PRINT()
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Ejecutar Print
+BTN09_BMP    :=Preview.BMP
+BTN09_ACTION :=oDpLbx:Preview()
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Previsualizar
+BTN09_MESSAGE:=Previsualizar
+BTN09_TYPE   :=PREVIEW
+
+// Options
+BTN10_BMP    :=OPTIONS.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN10_WHEN   :=.T.
+BTN10_TOOLTIP:=Opciones de Contenidos Comunes
+BTN10_MESSAGE:=Opciones de Contenidos Comunes
+BTN10_TYPE   :=OTHER
+
+// Filtros
+BTN11_BMP    :=FILTRAR.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Filtrar Registros
+BTN11_MESSAGE:=Filtrar Registros
+BTN11_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xTOP.BMP
+BTN16_ACTION :=oBrw:GoTop()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Primer Registro
+BTN16_TYPE   :=TOP
+
+// Avance de Pagina
+BTN17_BMP    :=xSIG.BMP
+BTN17_ACTION :=oBrw:PageDown()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Avance de Página
+BTN17_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN18_BMP    :=xANT.BMP
+BTN18_ACTION :=oBrw:PageUp()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Avance de Página
+BTN18_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN19_BMP    :=xFIN.BMP
+BTN19_ACTION :=oBrw:GoBottom()
+BTN19_WHEN   :=!oCursor:Eof()
+BTN19_TOOLTIP:=Ultimo Registro
+BTN19_TYPE   :=BOTTOM
+
+//
+BTN20_BMP    :=xSALIR.BMP
+BTN20_ACTION :=oWnd:End()
+BTN20_WHEN   :=.T.
+BTN20_TOOLTIP:=Cerrar
+BTN20_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Número
+COL02_HEADER:=Sucursal
+COL03_HEADER:=Registro Memo
+COL04_HEADER:=Fecha
+COL05_HEADER:=Proveedor
+COL06_HEADER:=Tipo de Pago
+COL07_HEADER:=Caja Origen
+COL08_HEADER:=Valor Cambiario
+COL09_HEADER:=Moneda
+COL10_HEADER:=Hora
+COL11_HEADER:=Estatus
+COL12_HEADER:=Tipo de Documento Asociado
+COL13_HEADER:=Documento Asociado
+COL14_HEADER:=Comentario 1
+COL15_HEADER:=Comentario 2
+COL16_HEADER:=Centro de Costos
+COL17_HEADER:=Comprobante Contable
+COL18_HEADER:=Monto
+COL19_HEADER:=Número de Retención 1x1000
+COL20_HEADER:=Monto de IVA
+COL21_HEADER:=Impreso
+COL21_VIEW:=2
+COL22_HEADER:=Usuario que Autoriza
+COL23_HEADER:=Autorizado
+COL23_VIEW:=2
+COL24_HEADER:=Numero de Orden de Pago
+COL25_HEADER:=Estado
+COL26_HEADER:=Pago Retirado por el Receptor
+COL26_VIEW:=2
+COL27_HEADER:=Digitalización

@@ -1,0 +1,18 @@
+TMDICHILD|1|0|0|983|583|16777215|0|1|1|Resumen de Productos Por Expotar, Registrados en Documentos de Clientes |
+TSAY|5|60|4|204|20|11513775|16777215|2|1|Tipo de Documentos de Cliente :|
+TCOMBOBOX|5|60|215|372|22|16777215|0|3|1||
+TSAY|10|91|4|204|20|11513775|16777215|2|1|Vendedor :|
+TBMPGET|5|91|216|68|20|16777215|0|4|1||
+TSAY|15|91|288|300|20|13619151|0|5|1||
+TCHECKBOX|5|92|694|218|20|16777215|0|6|1||
+TBUTTON|5|91|592|38|20|0|0|7|1|>|
+TBUTTON|10|91|640|38|20|0|0|7|1|<|
+TXBROWSE|5|133|0|968|403|16773862|0|8|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Tahoma",0,-12,.T.,700,.F.}
+FONT|{"Courier New",0,-11,.T.,700,.F.}
+FONT|{"Arial",0,-11,.T.,700,.F.}
+FONT|{"Tahoma",0,-13,.T.,700,.F.}
+FONT|{"Tahoma",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

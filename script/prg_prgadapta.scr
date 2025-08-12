@@ -1,0 +1,20 @@
+// "NAME": "prg_prgadapta"
+// "DESCRIPTION": "Programas Adaptados"
+// "CATEGORY": "Programacion"
+// "DEPENDS": ["APLPRG"]
+// "DATA": ["DPPROGRA"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN()
+   LOCAL cTitle:="Programas DpxBase Adaptados"
+   LOCAL cWhere:="PRG_ALTER=1 AND PRG_FCHACT"+GetWhere("=",oDp:dFecha) //oDp:dFecha
+   DPLBX("DPPROGRA",cTitle,cWhere)
+
+   //Fue Modificado para mostrar solo los programas que no fueron alterados en el dia
+   //Con el objetivo de normalizar algunos programas personales y nivelar su sintaxis
+   //Una vez se limpie la lista debera quedar solo los programas modificados.
+
+RETURN NIL
+//EOF

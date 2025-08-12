@@ -1,0 +1,277 @@
+// "NAME": "vtagridpresave"
+// "DESCRIPTION": "Pregrabar GRID de DPFACTURAV"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oGrid)
+  LOCAL cTipIva:="",cZonaNL:="",nCol,nPvpOrg,nPorPvp,nPeso:=0,nPuntos:=0,oTable,lResp,oDoc,cItem
+  LOCAL nGrados:=0,nCapaci:=0,nUt,I,cMemo:="",cWhere:="",cCodCta:="",cLicCli:="",nImpTra:=0,nPrePer:=0
+  LOCAL aData  :={}
+
+    CursorWait()
+
+    IF oGrid=NIL
+      RETURN .F.
+    ENDIF
+
+    oDoc:=oGrid:oHead
+
+//Documento con Limites 
+    DEFAULT oDoc:lLimite:=.F.,;
+            oDoc:nIvaGN :=0  ,;
+            oDoc:nLimite:=0
+   
+    cZonaNL:=IIF(Empty(oGrid:oHead:cZonaNL),;
+                 SQLGET("DPCLIENTES","CLI_ZONANL","CLI_CODIGO"+GetWhere("=",oDoc:DOC_CODIGO)),;
+                 oGrid:oHead:cZonaNL)
+
+   cTipIva:=MYSQLGET("DPINV","INV_IVA,INV_PVPORG,INV_IMPPVP,INV_GRADOS,INV_CAPACI,INV_IMPTRA,INV_PREPER","INV_CODIGO='"+oGRID:MOV_CODIGO+"'")
+   nPvpOrg:=oDp:aRow[2]
+   nPorPvp:=oDp:aRow[3]      
+   nGrados:=oDp:aRow[4]
+   nCapaci:=oDp:aRow[5]
+   nImpTra:=oDp:aRow[6]
+   nPrePer:=oDp:aRow[7]
+
+    IF oGrid:cMetodo="C" // Capas de Lotes
+      oGrid:MOV_COSTO:=oGrid:nCostoLote
+    ENDIF
+
+    IF oGrid:cMetodo="S" .AND. Empty(oGrid:MOV_COSTO)  // Serializado
+      oGrid:MOV_COSTO:=EJECUTAR("SERCOSTO",oDp:cSucursal,oGrid:MOV_COSTO,oGrid:aSeriales)
+    ENDIF
+
+    oGrid:MOV_FECHA :=oDoc:DOC_FECHA
+    oGrid:MOV_TIPDOC:=oDoc:DOC_TIPDOC   // Documento de Inventario
+    //oGrid:MOV_CODVEN:=IIF(Empty(oGrid:MOV_CODVEN),oDoc:DOC_CODVEN,oGrid:MOV_CODVEN) 
+
+    IF Empty(oGrid:MOV_EXPRES)
+      oGrid:MOV_CXUND :=EJECUTAR("INVGETCXUND",oGrid:MOV_CODIGO,oGrid:MOV_UNDMED)
+    ENDIF
+
+    oGrid:MOV_TIPO  :="I"      // Producto Individual
+    oGrid:MOV_USUARI:=oDp:cUsuario
+    oGrid:MOV_CODTRA:=IIF(oDoc:lVenta,"S000","E000")  
+    //oDoc:cTipIIF(oGrid:MOV_FISICO<0 .OR. oGrid:MOV_LOGICO<0 .OR. oGrid:MOV_CONTAB<0,"E000","S000")
+    oGrid:MOV_CODSUC:=oDoc:DOC_CODSUC
+    oGrid:MOV_CENCOS:=oDoc:DOC_CENCOS
+
+    IF Empty(oGrid:MOV_CODALM)
+      oGrid:MOV_CODALM:=oDp:cAlmacen
+    ENDIF
+
+    oGrid:MOV_CODCTA:=oDoc:DOC_CODIGO
+    oGrid:MOV_TIPIVA:=cTipIva // Tipo de IVA
+    oGrid:MOV_INVACT:=1 // oDoc:nPar_InvAct    // Tipo de transaccion Activa, Para Anular
+    //oGrid:MOV_COSTO :=SQLGET("DPINV","INV_COSMER","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+    //? oGrid:MOV_INVACT,"oGrid:MOV_INVACT"
+
+   oGrid:MOV_MTOCOM:=SQLGET("DPINV","INV_COMVTA","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+   oGrid:MOV_MTOCOM:=PORCEN(oGrid:MOV_TOTAL,oGrid:MOV_MTOCOM)
+
+    nUt:=EJECUTAR("CALC_UT",oGrid:MOV_FECHA) 
+
+    IF !Empty(oDp:nImpProd) .AND. !Empty(nPorPvp) .AND. LEFT(oDoc:DOC_ZONANL,1)="N"
+      oGrid:MOV_PRODUC:=oGrid:MOV_CANTID*oGrid:MOV_CXUND // Unidades
+      oGrid:MOV_PRODUC:=oGrid:MOV_PRODUC*nCapaci         // Litros
+      oGrid:MOV_PRODUC:=((oGrid:MOV_PRODUC*nGrados)/100) // Litros según grados Alcoholicos
+      oGrid:MOV_PRODUC:=oGrid:MOV_PRODUC*(nUt*oDp:nImpProd)
+    ELSE
+      oGrid:MOV_PRODUC:=0
+    ENDIF
+
+    IF !Empty(oDp:nImpExpe) .AND. !Empty(nPorPvp) .AND. LEFT(oDoc:DOC_ZONANL,1)="N"
+      oGrid:MOV_EXPE:=oGrid:MOV_CANTID*oGrid:MOV_CXUND    // Unidades * Caja
+      oGrid:MOV_EXPE:=oGrid:MOV_EXPE  *nCapaci              // Litros*Envases
+      oGrid:MOV_EXPE:=oGrid:MOV_EXPE  *(nUt*oDp:nImpExpe)   // Impuesto de Expendio
+    ELSE
+      oGrid:MOV_EXPE:=0
+    ENDIF
+
+    IF !Empty(oDp:nImpBand) .AND. !Empty(nPorPvp) .AND. LEFT(oDoc:DOC_ZONANL,1)="N"
+      oGrid:MOV_BAND:=oGrid:MOV_CANTID*oGrid:MOV_CXUND  //UNIDADES POR CAJA
+      oGrid:MOV_BAND:=oGrid:MOV_BAND  *oDp:nImpBand      //Impuesto por Bandas           
+    ELSE
+      oGrid:MOV_BAND:=0
+    ENDIF
+
+    //Documento no importado 
+    IF Empty(oGrid:MOV_ASODOC) 
+      oGrid:MOV_LOGICO:=oDoc:nPar_InvLog    // Descuenta Lógico
+      oGrid:MOV_FISICO:=oDoc:nPar_InvFis    // Descuento Fisico
+      oGrid:MOV_CONTAB:=oDoc:nPar_InvCon    // Descuento Contable
+    ENDIF
+
+    //Opción, Incluir
+    IF !Empty(oGrid:MOV_ASODOC) .AND. oGrid:nOption=1
+      aData:=EJECUTAR("DPMOVINVITEMIMP",NIL,oGrid:MOV_ASOTIP,oGrid:MOV_ASODOC,NIL,oGrid:MOV_ITEM_A,"V")
+
+      IF (oDoc:nPar_InvLog==oGrid:MOV_LOGICO) .OR. (LEN(aData)>1 .AND. ASCAN(aData,{|a,n| a[6]=oDoc:nPar_InvLog})>0)
+        oGrid:MOV_LOGICO:=0
+      ELSE
+        oGrid:MOV_LOGICO:=oDoc:nPar_InvLog
+      ENDIF
+
+      //Físicamente ya Afectó el Inventario no puede hacerlo dos Veces
+      IF (oDoc:nPar_InvFis==oGrid:MOV_FISICO) .OR. (LEN(aData)>1 .AND. ASCAN(aData,{|a,n| a[7]=oDoc:nPar_InvFis})>0)
+        oGrid:MOV_FISICO:=0
+      ELSE
+        oGrid:MOV_FISICO:=oDoc:nPar_InvFis
+      ENDIF
+
+      //Contablemente ya Afectó el Inventario no puede hacerlo dos Veces
+      IF (oDoc:nPar_InvCon==oGrid:MOV_CONTAB) .OR. (LEN(aData)>1 .AND. ASCAN(aData,{|a,n| a[8]=oDoc:nPar_InvCon})>0)
+        oGrid:MOV_CONTAB:=0
+      ELSE
+        oGrid:MOV_CONTAB:=oDoc:nPar_InvCon
+      ENDIF
+    ENDIF
+
+    //Otro Impuesto Calculado desde la Ficha del producto
+    
+  //  oGrid:MOV_IMPOTR:=PORCEN(nPvpOrg*oGrid:MOV_CANTID*oGrid:MOV_CXUND,nPorPvp)
+   // Agregado DpSysLic
+   nPeso:=SqlGet("DPINVMED","IME_PESO","IME_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO)+" AND IME_UNDMED"+GetWhere("=",oGrid:MOV_UNDMED))
+   nPuntos:=MYSQLGET("DPINV","INV_PUNTOS","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+   oGrid:MOV_PESO  :=ROUND((oGrid:MOV_CANTID*nPeso),3)                                                                               // Peso del Item
+   oGrid:MOV_LITROS:=ROUND((oGrid:MOV_CANTID*oGrid:MOV_CXUND*nCapaci),3)                                                             // Litros de Licor
+   oGrid:MOV_BASPER:=IIF((cZonaNL="N").AND.(nPrePer>0),ROUND((((oGrid:MOV_CXUND*nPrePer)-(oGrid:MOV_PRECIO))*oGrid:MOV_CANTID),2),0) // Monto Base (Iva Percibido)
+
+   IF Empty(oGrid:MOV_ASODOC)
+    oGrid:MOV_PUNTOS:=ROUND(((oGrid:MOV_CANTID*oGrid:MOV_CXUND)*nPuntos),4)                                                             // Puntos al Vendedor
+    oGrid:MOV_IMPOTR:=ROUND(((oGrid:MOV_CANTID*oGrid:MOV_CXUND)*nPorPvp),2)                                                             // Impuesto PVP
+    oGrid:MOV_IMPTRA:=ROUND(((oGrid:MOV_CANTID*oGrid:MOV_CXUND)*nImpTra),2)                                // Impuesto Trasladable
+    //oGrid:MOV_IMPTRA:=IIF(oDoc:DOC_ZONANL="N",ROUND(((oGrid:MOV_CANTID*oGrid:MOV_CXUND)*nImpTra),2),0)                                // Impuesto Trasladable
+   ENDIF
+
+
+    //Totaliza Impuestos al Licor
+   // oGrid:MOV_IMPOTR:=oGrid:MOV_IMPOTR+oGrid:MOV_PRODUC+oGrid:MOV_EXPE+oGrid:MOV_BAND
+
+    IF !(ALLTRIM(oGrid:INV_DESCRI)==ALLTRIM(SQLGET("DPINV","INV_DESCRI","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))))
+      oGRID:MOV_NUMMEM:=EJECUTAR("DPMEMOGET",oGRID:INV_DESCRI,oGRID:MOV_NUMMEM,oGRID:MOV_CODIGO)
+      oGrid:aMemo[9]:=oGrid:INV_DESCRI
+    ENDIF
+
+    IF oGrid:nOption=1
+      cItem:=SQLINCREMENTAL("DPMOVINV","MOV_ITEM","MOV_CODSUC"+GetWhere("=",oGrid:oHead:DOC_CODSUC)+" AND "+;
+                                                  "MOV_TIPDOC"+GetWhere("=",oGrid:oHead:DOC_TIPDOC)+" AND "+;
+                                                  "MOV_DOCUME"+GetWhere("=",oGrid:oHead:DOC_NUMERO))
+
+      oGrid:SET("MOV_ITEM",cItem)
+      oGrid:MOV_HORA  :=oDoc:DOC_HORA 
+
+    ENDIF
+
+    IF !Empty(oGrid:aSeriales) .AND. "DATAPRO"$UPPE(oDp:cEmpresa)
+      // Aqui se Genera la licencia Datapro
+      cMemo:=""
+      FOR I=1 TO LEN(oGrid:aSeriales)
+        cMemo:=cMemo+IIF(Empty(cMemo),"",CRLF)+;
+               EJECUTAR("DPLICIMPCONTRA",oGrid:MOV_CODIGO,;          
+               oGrid:aSeriales[I],.F.)
+
+        cWhere:="MOV_CODCOM"+GetWhere("=",oGrid:aSeriales[I])+;
+        " AND MOV_TIPDOC"+GetWhere("=","ASG")
+
+  
+        cCodCta:=MYSQLGET("DPMOVINV","MOV_DOCUME",cWhere)
+
+        IF !EMPTY(ALLTRIM(cCodCta))
+          cLicCli:=MYSQLGET("DPCLIENTES","CLI_NOMBRE","CLI_CODIGO"+GetWhere("=",cCodCta))
+          cMemo:=cMemo+"Licenciado a: "+ALLTRIM(cLicCli)+CRLF+CRLF
+        ENDIF
+
+      NEXT I
+
+      I:=MYSQLGET("DPINV","INV_NUMMEM","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+
+      IF I>0
+        cMemo:=ALLTRIM(MYSQLGET("DPMEMO","MEM_MEMO","MEM_NUMERO"+GetWhere("=",I)))+CRLF+cMemo
+      ENDIF
+
+      oGrid:aMemo[7]:=0 
+      oGrid:aMemo[8]:=cMemo
+      oGrid:aMemo[9]:=""
+    ENDIF
+
+    //Cliente Zona Libre
+    IF cZonaNL="L"
+      oGrid:MOV_IVA   :=0
+      oGrid:MOV_TIPIVA:="EX"
+    ENDIF  
+
+   // 22/12/2016, Factura Limita IVA 10%
+    IF oDoc:lLimite .AND. (oGrid:MOV_TIPIVA="GN" .OR. oGrid:MOV_TIPIVA=oDoc:cTipIvaLim)
+      oGrid:MOV_IVA   :=oDoc:nIvaGN 
+      oGrid:MOV_TIPIVA:=oDoc:cTipIvaLim
+    ENDIF
+
+    IF Empty(oGrid:aSeriales) .AND. oGrid:cMetodo="S" .AND. oDoc:nPar_InvFis<>0 
+      MensajeErr("Debe Introducir los Seriales")
+      RETURN .F.
+    ENDIF
+
+   // Cambio del Codigo del Cliente
+    IF !Empty(oDoc:cCodCli) .AND. oDoc:cCodCli<>oDoc:DOC_CODIGO
+      lResp:=EJECUTAR("DPDOCCLICLI",oDoc:DOC_CODSUC,oDoc:DOC_TIPDOC,oDoc:cNumero,oDoc:cCodCli,;
+                                    oDoc:DOC_CODIGO,oDoc:DOC_NUMERO)
+ 
+      IF lResp
+        oDoc:cCodCli:=""
+      ENDIF
+    ENDIF
+
+    IF oGrid:lDcto .AND. oGrid:MOV_DESCUE<>0
+      oGrid:MOV_TOTAL:=oGrid:GetTotal("MOV_TOTAL",.F.)
+      oGrid:MOV_TOTAL:=PORCEN(oGrid:MOV_TOTAL,oGrid:MOV_DESCUE)*VAL(ALLTRIM(oGrid:MOV_CODIGO)+"1")
+      oGrid:MOV_TOTAL:=TRUNCAR(oGrid:MOV_TOTAL)
+      oGrid:Set("MOV_TOTAL",oGrid:MOV_TOTAL,.T.)
+    ENDIF
+
+
+    IF oGrid:lDcto .AND. oGrid:MOV_DESCUE<>0
+      oGrid:MOV_SUBTOTAL:=oGrid:GetTotal("MOV_SUBTOTAL",.F.)
+      oGrid:MOV_SUBTOTAL:=PORCEN(oGrid:MOV_SUBTOTAL,oGrid:MOV_DESCUE)*VAL(ALLTRIM(oGrid:MOV_CODIGO)+"1")
+      oGrid:MOV_SUBTOTAL:=TRUNCAR(oGrid:MOV_SUBTOTAL)
+      oGrid:Set("MOV_SUBTOTAL",oGrid:MOV_SUBTOTAL,.T.)
+    ENDIF
+
+
+
+    IF oGrid:lDcto .AND. oGrid:MOV_DESCUE=0 .AND. "-"$oGrid:MOV_CODIGO .AND. oGrid:MOV_TOTAL>0
+      oGrid:MOV_TOTAL:=oGrid:MOV_TOTAL*VAL(ALLTRIM(oGrid:MOV_CODIGO)+"1")
+      oGrid:MOV_TOTAL:=TRUNCAR(oGrid:MOV_TOTAL)
+      oGrid:Set("MOV_TOTAL",oGrid:MOV_TOTAL,.T.)
+    ENDIF
+
+    //Debe Anular los Componentes
+    IF oGrid:nOption=3
+
+      CursorWait()
+
+    //Debe Borrar los Componentes
+      SQLUPDATE("DPMOVINV","MOV_INVACT",0,"MOV_DOCUME"+GetWhere("=",oGrid:MOV_DOCUME)+" AND "+;
+                                          "MOV_CODCTA"+GetWhere("=",oGrid:MOV_CODCTA)+" AND "+;
+                                          "MOV_TIPDOC"+GetWhere("=",oGrid:MOV_TIPDOC)+" AND "+;
+                                          "MOV_ITEM_C"+GetWhere("=",oGrid:MOV_ITEM  )+" AND "+;
+                                          "MOV_CODSUC"+GetWhere("=",oDoc:DOC_CODSUC))
+
+    ENDIF
+
+    IF oGrid:GetTotal("MOV_TOTAL")<=0
+      MensajeErr("SIN PRECIOS!, No Posee una 'Listas de Precio' para este Item ")
+      RETURN .F.
+    ENDIF
+
+    IF oDoc:lLimite .AND. oGrid:GetTotal("MOV_TOTAL")>oDocCli:nLimite
+      MensajeErr("Monto "+FDP(oGrid:GetTotal("MOV_TOTAL"),"99,999,999.99")+" supera el Límite "+FDP(oDocCli:nLimite,"999,999"))
+      RETURN .F.
+    ENDIF
+
+RETURN .T.
+//EOF()

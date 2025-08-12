@@ -1,0 +1,32 @@
+// Programa   : DPDOCPAGDIG
+// Fecha/Hora : 10/02/2012 12:21:23
+// Propósito  : Digitalizar Comprobantes de Pago
+// Creado Por : Juan Navas/TJ
+// Llamado por: DPPRODOCMNU    
+// Aplicación : Compras
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cNumero)
+   LOCAL nNumMain,cTitle,lReqSca,lReqDig,cWhere,cCodUsu:=""
+
+   // Indica si se Ejecuta según Tipo de Documento
+/*
+   DEFAULT lTipDoc:=.F.,;
+           cTipDoc:="FAC"
+*/
+
+   cWhere:="PAG_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "PAG_NUMERO"+GetWhere("=",cNumero)
+
+   nNumMain:=SQLGET("DPCBTEPAGO","PAG_FILMAI",cWhere)
+
+//   cTitle  :=cTipDoc+" "+cNumero
+
+   nNumMain:=EJECUTAR("DPFILEEMPMAIN",nNumMain,cTitle,"DPCBTEPAGO",NIL,NIL,lReqSca)
+
+   SQLUPDATE("DPCBTEPAGO","PAG_FILMAI",nNumMain,cWhere)
+
+RETURN nNumMain
+// EOF

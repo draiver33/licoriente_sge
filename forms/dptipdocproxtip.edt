@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|547|519|15724527|0|1|1|Tipo de Documentos por Tipo Proveedor |
+TGROUP|5|47|4|524|55|15724527|0|2|1|Tipos de Proveedores|
+TSAY|5|70|18|486|24|16771797|0|3|1|Accionista|
+TXBROWSE|5|104|4|524|368|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-16,.T.,700,.F.}
+FONT|{"Verdana",0,-12,.F.,0,.F.}

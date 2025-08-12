@@ -1,0 +1,127 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :=Seleccionar {oDp:DPCENCOS} 
+TABLE     :=DPCENCOS
+SELECT    :=CEN_CODIGO,CEN_DESCRI,CEN_CODSUC
+WHERE     :=
+ORDER BY  :=CEN_CODIGO
+GROUP BY  :=
+WIDTH     :=550
+HEIGHT    :=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15794160
+COLORPANE2:=13303754
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=RUN.BMP
+BTN01_ACTION :=SCRRUN("DPRUNCENCOS",oCursor:CEN_CODIGO)
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTNX02_BMP    :=VIEW.BMP
+BTNX02_ACTION :=SCRRUN("DPCENCOS",2,IIF(oCursor:Eof(),NIL,oCursor:CEN_CODIGO))
+BTNX02_WHEN   :=!oCursor:Eof()
+BTNX02_TOOLTIP:=Consultar
+BTNX02_MESSAGE:=Consultar
+BTNX02_TYPE   :=VIEW
+
+// Modificar
+BTNX03_BMP    :=xEDIT.BMP
+BTNX03_ACTION :=SCRRUN("DPCENCOS",3,oCursor:CEN_CODIGO)
+BTNX03_WHEN   :=!oCursor:Eof()
+BTNX03_TOOLTIP:=Modificar
+BTNX03_MESSAGE:=Modificar
+BTNX03_TYPE   :=OPEN
+
+// Eliminar
+BTN0X4_BMP    :=xDELETE.BMP
+BTN0X4_ACTION :=oDpLbx:Delete()
+BTN0X4_WHEN   :=!oCursor:Eof()
+BTN0X4_TOOLTIP:=Eliminar
+BTN0X4_MESSAGE:=Eliminar Registro
+BTN0X4_TYPE   :=DELETE
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+//BTN07_BMP    :=QUERY.BMP
+//BTN07_ACTION :=oDpLbx:Query()
+//BTN07_WHEN   :=.T.
+//BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+//BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+//BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPCENCOS")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Descripción
+COL02_WIDTH :=365
+COL03_HEADER:=Sucursal

@@ -1,0 +1,196 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPUSUARIOS}
+TABLE     :=DPUSUARIOS
+SELECT    :=OPE_NUMERO,OPE_NOMBRE,OPE_CARGO ,OPE_MAPTAB,OPE_MAPMNU,OPE_LUNES ,OPE_MARTES,OPE_MIERCO,OPE_JUEVES,OPE_VIERNE,OPE_SABADO,OPE_DOMING,OPE_ACTIVO,OPE_AUDAPP,OPE_ENCRIP,OPE_FCHCLA
+WHERE     :=
+ORDER BY  :=OPE_NUMERO
+GROUP BY  :=
+WIDTH     :=1030
+HEIGHT    :=520
+APLICACION:=
+
+STYLE     :=0
+COLORPANE1:=16646143
+COLORPANE2:=15532031
+FREEZE    :=0
+HEADERLINE:=2
+
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPUSUARIOS",1,IIF(oCursor:Eof(),NIL,oCursor:OPE_NUMERO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPUSUARIOSCON",NIL,oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPUSUARIOS",3,oCursor:OPE_NUMERO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=EJECUTAR("DPUSUARIODEL",oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE,oDpLbx)
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Seleccionar
+BTN05_BMP    :=xunlock.BMP
+BTN05_ACTION :=EJECUTAR("DPEMPXUSU",oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE,"DPEMPRESA","Empresas por Usuario")
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Empresas Permisadas
+BTN05_MESSAGE:=Empresas Permisadas
+BTN05_TYPE   :=OTHER  
+
+
+// Seleccionar
+BTN06_BMP    :=privilegios.BMP
+BTN06_ACTION :=EJECUTAR("DPPRIVILEGIO",oCursor:OPE_NUMERO,OPE_NOMBRE(oCursor:OPE_NUMERO))
+BTN06_WHEN   :=!oCursor:Eof()
+BTN06_TOOLTIP:=Privilegios del Usuario
+BTN06_MESSAGE:=Privilegios del Usuario
+BTN06_TYPE   :=OTHER  
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+/
+
+// Ejecutar Query
+BTN8_BMP    :=xPRINT.BMP
+BTN8_ACTION :=Reporte("DPUSUARIOS")
+BTN8_WHEN   :=!oCursor:Eof()
+BTN8_TOOLTIP:=Ejecutar de Reporte
+BTN8_MESSAGE:=Ejecutar de Reporte
+BTN8_TYPE   :=QUERY
+
+
+// Ejecutar Query
+//BTN09_BMP    :=QUERY.BMP
+//BTN09_ACTION :=oDpLbx:Query()
+//BTN09_WHEN   :=.T.
+//BTN09_TOOLTIP:=Ejecutar Query de Búsqueda
+//BTN09_MESSAGE:=Ejecutar Query de Búsqueda
+//BTN09_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN11_BMP    :=xPRINT.BMP
+BTN11_ACTION :=Reporte("DPUSUARIOS")
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Ejecutar de Reporte
+BTN11_MESSAGE:=Ejecutar de Reporte
+BTN11_TYPE   :=QUERY
+
+
+// Ir Final final del Archivo
+BTN12_BMP    :=xTOP.BMP
+BTN12_ACTION :=oBrw:GoTop()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Primer Registro
+BTN12_TYPE   :=TOP
+
+// Avance de Pagina
+BTN13_BMP    :=xSIG.BMP
+BTN13_ACTION :=oBrw:PageDown()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Siguiente
+BTN13_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN14_BMP    :=xANT.BMP
+BTN14_ACTION :=oBrw:PageUp()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Anterior 
+BTN14_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN15_BMP    :=xFIN.BMP
+BTN15_ACTION :=oBrw:GoBottom()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ultimo Registro
+BTN15_TYPE   :=BOTTOM
+
+//
+BTN16_BMP    :=xSALIR.BMP
+BTN16_ACTION :=oWnd:End()
+BTN16_WHEN   :=.T.
+BTN16_TOOLTIP:=Cerrar
+BTN16_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Número
+COL01_DATA  :=oCursor:OPE_NUMERO
+COL02_HEADER:=Nombre
+COL02_DATA  :=IIF(oCursor:OPE_ENCRIP,ENCRIPT(oCursor:OPE_NOMBRE,.F.),oCursor:OPE_NOMBRE)
+COL02_WIDTH :=200
+COL03_HEADER:=Cargo
+COL03_DATA  :=IIF(oCursor:OPE_ENCRIP,ENCRIPT(oCursor:OPE_CARGO,.F.),oCursor:OPE_CARGO)
+COL04_HEADER:=Tabla
+COL05_HEADER:=Menú
+COL06_HEADER:=Lun
+COL06_VIEW:=2
+COL07_HEADER:=Mar
+COL07_VIEW:=2
+COL08_HEADER:=Mie
+COL08_VIEW:=2
+COL09_HEADER:=Jue
+COL09_VIEW:=2
+COL10_HEADER:=Vie
+COL10_VIEW:=2
+COL11_HEADER:=Sáb
+COL11_VIEW:=2
+COL12_HEADER:=Dom
+COL12_VIEW:=2
+COL13_HEADER:=Activo
+COL13_VIEW:=2
+COL14_HEADER:=AudAPP
+COL14_VIEW:=2
+COL15_HEADER:=Encrip;
+COL15_VIEW:=2
+COL16_HEADER:=Fecha;Clave
+COL16_WIDTH :=80
+
+
+BTN08_ACTION:=REPORTE("DPUSUARIOS")

@@ -1,0 +1,5 @@
+TMDICHILD|1|0|0|543|192|15790320|0|1|1|Mover a Todos los Controles|
+TSAY|5|48|0|168|22|15790320|0|2|1|Cantidad de Controles|
+TGET|5|80|72|62|24|16777215|0|1|1||
+FONT|{"TAHOMA",0,-12,.F.,0,.F.}
+FONT|{"Tahoma",0,-13,.T.,700,.F.}

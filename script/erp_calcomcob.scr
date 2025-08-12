@@ -1,0 +1,231 @@
+// "NAME": "erp_calcomcob"
+// "DESCRIPTION": "Consulta Para Calcular Comisiones en Cobranza"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["00000853"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.06.23"
+
+#INCLUDE "dpxbase.ch"
+#INCLUDE "dpxreport.ch"
+
+FUNC MAIN(oGenRep,lAct)
+  LOCAL oDocCom,oDocPag,cSql,cWhere:="",cTipREP:="",cIdxREP:="",cWhereCxC:="",nValCam:=1
+  LOCAL dFchIni:=RGO_I1,dFchFin:=RGO_F1,cVenCod:=RGO_C1,cMonRep:=RGO_C2,lDocPag:=.F.,nMtoPor:=0
+  LOCAL oCursor,nMtoDcto:=0,nPorDcto:=0,nMovTotal,nNeto:=0
+
+  DEFAULT lAct:=.T.,dFchIni:='2023-06-01',dFchFin:='2023-06-30',cVenCod:='000012'
+
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      //RETURN .F.
+    ENDIF
+
+    PRESELECT(dFchIni,dFchFin,cVenCod)
+
+    cWhereCxC:=EJECUTAR("ERP_WHERETIPDOC","D")
+
+/*
+    // Bloque para Obtener Documentos Totalmente Pagados [True/False] 
+    IF lDocPag
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,TDC_CXC "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPTIPDOCCLI ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+            "WHERE TDC_COMISI=1 AND DOC_CXC<>0 AND DOC_TIPTRA='D' AND DOC_ESTADO='PA' AND DOC_ACT=1 AND DOC_MTOCOM>=0 "+;
+            "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+            "AND DOC_CODVEN"+GetWhere("=",cVenCod)+" AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereCxC+" "+;
+            "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO,DOC_NETO "+;
+            "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO"
+    ELSE
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,TDC_CXC "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPTIPDOCCLI  ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+            "WHERE TDC_COMISI=1 AND DOC_CXC<>0 AND DOC_TIPTRA='P' AND DOC_ESTADO='AC' AND DOC_ACT=1 AND DOC_MTOCOM>=0 "+;
+            "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+            "AND DOC_CODVEN"+GetWhere("=",cVenCod)+" AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereCxC+" "+;
+            "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO,DOC_NETO "+;
+            "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO"
+    ENDIF
+
+    //? clpcopy(cSql)
+    oDocPag:=OpenTable(cSql,.T.)
+    oDocPag:Browse() 
+
+    IF oDocPag:RecCount()=0
+      oDocPag:End()
+      MensajeErr("No Hay Documentos Comisionables Con Estos Parametros","Consulta Vacia")
+      RETURN .F.
+    ENDIF
+*/
+
+*** DOCUMENTOS COBRADOS PARCIALMENTE - COMISIONABLES
+    cTipREP:="erp_comxcob_doc"
+    cIdxREP:="DOC_NUMERO"
+
+
+// cSql:="SELECT DOC_CODSUC,VEN_CODIGO,VEN_NOMBRE,VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,doc_CODIGO,CLI_NOMBRE,CLI_LISTA,CLI_COMVTA,CLI_COMCOB,"+;
+          "DOC_TIPDOC,TDC_DESCRI,DOC_NUMERO,DOC_FECHA AS DOC_FCHFAC,DOC_NETO AS DOC_MTOFAC,DOC_FCHREC AS DOC_FCHREC,DOC_NETO AS DOC_MTOREC,"+;
+          "DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_IMPOTR,DOC_VALCAM,DOC_RECNUM,DOC_MTOCOM,DOC_OTROS AS DOC_MTOPOR,DOC_DOCORG,DOC_NUMGTR,"+;
+          "DOC_BASNET,DOC_MTOIVA,DOC_RECIBO AS DOC_RECIBO,COB_FCHREG AS DOC_FCHREG,DOC_FCHENT AS DOC_FCHENT,COB_FCHDEP AS DOC_FCHCOB,DOC_HORA,"+;
+          "INV_CODIGO,INV_DESCRI,MOV_CANTID,MOV_UNDMED,MOV_PRECIO,MOV_TOTAL,MOV_EXPORT,MOV_CXUND,MOV_IVA,MOV_IMPTRA AS MOV_IMPOTR,MOV_ITEM,"+;
+          "MOV_CODIGO,GRU_COMVTA,GRU_COMCOB,GRU_COMOTR,GRU_COMTIP "+;
+          "FROM DPMOVINV "+;
+          "INNER JOIN DPINV ON INV_CODIGO=MOV_CODIGO "+;
+          "INNER JOIN DPGRU ON GRU_CODIGO=INV_GRUPO "+;
+          "INNER JOIN DPDOCCLI ON DOC_CODSUC=MOV_CODSUC AND DOC_TIPDOC=MOV_TIPDOC AND DOC_NUMERO=MOV_DOCUME AND DOC_TIPTRA='P' AND DOC_CODIGO=MOV_CODCTA AND DOC_ACT=1 "+;
+          "INNER JOIN DPCLIENTES ON CLI_CODIGO=DOC_CODIGO "+;
+          "INNER JOIN DPVENDEDOR ON VEN_CODIGO=CLI_CODVEN "+;
+          "INNER JOIN DPTIPDOCCLI ON TDC_TIPO=DOC_TIPDOC "+;
+          "INNER JOIN DPCOBDEP ON COB_CODSUC=DOC_CODSUC AND COB_NUMERO=DOC_RECNUM AND COB_ESTADO='AC' AND COB_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+;
+          "WHERE DOC_ESTADO='AC' AND MOV_INVACT=1 AND DOC_TIPTRA='P' AND TDC_COMISI=1 AND DOC_CXC<>0 "+;
+          "AND (COB_FCHREG"+GetWhere(">=",dFchIni)+" AND COB_FCHREG"+GetWhere("<=",dFchFin)+") "+;
+          "AND CLI_CODVEN"+GetWhere("=",cVenCod)+" AND MOV_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereCxC+" "+cWhereTest+" "+;
+          "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO "
+
+//Se Obtienen los documentos comisionables abonados o cobrados completamente durante el periodo"            
+    cSql:="SELECT DOC_CODSUC,VEN_CODIGO,VEN_NOMBRE,VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,doc_CODIGO,CLI_NOMBRE,CLI_LISTA,CLI_COMVTA,CLI_COMCOB,"+;
+          "DOC_TIPDOC,TDC_DESCRI,DOC_NUMERO,DOC_NETO AS DOC_MTOFAC,DOC_FCHREC,DOC_NETO AS DOC_MTOREC,"+;
+          "DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_IMPOTR,DOC_VALCAM,DOC_RECNUM,DOC_MTOCOM,DOC_OTROS AS DOC_MTOPOR,DOC_DOCORG,DOC_NUMGTR,"+;
+          "DOC_BASNET,DOC_MTOIVA,DOC_RECIBO AS DOC_RECIBO,DOC_FECHA AS DOC_FCHREG,DOC_FCHENT,DOC_FECHA AS DOC_FCHCOB,DOC_HORA,"+;
+          "INV_CODIGO,INV_DESCRI,MOV_CANTID,MOV_UNDMED,MOV_PRECIO,IF(MOV_TIPDOC='CON',MOV_IMPOTR+MOV_IMPTRA+MOV_TOTAL,MOV_TOTAL) AS MOV_TOTAL,"+;
+          "MOV_EXPORT,MOV_CXUND,MOV_IVA,MOV_IMPTRA AS MOV_IMPOTR,MOV_ITEM,"+;
+          "MOV_CODIGO,GRU_COMVTA,GRU_COMCOB,GRU_COMOTR,GRU_COMTIP "+;         
+          "FROM DPDOCCLI "+;
+          "INNER JOIN DPCLIENTES   ON CLI_CODIGO=DOC_CODIGO "+;
+          "INNER JOIN DPVENDEDOR   ON VEN_CODIGO=DOC_CODVEN "+;
+          "LEFT JOIN DPGUIACARGA   ON GTR_NUMERO=DOC_NUMGTR "+;
+          "INNER JOIN DPTIPDOCCLI  ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+          "INNER JOIN DPMOVINV     ON MOV_TIPDOC=DOC_TIPDOC AND MOV_CODCTA=DOC_CODIGO AND MOV_DOCUME=DOC_NUMERO AND MOV_INVACT=1 "+;
+          "INNER JOIN DPINV        ON INV_CODIGO=MOV_CODIGO "+;
+          "INNER JOIN DPGRU        ON GRU_CODIGO=INV_GRUPO "+;
+          "WHERE TDC_COMISI=1 AND DOC_CXC<>0 AND DOC_TIPTRA='P' AND DOC_ACT=1 AND TDC_COMISI=1 "+;
+          "AND (DOC_FCHENT"+GetWhere(">=",dFchIni)+" AND DOC_FCHENT"+GetWhere("<=",dFchFin)+") "+;
+          "AND DOC_CODVEN"+GetWhere("=",cVenCod)+" AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereCxC+" "+;
+          "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO,DOC_NETO,MOV_CODIGO,DOC_RECNUM,MOV_ITEM "+;
+          "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO"  
+
+
+        
+                 
+            
+                 
+    //? CLPCOPY(cSql)
+    oDocCom:=OpenTable(cSql,.T.)
+    //oDocCom:Browse()
+
+    IF oDocCom:RecCount()=0
+      oDocCom:End()
+      MensajeErr("No Hay Documentos Comisionables Con Estos Parametros","Consulta Vacia")
+      RETURN .F.
+    ENDIF
+
+    oDocCom:GoTop()
+    WHILE !oDocCom:Eof()
+
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal     )+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oDocCom:DOC_TIPDOC)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oDocCom:DOC_NUMERO)+" AND "+;
+              "DOC_CODIGO"+GetWhere("=",oDocCom:DOC_CODIGO)+" AND "+;
+              "DOC_ACT=1" 
+
+      cSql:="SELECT DOC_FECHA,DOC_NETO FROM DPDOCCLI "+;
+            "WHERE DOC_TIPTRA='D' AND "+cWhere
+
+      oCursor:=OpenTable(cSql,.T.)
+
+
+      nMtoPor:=(oDocCom:DOC_MTOREC*100)/oCursor:DOC_NETO
+      nMtoDcto:=SQLGET("DPDOCCLI","DOC_NETO","DOC_CODSUC"+GetWhere("=",oDp:cSucursal     )+" AND "+;
+              "DOC_TIPAFE"+GetWhere("=",oDocCom:DOC_TIPDOC)+" AND "+;
+              "DOC_FACAFE"+GetWhere("=",oDocCom:DOC_NUMERO)+" AND "+;
+              "DOC_CODIGO"+GetWhere("=",oDocCom:DOC_CODIGO)+" AND "+;
+              "DOC_ACT=1 AND DOC_TIPTRA='D' AND DOC_TIPDOC='NCI'")
+      nPorDcto:=DIV(nMtoDcto*100,oCursor:DOC_NETO)
+
+      nMovTotal:=ROUND(oDocCom:MOV_TOTAL*(1-nPorDcto/100),2)
+
+     // ?nMtoDcto,nPorDcto,oDocCom:MOV_TOTAL,nMovTotal
+
+      oDocCom:Replace("DOC_FCHFAC",oCursor:DOC_FECHA)
+      oDocCom:Replace("DOC_MTOFAC",oCursor:DOC_NETO)
+      oDocCom:Replace("DOC_MTOPOR",nMtoPor)
+      oDocCom:Replace("MOV_TOTAL",nMovTotal)
+
+      oCursor:End()
+
+      IF oDp:lValCamRep .OR. oDocCom:DOC_VALCAM <= 1
+        nValCam:=EJECUTAR("DPGETVALCAM",cMonRep,oCursor:DOC_FCHFAC)
+        oDocCom:Replace("DOC_VALCAM",nValCam)  
+      ENDIF      
+
+      oCursor:End()
+      oDocCom:DbSkip()
+    ENDDO
+
+    //resultado final
+    //oDocCom:Browse()
+
+    oDocCom:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+    oDocCom:End()
+    
+    //?oDp:cPathCrp+cTipREP
+    FERASE(oDp:cPathCrp+cTipREP+".cdx")
+      USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+      INDEX ON cIdxREP TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+    CLOSE ALL
+
+
+*** REGISTRO FINAL DEL REPORTE
+
+    cSql:="SELECT "+GetWhere("","'True'"      )+" AS LPRINT ,"+;
+                    GetWhere("",oDp:cForInv   )+" AS CTIPREP,"+;
+                    GetWhere("",cMonRep       )+" AS CMONREP,"+;
+                    GetWhere("",oDp:cMoneda   )+" AS CMONNAC,"+;
+                    GetWhere("",oDp:cMonedaExt)+" AS CMONEXT "+;
+          "FROM DPDOCCLI LIMIT 1"
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.) // Verifica el Dispositivo de Salida Inicial
+      RETURN .F.
+    ENDIF
+
+RETURN NIL
+
+FUNCTION PRESELECT(dFchIni,dFchFin,cVenCod)
+  LOCAL oDocPre,cSqlPre
+
+    //Buscar Documentos de Credito 
+    cSqlPre:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_NETO,DOC_CODVEN,DOC_CODSUC,DOC_TIPAFE,DOC_FACAFE "+;
+             "FROM DPDOCCLI "+;
+             "WHERE DOC_CXC<>0 AND DOC_ESTADO='PA' AND DOC_TIPTRA='D' AND DOC_ACT=1 "+;
+             "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+             "AND DOC_CODVEN"+GetWhere("=",cVenCod)+" AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+;
+             "GROUP BY DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_NETO,DOC_CODVEN,DOC_CODSUC,DOC_TIPAFE,DOC_FACAFE "+;
+             "ORDER BY DOC_TIPDOC,DOC_NUMERO"
+
+    //? ClpCopy(cSqlPre)
+    oDocPre:=OpenTable(cSqlPre,.T.)
+    //oDocPre:Browse()
+
+    oDocPre:GoTop()
+    WHILE !oDocPre:Eof() 
+      //Actualizar Documentos Encontrados del Tipo Credito
+      SQLUPDATE("DPDOCCLI","DOC_MTOCOM",-1,"DOC_TIPDOC"+GetWhere("=",oDocPre:DOC_TIPDOC)+" AND "+;
+                                           "DOC_CODIGO"+GetWhere("=",oDocPre:DOC_CODIGO)+" AND "+;
+                                           "DOC_NUMERO"+GetWhere("=",oDocPre:DOC_NUMERO)+" AND "+;
+                                           "DOC_FECHA" +GetWhere("=",oDocPre:DOC_FECHA) +" AND "+;
+                                           "DOC_NETO"  +GetWhere("=",oDocPre:DOC_NETO)  +" AND "+;
+                                           "DOC_CODSUC"+GetWhere("=",oDocPre:DOC_CODSUC))
+
+      //Actualizar Documentos Asociados al Documento Anterior
+      SQLUPDATE("DPDOCCLI","DOC_MTOCOM",-1,"DOC_TIPDOC"+GetWhere("=",oDocPre:DOC_TIPAFE)+" AND "+;
+                                           "DOC_CODIGO"+GetWhere("=",oDocPre:DOC_CODIGO)+" AND "+;
+                                           "DOC_NUMERO"+GetWhere("=",oDocPre:DOC_FACAFE)+" AND "+;
+                                           "DOC_NETO"  +GetWhere("=",oDocPre:DOC_NETO)  +" AND "+;
+                                           "DOC_CODSUC"+GetWhere("=",oDocPre:DOC_CODSUC)+" AND DOC_CXC = -1 ")
+
+      oDocPre:DbSkip()
+    ENDDO
+
+    oDocPre:End()
+
+RETURN .T.
+//EOF()

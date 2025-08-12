@@ -1,0 +1,196 @@
+// "NAME": "vtagridprecio"
+// "DESCRIPTION": "Determinar los Precios de Venta"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPMOVINV"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oGrid,lChoice)
+  LOCAL nPrecio:=0.00,nAt:=0,cCliPrecio,oCol,aItems:={},aPrecios:={}
+  LOCAL cCodMon,oDoc,nInvImpTra:=0
+  LOCAL lEnDivisa,nDivisa:=1,lLicores:=IIF(oDp:cForInv="Licores",.T.,.F.)
+
+    IF oGrid=NIL
+      RETURN .F.
+    ENDIF
+
+   // nInvImpTra:=SQLGET("DPINV","INV_PVPORG","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+    nInvImpTra:=SQLGET("DPINV","INV_IMPTRA","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+
+    oGrid:MOV_CXUND:=SQLGET("DPINVMED","IME_CANTID","IME_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO)+" AND "+;
+                                                    "IME_UNDMED"+GetWhere("=",oGrid:MOV_UNDMED))
+
+    IF oGrid:MOV_CXUND=0
+      oGrid:MOV_CXUND:=SQLGET("DPUNDMED","UND_CANUND","UND_CODIGO"+GetWhere("=",oGrid:MOV_UNDMED))
+    ENDIF
+
+    IF oGrid:nPrecio>0
+      oGrid:SET("MOV_PRECIO",oGrid:nPrecio,.T.)
+      RETURN .T.
+    ENDIF
+
+    oDoc     :=oGrid:oHead
+    cCodMon  :=Left(oDoc:DOC_CODMON,3)
+    lEnDivisa:=oDp:Get(oDoc:DOC_TIPDOC+"INVMON")
+
+    DEFAULT lChoice:=.F.
+
+    oDoc:DOC_INVMON:=(lEnDivisa .AND. ALLTRIM(oDp:cMoneda)<>ALLTRIM(cCodMon))
+
+    IF !lEnDivisa .AND. ALLTRIM(oDp:cMoneda)<>ALLTRIM(cCodMon)
+      IF Empty(oDoc:DOC_VALCAM) .OR. oDoc:DOC_VALCAM=1
+        oDoc:DOC_INVMON:=.T.
+        oDoc:DOC_VALCAM:=EJECUTAR("DPGETVALCAM",Left(oDoc:DOC_CODMON,3),oDoc:DOC_FECHA,oDoc:DOC_HORA)
+      ENDIF
+
+      nDivisa:=oDoc:DOC_VALCAM
+    ENDIF
+
+    oDoc:aPrecios:=PRECIOGET(oGrid:MOV_CODIGO,;
+                             oGrid:MOV_UNDMED,;
+                             cCodMon         ,;
+                             oGrid:MOV_CANTID,;
+                             oDoc:DOC_FECHA  ,;
+                             oDoc:DOC_CODIGO ,;
+                             oDoc:DOC_TIPDOC ,;
+                             lEnDivisa)
+
+    //ViewArray(oDoc:aPrecios)
+
+    IF EMPTY(oDoc:aPrecios)
+      nPrecio:=oGrid:nPrecioMod
+      oGrid:Set("MOV_PRECIO",nPrecio,.T.)
+      RETURN .F.
+    ENDIF
+
+
+    cCliPrecio:=MYSQLGET("DPCLIENTES","CLI_LISTA","CLI_CODIGO"+GetWhere("=",oDoc:DOC_CODIGO))
+    cCliPrecio:=IIF(EMPTY(cCliPrecio),"A",cCliPrecio)
+
+    oGrid:MOV_LISTA:=cCliPrecio
+    nAt:=ASCAN(oDoc:aPrecios,{|a,n|a[1]=cCliPrecio})
+
+    IF LEN(oDoc:aPrecios)=1 // Existe un Solo Precio 
+      nAt:=1
+      oGrid:Set("MOV_LISTA",oDoc:aPrecios[nAt,1])
+    ENDIF
+
+    IF nAt>0
+      nPrecio:=oDoc:aPrecios[nAt,2]
+    ENDIF
+
+    IF nPrecio=0 .AND. (nAt:=ASCAN(oDoc:aPrecios,{|a,n|a[1]="*"}),nAt>0)
+      oGrid:Set("MOV_LISTA","*")
+      nPrecio:=oDoc:aPrecios[nAt,2]
+    ENDIF
+
+
+    oGrid:Set("MOV_IMPOTR",nInvImpTra,.T.)
+    oGrid:Set("MOV_PRECIO",nPrecio,.T.)
+    oCol:=oGrid:GetCol("MOV_PRECIO")
+
+    IF lChoice .AND. LEN(oDoc:aPrecios)>1 .AND. oDoc:lPar_SelPre
+      AEVAL(oDoc:aPrecios,{|a,n|AADD(aItems  ,a[1]+":"+TRAN(a[2],oCol:cPicture)),;
+                                AADD(aPrecios,a[2])})
+
+      oCol:aItems    :=ACLONE(aItems)
+      oCol:aItemsData:=ACLONE(aPrecios) 
+    ENDIF
+
+    oGrid:ColCalc("MOV_TOTAL")
+
+    IF !oDoc:lPar_SelPre
+      oCol:bWhen:={||oDoc:lPar_SelPre}
+    ENDIF
+RETURN .T.
+
+FUNCTION PRECIOGET(cCodigo,cUndMed,cMoneda,nCantid,dFecha,cCodCli,cTipDoc,lMoneda)
+  LOCAL aPrecios:={},oTable,nPrecio:=0,nRata:=0,cSql
+  LOCAL aData   :={},I,cWhere
+
+    IF ValType(cCodigo)!="C"
+      RETURN .F.
+    ENDIF
+
+    DEFAULT cMoneda:=oDp:cMoneda,;
+            lMoneda:=.T.
+
+
+    //lMoneda = Indica si el Precio se Calcula, Debido a que no se puede Facturar en $
+    oDoc:cMonedaSigno:=IIF(Empty(oDoc:cMonedaSigno),"*",oDoc:cMonedaSigno)
+    nDivisa:=IF(nDivisa=0,1,nDivisa)
+
+    cSql:="SELECT PRE_LISTA,PRE_PRECIO"+oDoc:cMonedaSigno+LSTR(nDivisa)+" AS PRE_PRECIO,PRE_DESCUE,PRE_DESMAX,PRE_REQUIE,TPP_INCIVA FROM DPPRECIOS "+;
+          "INNER JOIN DPPRECIOTIP ON TPP_CODIGO=PRE_LISTA "+;
+          "WHERE PRE_CODIGO"+GetWhere("=",cCodigo)+;
+          " AND PRE_CODMON"+GetWhere("=",cMoneda)+;
+          " AND PRE_UNDMED"+GetWhere("=",cUndMed)+;
+          " AND (PRE_FECHAV"+GetWhere(">=",dFecha)+ " OR PRE_FECHAV"+GetWhere("=",CTOD(""))+")"+;
+                   " "
+    oTable:=OpenTable(cSql,.T.)
+
+    WHILE !oTable:Eof()
+      nPrecio:=oTable:PRE_PRECIO
+
+// Ajustes para Descuento de Impuestos Sobre el Precio para Licores
+  IF cCodMon="USD" .AND. lLicores 
+    nPrecio:=IIF(oGrid:MOV_CXUND=1,nPrecio-nInvImpTra,nPrecio-(nInvImpTra*oGrid:MOV_CXUND)) 
+  ENDIF
+
+      IF oTable:TPP_INCIVA // Iva Incluido
+        nRata  :=DIV(oGrid:MOV_IVA,100)+1
+        nPrecio:=DIV(nPrecio,nRata)
+      ENDIF
+
+      IF oTable:PRE_REQUIE=0 .OR. oTable:PRE_REQUIE<=nCantid
+        // ? oTable:PRE_REQUIE,nCantid,nPrecio,oTable:PRE_REQUIE=nCantid
+        AADD(aPrecios,{oTable:PRE_LISTA,nPrecio,oTable:PRE_DESCUE,oTable:PRE_DESMAX})
+      ENDIF
+      oTable:DbSkip()
+    ENDDO
+    oTable:End()
+
+    IF !Empty(cCodCli) // Debe Agregar el Precio del Cliente
+      oTable:=OpenTable("SELECT MOV_PRECIO,MOV_DESCUE FROM DPMOVINV "+;
+                        "WHERE MOV_CODCTA"+GetWhere("=",cCodCli)+" AND "+;
+                        "MOV_CODIGO"+GetWhere("=",cCodigo)+;
+                        IIF(Empty(cTipDoc),""," AND MOV_TIPDOC"+GetWhere("=",cTipDoc))+;
+                        " ORDER BY MOV_FECHA,MOV_HORA LIMIT 1",.T.)
+
+      IF oTable:RecCount()>0
+        AADD(aPrecios,{"*", oTable:MOV_PRECIO, oTable:MOV_DESCUE ,0 })
+      ENDIF
+     oTable:End()
+    ENDIF
+
+    //Agrega Precios con Formulas de Manera Dinámica en Precios
+    //nPrecioU:=EJECUTAR("DPRUNFORMULAPRE",oTable:TPP_FORMUL ,oDpInv)
+  
+    ADEPURA(aPrecios,{|a,n| Empty(a[2]) })
+
+    aData:={}
+    AEVAL(aPrecios,{|a,n| AADD(aData,a[1]) })
+    cWhere:=GetWhereOr("TPP_CODIGO",aData)
+
+    //Solo Precios Dinámicos
+    aData:=ASQL("SELECT TPP_CODIGO,TPP_FORMUL FROM DPPRECIOTIP WHERE TPP_DINAMI=1 AND TPP_FORMUL"+GetWhere("<>","")+" AND TPP_FORMUL NOT LIKE "+GetWhere("","%MOV_")+;
+                 +IF(Empty(cWhere),""," AND NOT ")+cWhere)
+
+    //ViewArray(aPrecios)
+
+    IF LEN(aData)>0
+      oTable:=OpenTable("SELECT * FROM DPINV WHERE INV_CODIGO"+GetWhere("=",cCodigo),.T.)
+      oTable:End()
+
+      FOR I=1 TO LEN(aData)
+        //Busca el Precio de Venta Según Catálogo
+        nPrecio:=EJECUTAR("DPRUNFORMULAPRE",aData[I,2],oTable)
+        AADD(aPrecios,{aData[I,1], nPrecio , 0 , 0 })
+      NEXT I
+
+      ADEPURA(aPrecios,{|a,n| Empty(a[2]) })
+    ENDIF
+RETURN aPrecios
+//EOF()

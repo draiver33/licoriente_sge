@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|497|201|15724527|0|1|1|Grabar Tasa Fiscal En Bematech|
+TSAY|5|54|15|281|18|15724527|0|2|1|Ingrese la Tasa que Desea Agregar:|
+TSAY|10|6|10|198|18|15724527|0|2|1|Tasas de la Impresora:|
+TGET|5|68|16|48|28|16777215|0|3|1||
+TSAY|15|22|16|456|18|12615680|16777215|2|1|1100,0800,2400,0900,0000,0000,0000                                             |
+TSBUTTON|5|104|240|96|40|15724527|0|2|1|Grabar|
+TSBUTTON|10|104|368|96|40|15724527|0|2|1|Cerrar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-19,.F.,400,.F.}

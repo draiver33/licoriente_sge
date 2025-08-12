@@ -1,0 +1,464 @@
+// "NAME": "dpvendedor"
+// "DESCRIPTION": "Incluir y/o Modificar DPVENDEDOR"
+// "CATEGORY": "ventas"
+// "DEPENDS": ["dpvendedor.lbx"]
+// "DATA": ["DPVENDEDOR"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNC DPVENDEDOR(nOption,cCodigo)
+  LOCAL oBtn,oTable,oGet,oFont,oFontB,oFontG
+  LOCAL cTitle,cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  LOCAL cTitle:="Vendedores",;
+         aItems1:=GETOPTIONS("DPVENDEDOR","VEN_SITUAC")
+
+  DEFAULT cCodigo:="1234",nOption:=1
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0, -11
+
+    nClrText:=10485760                      // Color del texto
+    cSql    :="SELECT * FROM DPVENDEDOR WHERE VEN_CODIGO"+GetWhere("=",cCodigo)
+
+    IF nOption=1                            // Incluir
+      cTitle   :=" Incluir {oDp:DPVENDEDOR}"
+    ELSE                                    // Modificar o Consultar
+      cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" {oDp:DPVENDEDOR}"
+    ENDIF
+
+    oTable   :=OpenTable(cSql,"WHERE"$cSql) // nOption!=1)
+
+    IF nOption=1 .AND. oTable:RecCount()=0  // Genera Cursor Vacio
+      oTable:End()
+      cSql     :=[SELECT * FROM DPVENDEDOR]
+      oTable   :=OpenTable(cSql,.F.)        // nOption!=1)
+    ENDIF
+
+    oTable:cPrimary:="VEN_CODIGO"           // Clave de Validación de Registro
+
+    oVENDEDOR:=DPEDIT():New(cTitle,"DPVENDEDOR.edt","oVENDEDOR" , .F. )
+
+    oVENDEDOR:nOption  :=nOption
+    oVENDEDOR:SetTable( oTable , .F. )      // Asocia la tabla <cTabla> con el formulario oVENDEDOR
+    oVENDEDOR:SetScript()                   // Asigna Funciones DpXbase como Metodos de oVENDEDOR
+    oVENDEDOR:SetDefault()                  // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+    oVENDEDOR:nClrPane:=oDp:nGris
+    oVENDEDOR:cCodVen :=cCodigo
+
+    IF oVENDEDOR:nOption=1                  // Incluir en caso de ser Incremental
+      oVENDEDOR:VEN_CODIGO:=oVENDEDOR:Incremental("VEN_CODIGO",.T.)
+      oVENDEDOR:VEN_SITUAC:="A"
+    ENDIF
+
+//Tablas Relacionadas con los Controles del Formulario
+    oVENDEDOR:CreateWindow()                // Presenta la Ventana
+    oVENDEDOR:ViewTable("DPUSUARIOS","OPE_NOMBRE","OPE_NUMERO","VEN_CODUSU")
+
+
+// Opciones del Formulario
+
+// Campo : VEN_RIF   
+// Uso   : Número de Rif.                          
+    @ 3, 1.0 GET oVENDEDOR:oVEN_RIF VAR oVENDEDOR:VEN_RIF;
+             VALID !Empty(oVENDEDOR:VEN_RIF)  .AND. oVENDEDOR:ValUnique(oVENDEDOR:VEN_RIF,"VEN_RIF");
+                   .AND. oVENDEDOR:VAL_RIF();
+             WHEN (AccessField("DPVENDEDOR","VEN_RIF",oVENDEDOR:nOption) .AND. oVENDEDOR:nOption!=0)
+
+
+    oVENDEDOR:oVEN_RIF   :cMsg    :="Número de Rif."
+    oVENDEDOR:oVEN_RIF   :cToolTip:="Número de Rif."
+
+    @ oVENDEDOR:oVEN_RIF:nTop-08,oVENDEDOR:oVEN_RIF   :nLeft SAY "R.I.F." PIXEL;
+                                 SIZE NIL,7 FONT oFont COLOR nClrText,NIL 
+
+
+    @ 30,1  BUTTON oVendedor:oBtnRif PROMPT " > " PIXEL;
+                                     ACTION oVendedor:VALRIF() CANCEL;
+                                     WHEN !Empty(oVendedor:VEN_RIF) 
+
+
+// Campo : VEN_CODIGO
+// Uso   : Código                                  
+    @ 1.0, 1.0 GET oVENDEDOR:oVEN_CODIGO  VAR oVENDEDOR:VEN_CODIGO  VALID CERO(oVENDEDOR:VEN_CODIGO) .AND.; 
+                   oVENDEDOR:ValUnique(oVENDEDOR:VEN_CODIGO);
+                   WHEN (AccessField("DPVENDEDOR","VEN_CODIGO",oVENDEDOR:nOption);
+                   .AND. oVENDEDOR:nOption!=0);
+                   FONT oFontG;
+                   SIZE 24,10
+
+    oVENDEDOR:oVEN_CODIGO:cMsg    :="Código"
+    oVENDEDOR:oVEN_CODIGO:cToolTip:="Código"
+
+    @ oVENDEDOR:oVEN_CODIGO:nTop-08,oVENDEDOR:oVEN_CODIGO:nLeft SAY "Código" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+// Campo : VEN_NOMBRE
+// Uso   : Nombre                                  
+    @ 2.8, 1.0 GET oVENDEDOR:oVEN_NOMBRE  VAR oVENDEDOR:VEN_NOMBRE ;
+                   WHEN (AccessField("DPVENDEDOR","VEN_NOMBRE",oVENDEDOR:nOption);
+                   .AND. oVENDEDOR:nOption!=0);
+                   FONT oFontG;
+                   SIZE 160,10
+
+    oVENDEDOR:oVEN_NOMBRE:cMsg    :="Nombre"
+    oVENDEDOR:oVEN_NOMBRE:cToolTip:="Nombre"
+
+    @ oVENDEDOR:oVEN_NOMBRE:nTop-08,oVENDEDOR:oVEN_NOMBRE:nLeft SAY "Nombre" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+// Campo : VEN_SITUAC
+// Uso   : Situación                               
+    @ 4.1, 1.0 COMBOBOX oVENDEDOR:oVEN_SITUAC VAR oVENDEDOR:VEN_SITUAC ITEMS aItems1;
+                        WHEN (AccessField("DPVENDEDOR","VEN_SITUAC",oVENDEDOR:nOption);
+                        .AND. oVENDEDOR:nOption!=0);
+                        FONT oFontG;
+
+    ComboIni(oVENDEDOR:oVEN_SITUAC)
+
+    oVENDEDOR:oVEN_SITUAC:cMsg    :="Situación"
+    oVENDEDOR:oVEN_SITUAC:cToolTip:="Situación"
+
+    @ oVENDEDOR:oVEN_SITUAC:nTop-08,oVENDEDOR:oVEN_SITUAC:nLeft SAY "Situación" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+    @ 5.9, 1.0 FOLDER oVENDEDOR:oFolder ITEMS "Datos Básicos","Datos Adicionales";
+                      FONT oFontG
+
+     SETFOLDER( 1)
+
+// Campo : VEN_DIREC1
+// Uso   : Dirección 1                             
+    @ 1.1, 0.0 GET oVENDEDOR:oVEN_DIREC1  VAR oVENDEDOR:VEN_DIREC1 ;
+                    WHEN (AccessField("DPVENDEDOR","VEN_DIREC1",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 160,10
+
+    oVENDEDOR:oVEN_DIREC1:cMsg    :="Dirección 1"
+    oVENDEDOR:oVEN_DIREC1:cToolTip:="Dirección 1"
+
+    @ oVENDEDOR:oVEN_DIREC1:nTop-08,oVENDEDOR:oVEN_DIREC1:nLeft SAY "Dirección" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+// Campo : VEN_DIREC2
+// Uso   : Dirección 2                             
+    @ 2.9, 0.0 GET oVENDEDOR:oVEN_DIREC2  VAR oVENDEDOR:VEN_DIREC2 ;
+                   WHEN (AccessField("DPVENDEDOR","VEN_DIREC2",oVENDEDOR:nOption);
+                   .AND. oVENDEDOR:nOption!=0);
+                   FONT oFontG;
+                   SIZE 160,10
+
+    oVENDEDOR:oVEN_DIREC2:cMsg    :="Dirección 2"
+    oVENDEDOR:oVEN_DIREC2:cToolTip:="Dirección 2"
+
+// Campo : VEN_DIREC3
+// Uso   : Dirección 3                             
+    @ 4.7, 0.0 GET oVENDEDOR:oVEN_DIREC3  VAR oVENDEDOR:VEN_DIREC3 ;
+                   WHEN (AccessField("DPVENDEDOR","VEN_DIREC3",oVENDEDOR:nOption);
+                   .AND. oVENDEDOR:nOption!=0);
+                   FONT oFontG;
+                   SIZE 160,10
+
+    oVENDEDOR:oVEN_DIREC3:cMsg    :="Dirección 3"
+    oVENDEDOR:oVEN_DIREC3:cToolTip:="Dirección 3"
+
+// Campo : VEN_TELEFO
+// Uso   : Telefono                                
+    @ 6.5, 0.0 GET oVENDEDOR:oVEN_TELEFO  VAR oVENDEDOR:VEN_TELEFO ;
+                   WHEN (AccessField("DPVENDEDOR","VEN_TELEFO",oVENDEDOR:nOption);
+                   .AND. oVENDEDOR:nOption!=0);
+                   FONT oFontG;
+                   SIZE 120,10
+
+    oVENDEDOR:oVEN_TELEFO:cMsg    :="Teléfono"
+    oVENDEDOR:oVEN_TELEFO:cToolTip:="Teléfono"
+
+    @ 0,0 SAY "Teléfono" PIXEL;
+          SIZE NIL,7 FONT oFont COLOR nClrText,0
+
+// Campo : VEN_CELULA
+// Uso   : Teléfono Celular                        
+    @ 8.3, 0.0 GET oVENDEDOR:oVEN_CELULA  VAR oVENDEDOR:VEN_CELULA ;
+                    WHEN (AccessField("DPVENDEDOR","VEN_CELULA",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 60,10
+
+    oVENDEDOR:oVEN_CELULA:cMsg    :="Teléfono Celular"
+    oVENDEDOR:oVEN_CELULA:cToolTip:="Teléfono Celular"
+
+    @ oVENDEDOR:oVEN_CELULA:nTop-08,oVENDEDOR:oVEN_CELULA:nLeft SAY "Teléfono Celular" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+// Campo : VEN_PORVEN
+// Uso   : Porcentaje por Venta                    
+    @ 10.1, 0.0 GET oVENDEDOR:oVEN_PORVEN  VAR oVENDEDOR:VEN_PORVEN  PICTURE "999.99";
+                    WHEN (AccessField("DPVENDEDOR","VEN_PORVEN",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 24,10;
+                    SPINNER;
+                    RIGHT
+
+
+    oVENDEDOR:oVEN_PORVEN:cMsg    :="Porcentaje por Venta"
+    oVENDEDOR:oVEN_PORVEN:cToolTip:="Porcentaje por Venta"
+
+    @ oVENDEDOR:oVEN_PORVEN:nTop-08,oVENDEDOR:oVEN_PORVEN:nLeft SAY "% x Venta:" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527 RIGHT
+
+
+// Campo : VEN_PORCOB
+// Uso   : Porcentaje por Cobrar                   
+    @ 1.0,14.0 GET oVENDEDOR:oVEN_PORCOB  VAR oVENDEDOR:VEN_PORCOB  PICTURE "999.99";
+                    WHEN (AccessField("DPVENDEDOR","VEN_PORCOB",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 24,10;
+                    SPINNER;
+                    RIGHT
+
+
+    oVENDEDOR:oVEN_PORCOB:cMsg    :="Porcentaje por Cobrar"
+    oVENDEDOR:oVEN_PORCOB:cToolTip:="Porcentaje por Cobrar"
+
+    @ oVENDEDOR:oVEN_PORCOB:nTop-08,oVENDEDOR:oVEN_PORCOB:nLeft SAY "% x Cobranza:" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527 RIGHT
+
+
+// Campo : VEN_COMPAG
+// Uso   : Porcentaje por Pagos                   
+    @ 1.0,14.0 GET oVENDEDOR:oVEN_COMPAG  VAR oVENDEDOR:VEN_COMPAG  PICTURE "999.99";
+                    WHEN (AccessField("DPVENDEDOR","VEN_COMPAG",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 24,10;
+                    SPINNER;
+                    RIGHT
+
+
+    oVENDEDOR:oVEN_COMPAG:cMsg    :="Porcentaje por Comision"
+    oVENDEDOR:oVEN_COMPAG:cToolTip:="Porcentaje por Comision"
+
+    @ oVENDEDOR:oVEN_COMPAG:nTop-08,oVENDEDOR:oVEN_COMPAG:nLeft SAY "% x Pagos:" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527 RIGHT
+
+
+// Campo : VEN_EMAIL
+// Uso   : E-mail                        
+    @ 8.3, 0.0 GET oVENDEDOR:oVEN_EMAIL VAR oVENDEDOR:VEN_EMAIL ;
+                    WHEN (AccessField("DPVENDEDOR","VEN_EMAIL",oVENDEDOR:nOption);
+                    .AND. oVENDEDOR:nOption!=0);
+                    FONT oFontG;
+                    SIZE 60,10
+
+    oVENDEDOR:oVEN_EMAIL:cMsg    :="E-mail"
+    oVENDEDOR:oVEN_EMAIL:cToolTip:="E-mail"
+
+    @ oVENDEDOR:oVEN_EMAIL:nTop-08,oVENDEDOR:oVEN_EMAIL:nLeft SAY "Correo Electrónico" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+// Campo : VEN_CODUSU
+// Uso   : Usuario del Sistema                     
+    @ 2.8,14.0 BMPGET oVENDEDOR:oVEN_CODUSU  VAR oVENDEDOR:VEN_CODUSU ;
+               VALID oVENDEDOR:oDPUSUARIOS:SeekTable("OPE_NUMERO",oVENDEDOR:oVEN_CODUSU,NIL,oVENDEDOR:oOPE_NOMBRE);
+               NAME "BITMAPS\\FIND.BMP"; 
+               ACTION (oDpLbx:=DpLbx("DPUSUARIOSEXP"), oDpLbx:GetValue("OPE_NUMERO",oVENDEDOR:oVEN_CODUSU)); 
+               WHEN (AccessField("DPVENDEDOR","VEN_CODUSU",oVENDEDOR:nOption);
+               .AND. oVENDEDOR:nOption!=0);
+               FONT oFontG;
+               SIZE 12,10
+
+    oVENDEDOR:oVEN_CODUSU:cMsg    :="Usuario del Sistema"
+    oVENDEDOR:oVEN_CODUSU:cToolTip:="Usuario del Sistema"
+
+    @ oVENDEDOR:oVEN_CODUSU:nTop-08,oVENDEDOR:oVEN_CODUSU:nLeft SAY GetFromVar("{oDp:xDPUSUARIOS}") PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+    @ oVENDEDOR:oVEN_CODUSU:nTop,oVENDEDOR:oVEN_CODUSU:nRight+5 SAY oVENDEDOR:oOPE_NOMBRE;
+                            PROMPT oVENDEDOR:oDPUSUARIOS:OPE_NOMBRE PIXEL;
+                            SIZE NIL,12 FONT oFont COLOR 16777215,16711680 BORDER 
+
+
+    SETFOLDER( 2)
+
+    oVENDEDOR:oScroll:=oVENDEDOR:SCROLLGET("DPVENDEDOR","DPVENDEDOR.SCG",cExcluye)
+    oVendedor:oScroll:SetColSize(190,307,0)
+    oVendedor:oScroll:SetColorHead(CLR_BLACK ,6220027,oFont) 
+    oVendedor:oScroll:SetColor(14612478,CLR_GREEN,1,13104638,oFontB) 
+    oVendedor:oScroll:SetColor(14612478,0,2,13104638,oFont) 
+    oVendedor:oScroll:SetColor(14612478,0,3,13104638,oFontB)
+
+    SETFOLDER(0)
+
+    oVENDEDOR:Activate({||  oVENDEDOR:INICIO() })
+
+    STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+RETURN oVENDEDOR
+
+FUNC INICIO()
+  LOCAL oCursor,oBar,oBtn,oFont,oCol
+  LOCAL oDlg:=oVENDEDOR:oDlg
+  LOCAL nLin:=0
+
+  DEFINE CURSOR oCursor HAND
+  DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+
+    IF oVENDEDOR:nOption!=2
+      DEFINE BUTTON oBtn;
+             OF oBar;
+             NOBORDER;
+             FONT oFont;
+             FILENAME "BITMAPS\XSAVE.BMP",NIL,"BITMAPS\XSAVEG.BMP";
+             ACTION (oVENDEDOR:Save())
+
+     oBtn:cToolTip:="Guardar"
+     oVENDEDOR:oBtnSave:=oBtn
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XCANCEL.BMP";
+            ACTION (oVENDEDOR:Cancel()) CANCEL
+
+   ELSE
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XSALIR.BMP";
+            ACTION (oVENDEDOR:Cancel()) CANCEL
+
+   ENDIF
+
+   oBar:SetColor(CLR_BLACK,15724527)
+   AEVAL(oBar:aControls,{|o,n| o:SetColor(CLR_BLACK,15724527) })
+
+RETURN .T.
+
+// Carga de Datos, para Incluir
+FUNCTION LOAD()
+  IF oVENDEDOR:nOption=1 // Incluir en caso de ser Incremental
+    oVENDEDOR:VEN_CODIGO:=oVENDEDOR:Incremental("VEN_CODIGO",.T.)
+  ENDIF
+RETURN .T.
+
+// Ejecuta Cancelar
+FUNCTION CANCEL()
+RETURN .T.
+
+// Ejecución PreGrabar
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+    lResp:=oVENDEDOR:ValUnique(oVENDEDOR:VEN_CODIGO)
+    IF !lResp
+      MsgAlert("Registro "+CTOO(oVENDEDOR:VEN_CODIGO),"Ya Existe")
+    ENDIF
+
+    IF EMPTY(oVENDEDOR:VEN_CODIGO)
+      MensajeErr("Código no Puede estar Vacio")
+      RETURN .F.
+    ENDIF
+RETURN lResp
+
+// Ejecución despues de Grabar
+FUNCTION POSTSAVE()
+  IF oVENDEDOR:nOption!=1 .AND. oVENDEDOR:cCodVen=oVENDEDOR:VEN_CODIGO
+    SQLUPDATE("DPMOVINV","MOV_CODVEN",oVENDEDOR:VEN_CODIGO,"MOV_CODVEN"+GetWhere("=",oVENDEDOR:cCodVen))
+  ENDIF
+
+  IF Empty(oVENDEDOR:VEN_LOGIN) .OR. Empty(oVENDEDOR:VEN_CLAVE)
+    EJECUTAR("DPVENLOGPASS",oVENDEDOR:VEN_CODIGO)
+  ENDIF
+RETURN .T.
+
+// Validar Datos del RIF
+FUNCTION VAL_RIF()
+  WHILE !oDp:lIsSeniat
+    IF MsgYesNo("Página Web "+oDp:cUrlSeniat+" no ha sido Detectada","Desea Revisar Nuevamente?")
+      EJECUTAR("ISSENIAT")
+    ELSE
+      // Código es RIF
+      //      IF oDp:lRifCli
+      //        oVendedor:oVEN_CODIGO:VarPut(oVendedor:VEN_RIF,.T.)
+      //        DPFOCUS(oVendedor:oVEN_NOMBRE)
+      //      ENDIF
+      RETURN .T.
+    ENDIF
+  ENDDO
+
+  IF oDp:lAutRif
+    oVendedor:VALRIF()
+  ENDIF
+RETURN .T.
+
+// Validación de RIF
+FUNCTION VALRIF()
+  LOCAL oDp:aRif:={},lOk:=.T.
+  LOCAL cRif:=ALLTRIM(oVendedor:VEN_RIF)
+
+    oDp:cSeniatErr:=""
+
+    IF ISDIGIT(oVendedor:VEN_RIF)
+      oVendedor:VEN_RIF:=STRZERO(VAL(oVendedor:VEN_RIF),8)
+      oVendedor:oVEN_RIF:VarPut(oVendedor:VEN_RIF,.T.)
+    ENDIF
+
+    IF !oVendedor:ValUnique(oVendedor:VEN_RIF,"VEN_RIF")
+      RETURN .F.
+    ENDIF
+
+    MsgRun("Verificando RIF "+oVendedor:VEN_RIF,"Por Favor, Espere",;
+          {|| lOk:=EJECUTAR("VALRIFSENIAT",oVendedor:VEN_RIF,NIL,!ISDIGIT(cRif)) })
+
+
+    oDp:lChkIpSeniat:=.F. // No revisar la Web
+
+    IF !lOk .AND. ISDIGIT(oVendedor:VEN_RIF)
+      MsgRun("Autodectando RIF "+oVendedor:VEN_RIF+" no Encontrado","Por favor espere..",;
+             {||lOk:=EJECUTAR("RIFVAUTODET",oVendedor:VEN_RIF,oVendedor:oVEN_RIF) })
+    ENDIF
+
+    IF lOk
+      oVendedor:VEN_RIFVAL:=.T.
+
+      IF !Empty(oDp:aRif)
+        oVendedor:oVEN_NOMBRE:VARPUT( oDp:aRif[1] , .T. )
+        oVendedor:nRetIva :=oDp:aRif[2]
+        oVendedor:cPersona:=oDp:aRif[3]
+        oVendedor:cMemoRif:=oDp:aRif[4]
+
+        // Actividad Económica según RIF
+        oVendedor:VEN_ACTECO:=oDp:aRif[5]
+
+        // Código es RIF
+          //      IF oDp:lRifCli
+          //       oVendedor:oVEN_CODIGO:VarPut(oVendedor:VEN_RIF,.T.)
+          //      ENDIF
+
+        // Contribuyente
+        IF !oVendedor:ValUnique(oVendedor:VEN_RIF,"VEN_RIF")
+          DPFOCUS(oVendedor:oVEN_RIF)
+          RETURN .F.
+        ENDIF
+      ENDIF
+    ELSE
+     oVendedor:VEN_RIFVAL:=.F.
+     MensajeErr(oDp:cRifErr,"RIF no fué Validado")
+    ENDIF
+RETURN .T.

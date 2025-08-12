@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|663|435|15724527|0|1|1|Resumen Anual de Retenciones de ISLR del Proveedor|
+TXBROWSE|5|76|0|648|312|14613246|0|2|1||
+TCOMBOBOX|5|48|587|60|24|16777215|0|3|1||
+TSAY|5|52|548|30|14|15724527|0|4|1|Año:|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

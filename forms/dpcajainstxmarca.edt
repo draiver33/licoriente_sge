@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|331|457|15724527|0|1|1|Marcas por Instrumentos de Caja |
+TGROUP|5|1|4|316|47|15724527|0|2|1|[TAR ]|
+TSAY|5|20|8|308|20|9408399|16777215|3|1|Tarjeta de Crédito|
+TSBUTTON|5|384|224|96|34|15724527|0|2|1|Cerrar|
+TXBROWSE|5|52|4|316|328|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Verdana",0,-12,.T.,700,.F.}

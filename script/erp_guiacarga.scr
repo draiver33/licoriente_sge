@@ -1,0 +1,784 @@
+// "NAME": "erp_guiacarga"
+// "DESCRIPTION": "Guia de Carga"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["APLVTA"]
+// "DATA": ["DPGUIACARGA"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "SAYREF.CH"
+
+FUNC MAIN(cTipDoc,cNumero,cCodSuc)
+  LOCAL I,aDataA:={},aDataB:={},oFontG,oBrw,oBrwA,oBrwB,oCol,cSql,oFontB,oFontG,cScope,oFont,oSay
+  LOCAL cExcluye:="",aVacios:={},aVacio:={},aCarGuia:={}
+  LOCAL cTitle:="Guia de Carga para Transporte"
+  LOCAL cFileEdt:="erp_guiacarga.edt",cFileBrw:="erp_guiacarga.brw",cFileScg:="erp_guiacarga.scg"
+
+  DEFAULT cCodSuc:=oDp:cSucursal
+
+  cScope:="GTR_CODSUC"+GetWhere("=",cCodSuc)
+
+  AADD(aDataA,{"","","",0,"","","","",""})
+  AADD(aDataB,{"","","",0,0.000,0})
+
+  // Font Para el Browse
+  DEFINE FONT oFontB  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFont   NAME oDp:cFont SIZE 0,oDp:nFont
+  DEFINE FONT oFontG  NAME oDp:cFont SIZE 0,oDp:nFont ITALIC
+
+
+  oGuia:=DOCENC(cTitle,"oGuia",cFileEdt)
+
+  oGuia:cList:=cFileBrw
+  oGuia:lBar:=.T.
+  oGuia:nBtnStyle:=1
+  oGuia:cCodSuc   :=cCodSuc
+  oGuia:SetScope(cScope)
+  oGuia:SetTable("DPGUIACARGA","GTR_NUMERO")
+  oGuia:lFind     :=.T.
+  oGuia:lBrwO     :=.F.
+  oGuia:lBrwP     :=.F.
+  oGuia:cTipDoc   :=""
+  oGuia:nCaja     :=0
+  oGuia:aDataA    :=ACLONE(aDataA)
+  oGuia:aDataB    :=ACLONE(aDataB)
+  oGuia:aTipDoc   :={"- Todos"}
+  oGuia:nTotal1   :=0
+  oGuia:nTotal2   :=0
+  oGuia:cEstado   :="T"
+  oGuia:cScope    :=cScope
+  oGuia:Repeat("GTR_CODTRA")
+  //oGuia:AddBtn("menu.bmp","Menú de Opciones","oGuia:nOption=0","oDoc:MENUOPC()","CLI")
+
+  oGuia:AddBtn("checkdoc.bmp"    ,"Remover Documentos" ,"oGuia:nOption=0",[EJECUTAR("ERP_GUIADOC"   ,oGuia)])
+  oGuia:AddBtn("guiadespacho.bmp","Registro Fecha Entrega","oGuia:nOption=0",[EJECUTAR("ERP_GUIAFCHENT",oGuia)])
+
+  oGuia:AddBtnEdit("DOCCXC.BMP" ,"Cargar Documentos" ,"oGuia:nOption=1 .OR. oGuia:nOption=3","oGuia:PEDIDOGUIA()","DOC" )
+  oGuia:AddBtnEdit("XDELETE.BMP","Eliminar Documento","oGuia:nOption=1 .OR. oGuia:nOption=3","oGuia:DELDOC()"    ,"XDEL")
+
+  oGuia:cPrimary   :="GTR_CODSUC,GTR_NUMERO"
+  oGuia:cPreSave   :="PRESAVE"
+  oGuia:cPostSave  :="POSTGRABAR"
+  oGuia:cPreDelete :="PREDELETE"
+  oGuia:cPostDelete:="POSTDELETE"
+
+  oGuia:lEditNum:=.F.  // No Editar Numero de Documento *EYNG*29102017
+
+  oGuia:Windows(0,0,470,800)
+  oGuia:aVehiculos :={"Ninguno"}
+
+  @ .5,0 FOLDER oGuia:oFolder ITEMS "Básicos","Otros Valores";
+         OF oGuia:oDlg SIZE 390,61
+
+  SETFOLDER(1)
+
+  @ 1,0 SAY "Número:";
+        SIZE 42,12;
+        RIGHT
+
+  @ 1,0 SAY "Fecha:";
+        SIZE 42,12;
+        RIGHT
+
+  @ 1,0 SAY "Estado:";
+        SIZE 42,12;
+        RIGHT
+
+  @ 1.0,0 SAY oGuia:oEstado VAR oGuia:GTR_ESTADO PROMPT ;
+          IIF(oGuia:GTR_ESTADO="A","Anulado",IIF(oGuia:GTR_ESTADO="T","En Transito","Despachado"));
+          CENTER ; Border
+
+  @ 1,1 BMPGET oGuia:oGTR_CODTRA VAR oGuia:GTR_CODTRA;
+        VALID CERO(oGuia:GTR_CODTRA,NIL,.T.) .AND.;
+                   oGuia:VALCODTRA();
+        NAME "bitmaps\transportista2.bmp";
+        ACTION (oDp:oLbx:=DpLbx("DPTRANSP",NIL,NIL),;
+                oDp:oLbx:GetValue("TRA_CODIGO",oGuia:oGTR_CODTRA));
+        WHEN (AccessField("DPGUIACARGA","GTR_PLACA",oGuia:nOption);
+              .AND. oGuia:nOption!=0);
+        SIZE 28,10
+
+  @ 1,1 BMPGET oGuia:oGTR_PLACA VAR oGuia:GTR_PLACA;
+        VALID oGuia:VALPLACA();
+        NAME "bitmaps\delivery2.bmp";
+        ACTION (oDpLbx:=DpLbx("DPVEHICULOS",NIL,"VEH_CODTRA"+GetWhere("=",oGuia:GTR_CODTRA),NIL),;
+                oDpLbx:cCargo:=oGuia:GTR_CODTRA,;
+                oDpLbx:GetValue("VEH_PLACA",oGuia:oGTR_PLACA));
+        WHEN (AccessField("DPGUIACARGA","GTR_PLACA",oGuia:nOption);
+              .AND. oGuia:nOption!=0) .AND. !Empty(oGuia:GTR_CODTRA);
+        SIZE 28,10
+
+  @ 1,1 BMPGET oGuia:oGTR_CI_RIF VAR oGuia:GTR_CI_RIF;
+        VALID oGuia:VALCONDUCTOR();
+        NAME "bitmaps\conductor2.bmp";
+        ACTION (oDp:oLbx:=DpLbx("DPCONDUCTORES",NIL,NIL),;
+                oDp:oLbx:GetValue("CDT_CI_RIF",oGuia:oGTR_CI_RIF));
+        WHEN (AccessField("DPGUIACARGA","GTR_CI_RIF",oGuia:nOption);
+              .AND. oGuia:nOption!=0);
+        SIZE 28,10
+
+  @ 3,10 GET oGuia:oGTR_NUMERO VAR oGuia:GTR_NUMERO;
+         VALID CERO(oGuia:GTR_NUMERO) .AND. oGuia:ValUnique(NIL,NIL,.F.);
+         WHEN (AccessField("DPGUIACARGA","GTR_NUMERO",oGuia:nOption);
+               .AND. oGuia:nOption!=0 .AND. oGuia:lEditNum);
+         SIZE 28,10
+
+  @ 3,10 BMPGET oGuia:oGTR_FECHA VAR oGuia:GTR_FECHA;
+         VALID oGuia:GUIAVALFECHA();
+         PICTURE "99/99/9999";
+         NAME "bitmaps\Calendar.bmp";
+         ACTION LbxDate(oGuia:oGTR_FECHA ,oGuia:GTR_FECHA);
+         WHEN (AccessField("DPGUIACARGA","GTR_FECHA",oGuia:nOption);
+               .AND. oGuia:nOption!=0);
+         SIZE 41,10
+
+  @ 2,1 SAY oGuia:oSayTransp PROMPT MYSQLGET("DPTRANSP","TRA_DESCRI","TRA_CODIGO"+GetWhere("=",oGuia:GTR_CODTRA))
+
+  @ 1,0 SAY oSay PROMPT oDp:xDPTRANSP;
+        SIZE 42,12;
+        RIGHT
+
+  SayAction(oSay,'EJECUTAR("DPTRANSP",2,oGuia:GTR_CODTRA)')
+
+  @ 1,0 SAY oSay PROMPT oDp:xDPVEHICULOS;
+        SIZE 42,12;
+        RIGHT
+
+  @ 2,1 SAY oGuia:oSayVehiculo PROMPT MYSQLGET("DPVEHICULOS","VEH_TIPO","VEH_CODTRA"+GetWhere("=",oGuia:GTR_CODTRA)+;
+                                                             " AND VEH_PLACA "+GetWhere("=",oGuia:GTR_PLACA ))
+
+  @ 1,0 SAY oSay PROMPT oDp:xDPCONDUCTORES;
+        SIZE 42,12;
+        RIGHT
+
+  @ 2,1 SAY oGuia:oSayConductor PROMPT MYSQLGET("DPCONDUCTORES","CDT_NOMBRE","CDT_CI_RIF"+GetWhere("=",oGuia:GTR_CI_RIF))
+  
+  SETFOLDER(2)
+
+  oGuia:oScroll:=oGuia:SCROLLGET("DPGUIACARGA",cFileScg,"")
+
+  IF oGuia:IsDef("oScroll")
+    oGuia:oScroll:SetEdit(.F.)
+  ENDIF
+
+  oGuia:oScroll:SetColSize(200,250,282)
+  oGuia:oScroll:SetColorHead(CLR_BLACK,14671839,oFont)
+  oGuia:oScroll:SetColor(15790320,0,1,16382457 ,oFont)
+
+  oGuia:oScroll:SetColor(CLR_WHITE,CLR_BLACK,3,NIL,oFontB)
+  oGuia:oScroll:SetColor(CLR_WHITE,CLR_BLACK,2,NIL,oFont)
+
+  SETFOLDER(0)
+
+***Primer Browse: Contiene los documentos Seleccionados en DPGUIADOC
+  oBrwA:=TXBrowse():New( oGuia:oDlg )
+
+  oBrwA:SetArray(aDataA ,.F.)
+  oBrwA:lHScroll       :=.F.
+  oBrwA:lFooter        :=.T.
+  oBrwA:lVScroll       :=.T.
+  oBrwA:l3D            :=.T.
+  oBrwA:lRecordSelector:=.F.
+  oBrwA:oFont          :=oFontG
+  oBrwA:lDownAuto      :=.T.
+
+  oGuia:oBrwA       :=oBrwA
+
+  oCol:=oBrwA:aCols[1]
+  oCol:cHeader      := "Doc."
+  oCol:nWidth       := 30
+
+  oCol:=oBrwA:aCols[2]
+  oCol:cHeader      := "Número Doc."
+  oCol:nWidth       := 75
+
+  oCol:=oBrwA:aCols[3]
+  oCol:cHeader      := "Fecha"
+  oCol:nWidth       := 70
+  oCol:cFooter      :="Total"
+
+  oCol:=oBrwA:aCols[4]
+  oCol:cHeader      := "Monto"
+  oCol:nWidth       := 100
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:cEditPicture :="9,999,999,999,999.99"
+  oCol:bStrData     :={|oBrw|oBrw:=oGuia:oBrwA, TRAN(oBrw:aArrayData[oBrw:nArrayAt,4],"99,999,999,999.99")}
+  oCol:nHeadStrAlign:=AL_RIGHT
+  oCol:nDataStrAlign:=AL_RIGHT
+  oCol:nFootStrAlign:=AL_RIGHT
+  oCol:cFooter      :="0.00"
+  oCol:bClrFooter   := {||{CLR_BLACK,12582911}}
+
+  oCol:=oBrwA:aCols[5]
+  oCol:cHeader      := oDp:xDPPAISES
+  oCol:nWidth       := 80
+
+  oCol:=oBrwA:aCols[6]
+  oCol:cHeader      := oDp:xDPESTADOS
+  oCol:nWidth       := 80
+
+  oCol:=oBrwA:aCols[7]
+  oCol:cHeader      := oDp:xDPMUNICIPIOS
+  oCol:nWidth       := 80
+
+  oCol:=oBrwA:aCols[8]
+  oCol:cHeader      := oDp:xDPPARROQUIAS
+  oCol:nWidth       := 80
+
+  oCol:=oBrwA:aCols[9]
+  oCol:cHeader      := oDp:xDPCLIENTES
+  oCol:nWidth       := 150
+
+  oBrwA:bClrStd     := {|oBrwA|oBrwA:=oGuia:oBrwA,{IIF(oBrwA:nArrayAt%2=0,4144959,CLR_BLACK), IIF( oBrwA:nArrayAt%2=0,14612478,13104638 ) } }
+
+
+  AEVAL(oBrwA:aCols,{|oCol,n|oCol:bClrHeader   := {|oBrwA|oBrwA:=oGuia:oBrwA,{CLR_BLACK,12582911}},;
+                             oCol:oFooterFont  :=oFontB,;
+                             oCol:oHeaderFont  :=oFontB})
+
+  oBrwA:CreateFromCode()
+  oBrwA:bLDblClick:={||oGuia:VERPRODUCTOS() }
+
+*** Segundo Browse: Contiene los datos de Inventario involucrados con los documentos seleccionados.
+  oBrwB:=TXBrowse():New( oGuia:oDlg )
+
+  oBrwB:SetArray(aDataB ,.F.)
+  oBrwB:lHScroll       :=.F.
+  oBrwB:lFooter        :=.T.
+  oBrwB:lVScroll       :=.T.
+  oBrwB:l3D            :=.T.
+  oBrwB:lRecordSelector:=.F.
+  oBrwB:oFont          :=oFontG
+  oBrwB:lDownAuto      :=.T.
+  oBrwB:nHeaderLines   :=2
+
+  oGuia:oBrwB       :=oBrwB
+
+  oCol:=oBrwB:aCols[1]
+  oCol:cHeader      := "Código"
+  oCol:nWidth       := 100
+
+  oCol:=oBrwB:aCols[2]
+  oCol:cHeader      := "Descripción del "+oDP:XDPINV
+  oCol:nWidth       := 330
+
+  oCol:=oBrwB:aCols[3]
+  oCol:cHeader      := oDP:XDPUNDMED
+  oCol:nWidth       := 100
+  oCol:cFooter      :="Total"
+
+  oCol:=oBrwB:aCols[4]
+  oCol:cHeader      := "Cantidad"
+  oCol:nWidth       := 80
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:cEditPicture :="9,999,999,999,999.99"
+  oCol:bStrData     :={|oBrw|oBrw:=oGuia:oBrwB, TRAN(oBrw:aArrayData[oBrw:nArrayAt,4],"99,999,999,999.99")}
+  oCol:nHeadStrAlign:=AL_RIGHT
+  oCol:nDataStrAlign:=AL_RIGHT
+  oCol:nFootStrAlign:=AL_RIGHT
+  oCol:cFooter      :="0.00"
+  //oCol:bClrFooter   := {||{15724527,12615680}}
+  oCol:bClrFooter   := {||{CLR_WHITE,9652480}}
+
+  oCol:=oBrwB:aCols[5]
+  oCol:cHeader      := "Peso"
+  oCol:nWidth       := 100
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:cEditPicture :="9,999,999,999,999.999"
+  oCol:bStrData     :={|oBrw|oBrw:=oGuia:oBrwB, TRAN(oBrw:aArrayData[oBrw:nArrayAt,5],"99,999,999,999.99")}
+  oCol:nHeadStrAlign:=AL_RIGHT
+  oCol:nDataStrAlign:=AL_RIGHT
+  oCol:nFootStrAlign:=AL_RIGHT
+  oCol:cFooter      :="0.000"
+  //oCol:bClrFooter   := {||{15724527,12615680}}
+  oCol:bClrFooter   := {||{CLR_WHITE,9652480}}
+
+  oBrwB:bClrStd     := {|oBrwB|oBrwB:=oGuia:oBrwB,{IIF(oBrwB:nArrayAt%2=0,CLR_BLACK,4144959), IIF( oBrwB:nArrayAt%2=0,16765864,16773862 ) } }
+
+  oCol:=oBrwB:aCols[6]
+  oCol:cHeader      := "#Reg"
+  oCol:nWidth       := 40
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:cEditPicture :="999"
+  oCol:bStrData     :={|oBrw|oBrw:=oGuia:oBrwB, TRAN(oBrw:aArrayData[oBrw:nArrayAt,6],"999")}
+  oCol:nHeadStrAlign:=AL_RIGHT
+  oCol:nDataStrAlign:=AL_RIGHT
+  oCol:nFootStrAlign:=AL_RIGHT
+  oCol:cFooter      :="0"
+  oCol:bClrFooter   := {||{CLR_WHITE,9652480}}
+  oBrwB:bClrStd     := {|oBrwB|oBrwB:=oGuia:oBrwB,{IIF(oBrwB:nArrayAt%2=0,CLR_BLACK,4144959), IIF( oBrwB:nArrayAt%2=0,16765864,16773862 ) } }
+
+  AEVAL(oBrwB:aCols,{|oCol,n|oCol:bClrHeader   := {|oBrwB|oBrwB:=oGuia:oBrwB,{CLR_WHITE,9652480}},;
+                             oCol:oFooterFont  :=oFontB,;
+                             oCol:oHeaderFont  :=oFontB})
+
+  oBrwB:bLDblClick:={||oGuia:VERDOCUMENTOS() }
+
+  oBrwB:CreateFromCode()
+
+  oGuia:Activate({||oGuia:GUIAINI()})
+
+  AEVAL(oGuia:oBar:aControls,{|o,n|  IF(ValType(o)="O",o:Refresh(.T.),NIL)})
+RETURN
+
+*** Inicio de la Guia
+FUNCTION GUIAINI()
+  IF oGuia:nOption=1
+    oGuia:LOAD()
+  ENDIF
+
+  oGuia:oBrwA:SetColor(NIL,14612478)
+  oGuia:oBrwB:SetColor(NIL,16773862)
+  oGuia:oScroll:oBrw:Move(0,0,770,086,.T.)
+  oGuia:oScroll:oBrw:Refresh(.t.)
+RETURN .T.
+
+*** Carga los Datos
+FUNCTION LOAD()
+  LOCAL cSql,dFecha
+
+  IF oGuia:nOption=1
+
+    IF Empty(oGuia:GTR_CODTRA)
+      oGuia:GTR_CODTRA:=MYSQLGET("DPTRANSP","TRA_CODIGO")
+    ENDIF
+
+    oGuia:GTR_CODSUC:=oDp:cSucursal
+    oGuia:GTR_ESTADO:="T"
+    oGuia:VALCODTRA()
+
+    oGuia:BUILDNUMTRA()
+    oGuia:oGTR_FECHA:VarPut(oDp:dFecha,.T.)
+    oGuia:GTR_FCHENT:=CTOD("")
+
+    DpFocus(oGuia:oGTR_NUMERO)
+
+  ENDIF
+
+  oGuia:oBar:Refresh(.T.)
+
+  oGuia:oSayTransp:Refresh(.T.)
+  oGuia:oSayVehiculo:Refresh(.T.)
+  oGuia:oSayConductor:Refresh(.T.)
+
+  IF oGuia:nOption=3
+    IF oGuia:GTR_ESTADO<>"T"
+      dFecha:=DTOC(oGuia:GTR_FECHA)
+      IIF(oGuia:GTR_ESTADO="A",MsgAlert("Documento Anulado"+CRLF+"Proceso No Ejecutado","ALERTA POR: Anulacion"),MsgInfo("Guia Despachada"+CRLF+"Fecha: "+dFecha,"INFORMACION"))
+      RETURN .F.
+    ELSE
+      RETURN .T.
+    ENDIF
+  ENDIF
+
+  IF !Empty(oGuia:GTR_NUMERO)
+
+    cSQL := "SELECT DOC_TIPDOC,DOC_NUMERO,DOC_FECHA,DOC_NETO,CLI_PAIS,"+;
+            "CLI_ESTADO,CLI_MUNICI,CLI_PARROQ,CLI_NOMBRE FROM DPDOCCLI "+;
+            "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO WHERE "+;
+            "DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+            "DOC_TIPTRA"+GetWhere("=",'D')+" AND "+;
+            "DOC_NUMGTR"+GetWhere("=",oGuia:GTR_NUMERO)
+
+    oGuia:oBrwA:aArrayData:=ASQL(cSQL)
+
+    IF Empty(oGuia:oBrwA:aArrayData)
+      oGuia:oBrwA:aArrayData:=oGuia:aDataA
+    ENDIF
+
+    oGuia:aCarGuia:=ACLONE(oGuia:oBrwA:aArrayData)
+
+    IF LEN(oGuia:aCarGuia)>0
+      oGuia:CrearProductos()
+    ELSE
+      oGuia:INIBRW()
+    ENDIF
+
+    oGuia:CALTOTAL(oGuia:oBrwA,4,0)
+    oGuia:CALTOTAL(oGuia:oBrwB,4,5)
+    oGuia:CALTOTAL(oGuia:oBrwB,4,6)
+
+    oGuia:oBrwA:Refresh(.T.)
+    oGuia:oBrwB:Refresh(.T.)
+
+  ENDIF
+
+  oGuia:oEstado:Refresh(.T.)
+
+  IF oGuia:oEstado:cCaption="Anulado"
+    oGuia:oEstado:SetColor(CLR_BLACK,5272815)
+  Else
+    oGuia:oEstado:SetColor(CLR_BLACK,11796479)
+  ENDIF
+
+  oGuia:oEstado:Refresh(.T.)
+RETURN .T.
+
+FUNCTION PRESAVE()
+  LOCAL cErr:=""
+  
+  oGuia:aDocs := ACLONE(oGuia:oBrwA:aArrayData)
+  oGuia:aProds:= ACLONE(oGuia:oBrwB:aArrayData)
+
+  IF LEN(oGuia:aDocs)=0 .OR. LEN(oGuia:aProds)=0 .OR.;
+        (oGuia:nTotal1=0 .AND. oGuia:nTotal2=0)
+    RETURN .F.
+  ENDIF
+
+  IF oGuia:nOption=1
+    oGuia:BUILDNUMTRA()
+  ENDIF
+    oGuia:GTR_FCHENT:=CTOD("")
+RETURN .T.
+
+*** Ordena escribir en los Documentos del Primer Arreglo, Numero de Guia...
+FUNCTION POSTGRABAR()
+  oGuia:aDocs := ACLONE(oGuia:oBrwA:aArrayData)
+
+  oGuia:aDocs:GoTop()
+  AEVAL(oGuia:aDocs,{|a,n|ActDocs(oGuia:aDocs[n,1],oGuia:aDocs[n,2])})
+
+  ?oGuia:GTR_CODSUC,oGuia:GTR_numero,oGuia:noption
+  IF oGuia:nOption=1
+   SQLUPDATE("DPGUIACARGA","GTR_FCHENT",CTOD(""),  "GTR_CODSUC"+GetWhere("=",oGuia:GTR_CODSUC)+;
+                                                    " AND GTR_NUMERO"+GetWhere("=",oGuia:GTR_NUMERO))
+  ENDIF
+  oGuia:MENUOPC()
+RETURN .T.
+
+*** Actualizar los Documentos indicando numero de guia de carga en los mismos.
+FUNCTION ACTDOCS(cTipDoc,cNumDoc)
+  LOCAL cWhere,oTable
+
+  cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+          "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+          "DOC_NUMERO"+GetWhere("=",cNumDoc)+" AND "+;
+          "DOC_TIPTRA"+GetWhere("=",'D')
+
+   SQLUPDATE("DPDOCCLI","DOC_NUMGTR",oGuia:GTR_NUMERO,cWhere)
+
+   oTable:Commit(cWhere)
+RETURN .T.
+
+*** Debe Generar el Número del Documento
+FUNCTION BUILDNUMDOC()
+RETURN .T.
+
+*** Acciones Previas a Eliminar el Registro...
+FUNCTION PREDELETE()
+  LOCAL cWhere,oTable,dFecha:=DTOC(oGuia:GTR_FCHENT)
+
+  IF oGuia:GTR_ESTADO<>"T"
+    IIF(oGuia:GTR_ESTADO="A",MsgAlert("Documento Anulado"+CRLF+"Proceso No Ejecutado","ALERTA POR: Anulacion"),MsgInfo("Guia Despachada"+CRLF+"Fecha: "+dFecha,"INFORMACION"))
+    RETURN .F.
+  ENDIF
+
+  IF MsgNoYes("Desea Anular Guía Nro: "+oGuia:GTR_NUMERO,"Elija una Opción.")
+  
+     IF !Empty(oGuia:GTR_NUMERO)
+        cWhere:="GTR_NUMERO"+GetWhere("=",oGuia:GTR_NUMERO)+" AND "+;
+                "GTR_CODSUC"+GetWhere("=",oDp:cSucursal)
+
+        SQLUPDATE("DPGUIACARGA","GTR_ESTADO","A",cWhere)
+        cWhere:="DOC_NUMGTR"+GetWhere("=",oGuia:GTR_NUMERO)+" AND "+;
+                "DOC_CODSUC"+GetWhere("=",oDp:cSucursal)
+        SQLUPDATE("DPDOCCLI","DOC_NUMGTR"," ",cWhere)
+     ENDIF
+
+  ENDIF  
+
+    oGuia:Cancel(.F.)
+    oGuia:nOption:=0
+    oGuia:LOAD()
+
+RETURN .F.
+
+*** Acciones luego de Eliminar el Registro...
+FUNCTION POSTDELETE()
+    LOCAL lResp:=.F.
+RETURN lResp
+
+*** Menu de Opciones
+FUNCTION  MENUOPC()
+  //EJECUTAR("ERP_GUIAMENU",oGuia:GTR_CODSUC,oGuia:GTR_NUMERO,"Guía de Carga",oGuia)
+RETURN PRINTER()
+
+*** Validar Codigo de Transporte
+FUNCTION VALCODTRA()
+  LOCAL aVeh,aCond
+
+  IF !ISMYSQLGET("DPTRANSP","TRA_CODIGO",oGuia:GTR_CODTRA)
+    oGuia:oGTR_CODTRA:KeyBoard(VK_F6)
+    RETURN .T.
+  ENDIF
+
+  aVeh:=ATABLE("SELECT VEH_PLACA FROM DPVEHICULOS WHERE VEH_CODTRA"+GetWhere("=",oGuia:GTR_CODTRA))
+
+  IF LEN(aVeh)=1
+    oGuia:oGTR_PLACA:VarPut(aVeh[1],.T.)
+    oGuia:VALPLACA()
+  ENDIF
+
+  aCond:=ATABLE("SELECT CDT_CI_RIF FROM DPCONDUCTORES WHERE CDT_ACTIVO"+GetWhere("=",1))
+
+  IF LEN(aCond)=1
+    oGuia:oGTR_CI_RIF:VarPut(aCond[1],.T.)
+    oGuia:VALCONDUCTOR()
+  ENDIF
+
+  oGuia:oSayTransp:Refresh(.T.)
+RETURN .T.
+
+*** Construye Numero de Transaccion
+FUNCTION BUILDNUMTRA()
+  oGuia:GTR_NUMERO:=SQLINCREMENTAL("DPGUIACARGA","GTR_NUMERO","GTR_CODSUC"+GetWhere("=",oDp:cSucursal))
+  oGuia:oGTR_NUMERO:VarPut(oGuia:GTR_NUMERO,.T.)
+RETURN .T.
+
+*** Valida Placa
+FUNCTION VALPLACA()
+  IF MYSQLGET("DPVEHICULOS","VEH_PLACA","VEH_CODTRA"+GetWhere("=",oGuia:GTR_CODTRA)+;
+                            " AND VEH_PLACA "+GetWhere("=",oGuia:GTR_PLACA ))!=oGuia:GTR_PLACA
+
+    oGuia:oGTR_PLACA:KeyBoard(VK_F6)
+  ENDIF
+
+  oGuia:oSayVehiculo:Refresh(.T.)
+RETURN .T.
+
+*** Valida el Conductor
+FUNCTION VALCONDUCTOR()
+  IF MYSQLGET("DPCONDUCTORES","CDT_CI_RIF","CDT_ACTIVO"+GetWhere("=",1))!=oGuia:GTR_CI_RIF
+    oGuia:oGTR_CI_RIF:KeyBoard(VK_F6)
+  ENDIF
+
+  oGuia:oSayConductor:Refresh(.T.)
+RETURN .T.
+
+*** Invoca la Aplicacion que crea el primer arreglo (Documentos) de documentos y ordena crear el Segundo (Productos).
+FUNCTION PEDIDOGUIA()
+  oGuia:aCarGuia:= EJECUTAR("ERP_GUIALISDOC",ACLONE(oGuia:oBrwA:aArrayData))
+
+  IF LEN(oGuia:aCarGuia)>0
+    CrearProductos()
+  ENDIF
+
+  oGuia:oBrwA:Gotop(.T.)
+  oGuia:CALTOTAL(oGuia:oBrwA,4,0)
+  oGuia:CALTOTAL(oGuia:oBrwB,4,5)
+  oGuia:CALTOTAL(oGuia:oBrwB,4,6)
+
+  oGuia:oBrwA:Refresh(.T.)
+  oGuia:oBrwB:Refresh(.T.)
+RETURN .T.
+
+*** Genera el Segundo Arreglo segun datos en el Primero (Documentos)
+FUNCTION CREARPRODUCTOS()
+  LOCAL aBrw  := {}, cSqlBrwP, lIni:=.T.
+  LOCAL aTempo:={}
+  LOCAL aTotal
+
+  IF LEN(oGuia:aCarGuia)>0
+    oGuia:oBrwA:aArrayData:=ACLONE(oGuia:aCarGuia)
+
+    aBrw := ACLONE(oGuia:aCarGuia)
+
+    IF Empty(aBrw[1,1])
+      oGuia:oBrwB:aArrayData:=ACLONE(oGuia:aDataB)
+      oGuia:oBrwB:Refresh(.T.)
+      RETURN
+    ENDIF
+
+    oGuia:oBrwB:aArrayData:={}
+
+    cSqlBrwP :="SELECT MOV_CODIGO,INV_DESCRI,MOV_UNDMED,(SUM(MOV_CANTID*MOV_FISICO))*-1 AS CANTIDAD,"+;
+               "(SUM(DPINVMED.IME_PESO*MOV_FISICO))*-1,COUNT(*) AS Cuantos FROM DPMOVINV "+;
+               "INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+               "LEFT JOIN DPINVMED ON MOV_CODIGO=DPINVMED.IME_CODIGO AND MOV_UNDMED=DPINVMED.IME_UNDMED "+;
+               " WHERE "
+
+    AEVAL(aBrw,{|a,n,nAt|cTDoc:=aBrw[n,1],cNDoc:=aBrw[n,2],cSqlBrwP:=CREAPROD(cSqlBrwP,cTDoc,cNDoc)})
+
+    cSqlBrwP := LEFT(cSqlBrwP,LEN(cSqlBrwP)-4)+" GROUP BY MOV_CODIGO, INV_DESCRI, MOV_UNDMED"
+
+    aTempo := ASQL(cSqlBrwP)
+
+    IF Empty(aTempo)
+      aTempo:=oGuia:aDataB
+    ENDIF
+
+    oGuia:oBrwB:aArrayData:=ACLONE(aTempo)
+    aTotal:=ATOTALES(oGuia:oBrwB:aArrayData)
+
+    oBrwB:aCols[6]:cFooter:=TRAN(aTotal[6],"9999")
+    oBrwB:aCols[6]:RefreshFooters()
+
+  ENDIF
+RETURN .T.
+
+*** Funcion auxiliar que ayuda a generar el Select para el arreglo de productos.
+FUNCTION CREAPROD(cSqlBrwP,cTDoc,cNDoc)
+  cSqlBrwP := cSqlBrwP+"(MOV_TIPDOC"+GetWhere("=",cTDoc)+" AND MOV_DOCUME"+GetWhere("=",cNDoc)+")"
+  IF lIni
+    cSqlBrwP := cSqlBrwP+" OR "
+  ENDIF
+RETURN cSqlBrwP
+
+*** Calcula los Totales en Ambos Arreglos.
+FUNCTION CALTOTAL(oBrw,nCol1,nCol2)
+  LOCAL aTotal:=ATOTALES(oBrw:aArrayData)
+
+  IF nCol1>0
+    oGuia:nTotal1:=0
+    AEVAL( oBrw:aArrayData,{|a,n|oGuia:nTotal1:=oGuia:nTotal1 + IIF(a[nCol1]>0,a[nCol1],0) })
+    oBrw:aCols[nCol1]:cFooter:=ALLTRIM(TRAN( oGuia:nTotal1 , "99,999,999,999,999.99"))
+  ENDIF
+
+  IF nCol2>0
+    oGuia:nTotal2:=0
+    AEVAL( oBrw:aArrayData,{|a,n|oGuia:nTotal2:=oGuia:nTotal2 + IIF(a[nCol2]>0,a[nCol2],0) })
+    oBrw:aCols[nCol2]:cFooter:=ALLTRIM(TRAN( oGuia:nTotal2 , "99,999,999,999,999.99"))
+  ENDIF
+
+  oBrw:RefreshFooters()
+  //oBrw:Refresh(.F.)
+RETURN  .T.
+
+*** Inicia los Arreglos...
+FUNCTION INIBRW()
+  LOCAL aLineO:=oGuia:oBrwA:aArrayData[1] 
+  LOCAL aLineP:=oGuia:oBrwB:aArrayData[1]
+
+  AEVAL(aLineO,{|a,n| aLineO[n]:=CTOEMPTY(a)})
+  AEVAL(aLineP,{|a,n| aLineP[n]:=CTOEMPTY(a)})
+
+  oGuia:oBrwA:aArrayData={}
+  oGuia:oBrwB:aArrayData={}
+  oGuia:nTotal:=0
+ 
+  //AADD(oGuia:oBrwA:aArrayData,{"","","",0,"","","","",""})
+  //AADD(oGuia:oBrwB:aArrayData,{"","","",0,0.000})
+  AADD(oGuia:oBrwA:aArrayData,aLineO)
+  AADD(oGuia:oBrwB:aArrayData,aLineP)
+
+  oGuia:CALTOTAL(oGuia:oBrwA,4,0)
+  oGuia:CALTOTAL(oGuia:oBrwB,4,5)
+  oGuia:oBrwA:Refresh(.T.)
+  oGuia:oBrwB:Refresh(.T.)
+RETURN .T.
+
+FUNCTION GUIAVALFECHA()
+  IF (oGuia:oGTR_FECHA:nLastKey=13 .OR. oGuia:oGTR_FECHA:nLastKey=9)
+    oGuia:PEDIDOGUIA()
+  ENDIF
+RETURN .T.
+
+*** Imprimir
+FUNCTION PRINTER()
+  LOCAL oRep
+  oRep:=REPORTE("ERP_GUIAREPOR")
+  oRep:SetRango(1,oGuia:GTR_NUMERO,oGuia:GTR_NUMERO)
+  oRep:SetRango(2,oGuia:GTR_FECHA ,oGuia:GTR_FECHA)
+RETURN .T.
+
+*** Consultar Documento
+FUNCTION VERDOC()
+   LOCAL aLine:=oGuia:oBrwA:aArrayData[oGuia:oBrwA:nArrayAt]
+   LOCAL cTipDoc:=aLine[1]
+   LOCAL cCodSuc:=oGuia:cCodSuc
+   LOCAL cCodigo:=aLine[2]
+   LOCAL cNumero:=aLine[2]
+
+   IF Empty(cTipDoc)
+      MsgMemo("Debe seleecionar Documentos")
+      RETURN .F.
+   ENDIF
+
+   cCodigo:=SQLGET("DPDOCCLI","DOC_CODIGO","DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                           "DOC_NUMERO"+GetWhere("=",cNumero)+" AND DOC_TIPTRA"+GetWhere("=","D"))
+
+   EJECUTAR("DPDOCCLIFAVCON",NIL,cCodSuc,cTipDoc,cNumero,cCodigo)
+RETURN NIL
+
+*** Visualiza el Cuerpo del Documento
+FUNCTION VERPRODUCTOS()
+  LOCAL cSql,aLine:=oGuia:oBrwA:aArrayData[oGuia:oBrwA:nArrayAt]
+  LOCAL cTipDoc:=aLine[01]
+  LOCAL cNumero:=aLine[02]
+  LOCAL cNombre:=ALLTRIM(aLine[09])
+  LOCAL nTotal,cWhere,oControl:=oGuia:oBrwA // oTipDoc
+
+  cWhere:=" INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+          " WHERE "+;
+          " MOV_CODSUC"+GetWhere("=",oGuia:cCodSuc)+" AND "+;
+          " MOV_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+          " MOV_DOCUME"+GetWhere("=",cNumero)+" AND "+;
+          " MOV_INVACT"+GetWhere("=",1)
+
+  nTotal:=",MOV_TOTAL+((MOV_TOTAL*MOV_IVA)/100)"
+
+  EJECUTAR("REPBDLIST","DPMOVINV","MOV_ITEM,MOV_CODIGO,INV_DESCRI,MOV_CANTID,MOV_UNDMED,MOV_PRECIO,MOV_TOTAL"+nTotal,.F.,cWhere,;
+           "Productos del Documento "+cTipDoc+"-"+cNumero+"-"+cNombre,"Item,Código,Descripción,Cant.,Medida,Precio,Total,Total C/Imp",NIL,NIL,NIL,NIL,oControl)
+RETURN cSql
+
+*** Visualiza los Documentos donde esta el Producto
+FUNCTION VERDOCUMENTOS()
+  LOCAL cSql,aLine:=oGuia:oBrwB:aArrayData[oGuia:oBrwB:nArrayAt]
+  LOCAL cCodigo:=aLine[01]
+  LOCAL cNumero:=aLine[02]
+  LOCAL cNombre:=ALLTRIM(aLine[02])
+  LOCAL cWhere:="",oControl:=oGuia:oBrwB
+
+// evalua en cada documento el codigo de producto
+  AEVAL(oGuia:aCarGuia,{|a,n| cWhere:=cWhere + IF(Empty(cWhere),""," OR ")+;
+                              "(MOV_TIPDOC"+GetWhere("=",a[1])+" AND "+;
+                              " MOV_DOCUME"+GetWhere("=",a[2])+")"   })
+
+  cWhere:="("+cWhere+")"
+
+  cWhere:=" INNER JOIN DPCLIENTES ON MOV_CODCTA=CLI_CODIGO "+;
+          " WHERE MOV_CODSUC"+GetWhere("=",oGuia:cCodSuc)+" AND "+;
+          cWhere+" AND "+;
+          "MOV_CODIGO"+GetWhere("=",cCodigo)
+
+  EJECUTAR("REPBDLIST","DPMOVINV","MOV_TIPDOC,MOV_DOCUME,MOV_CODCTA,CLI_NOMBRE,MOV_FECHA",.F.,cWhere,;
+           "Documentos del Producto "+cCodigo+"-"+cNombre,"Tipo,Número,Nombre,Fecha",NIL,NIL,NIL,NIL,oControl)
+RETURN NIL
+
+FUNCTION DELDOC()
+  LOCAL aLine:=oGuia:oBrwA:aArrayData[oGuia:oBrwA:nArrayAt],cWhere
+  LOCAL cTipDoc:=aLine[1]
+  LOCAL cNumDoc:=aLine[2]
+  LOCAL aData:={}
+
+  cWhere:="MOV_CODSUC"+GetWhere("=",oGuia:cCodSuc)+" AND "+;
+          "MOV_TIPDOC"+GetWhere("=",cTipDoc      )+" AND "+;
+          "MOV_DOCUME"+GetWhere("=",cNumDoc      )
+
+  aData:=ASQL("SELECT MOV_CODIGO,INV_DESCRI FROM DPMOVINV INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO WHERE "+cWhere)
+
+  IF Empty(aData)
+    MensajeErr("Documento "+cTipDoc+" "+cNumDoc+" no Tiene Productos en la guia de Carga "+oGuia:cCodSuc)
+    RETURN .F.
+  ENDIF
+
+  // Validacion del ultimo documento en el arreglo
+  IF LEN(ASQL("SELECT * FROM DPDOCCLI WHERE DOC_NUMGTR"+GetWhere("=",oGuia:GTR_NUMERO)))=1
+    MensajeErr("No Esta Permitido Eliminar Todos"+CRLF+"Los Documentos de la Guia","ERROR DE PROCESO: Remover")
+    RETURN NIL
+  ENDIF
+
+  IF EJECUTAR("MSGBROWSE",aData,"Productos en la guia de Carga "+oGuia:GTR_NUMERO+" en "+cTipDoc+"-"+cNumDoc,NIL  ,200  ,NIL       ,NIL  ,.F.,NIL,"Remover "+cTipDoc+" "+cNumDoc)
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",oGuia:cCodSuc)+" AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND DOC_NUMERO"+GetWhere("=",cNumDoc)+" AND DOC_TIPTRA"+GetWhere("=","D")
+
+    SQLUPDATE("DPDOCCLI","DOC_NUMGTR","",cWhere)
+
+    oGuia:Cancel(.F.)
+    oGuia:nOption:=0
+    oGuia:LOAD()
+
+  ENDIF
+RETURN .T.
+//EOF

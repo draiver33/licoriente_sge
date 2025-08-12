@@ -1,0 +1,210 @@
+// "NAME": "erp_impdoclot"
+// "DESCRIPTION": "Seleccionar Documentos para Impresion en Lote'
+// "CATEGORY": "Ventas'
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI']
+// "VERSION": "2023.02.01
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cTipDoc)
+  LOCAL oBtn,oFont,oFontB,oFontG,lTest:=.F. 
+  LOCAL cFileEdt:="forms\ImpDocLot.edt",;
+        cTitle  :="Impresion TXT de Documentos Por Lote"  
+  
+  DEFAULT cTipDoc:="FAV"
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD 
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFontG
+
+    oDocLot:=DPEDIT():New(cTitle+" ("+cTipDoc+")",cFileEdt,"oDocLot",.T.) //,.T.
+    oDocLot:CreateWindow(NIL,1,550,300,480)
+
+    oDocLot:cNumIni:=SQLGET("DPDOCCLI","DOC_NUMERO",+;
+    "DOC_TIPDOC"+GetWhere("=",cTipDoc      )+" AND "+;
+    "DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+    "DOC_TIPTRA"+GetWhere("=","D"          )+" AND "+;
+    "DOC_IMPRES"+GetWhere("=",.F.          ))
+
+    oDocLot:cNumFis:=SQLGET("DPDOCCLI","DOC_NUMFIS",+;
+    "DOC_TIPDOC"+GetWhere("=",cTipDoc      )+" AND "+;
+    "DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+    "DOC_TIPTRA"+GetWhere("=","D"          )+" AND "+;
+    "DOC_IMPRES"+GetWhere("=",.F.          ))
+
+    oDocLot:cNumFin:=SPACE(10)
+    oDocLot:cTipDoc:=cTipDoc
+    oDocLot:nRecord:=0
+    oDocLot:lScreen:=.F.                   // Muestra la Impresion Previa en Pantalla
+    oDocLot:lOk    :=.T.                   // Validar Condiciones para Ejecutar
+
+IF lTest
+oDocLot:cNumIni:='0000001176'
+oDocLot:cNumFin:='0000001179'
+ENDIF
+
+    @ 01,01 GET oDocLot:oNumIni VAR oDocLot:cNumIni;
+            VALID CERO(oDocLot:cNumIni,NIL,.T.);
+            WHEN .F.;
+            FONT oFont SIZE 48,10
+
+    @ oDocLot:oNumIni:nTop-10,oDocLot:oNumIni:nLeft;
+            SAY "Numero Desde: " PIXEL;
+            FONT oFontB SIZE 90,07
+
+    @ 01,10 GET oDocLot:oNumFin VAR oDocLot:cNumFin;
+            VALID CERO(oDocLot:cNumFin,NIL,.T.) .AND. oDocLot:VSECUENCIA();
+            FONT oFont SIZE 48,10
+
+    @ oDocLot:oNumFin:nTop-10,oDocLot:oNumFin:nLeft;
+            SAY "Numero Hasta: " PIXEL;
+            FONT oFontB SIZE 90,07
+
+    @ 01,21 GET oDocLot:oNumFis VAR oDocLot:cNumFis;
+            VALID CERO(oDocLot:cNumFis,NIL,.T.);
+            WHEN .F.;
+            FONT oFont SIZE 48,10
+
+    @ oDocLot:oNumFis:nTop-10,oDocLot:oNumFis:nLeft;
+            SAY "Numero de Control: " PIXEL;
+            FONT oFontB SIZE 90,07
+
+    @ 02,01 METER oDocLot:oMeter VAR oDocLot:nRecord;
+            SIZE 220,15
+
+    @ 03,15 SBUTTON oBtn;
+            LEFT PROMPT "Ejecutar";
+            FILE "BITMAPS\RUN.BMP";
+            WHEN oDocLot:lOk;
+            ACTION (oDocLot:IMPRIMIR());
+            FONT oFontG SIZE 45,20 NOBORDER;
+            COLORS CLR_BLACK, {CLR_WHITE, CLR_HGRAY, 1}
+
+    @ 03,25 SBUTTON oBtn;
+            LEFT PROMPT "Cerrar";
+            FILE "BITMAPS\XSALIR.BMP";
+            ACTION (oDocLot:Close());
+            FONT oFontG SIZE 45,20 NOBORDER;
+            COLORS CLR_BLACK, {CLR_WHITE, CLR_HGRAY, 1}
+
+    @ 04,01 CHECKBOX oDocLot:lScreen PROMPT "Vista Previa"
+
+    oDocLot:Activate()
+    oDocLot:oNumFin:SetFocus()
+
+RETURN NIL
+
+FUNCTION IMPRIMIR()
+  LOCAL cSql,oTable,lView,nLisDoc:=0,lLicores:=IIF(oDp:cForInv="Licores",.T.,.F.)
+
+    IF !oDocLot:lOk
+      RETURN .F.
+    ENDIF
+
+    cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_CODSUC "+;
+          "FROM DPDOCCLI "+;
+          "WHERE DOC_TIPTRA='D' AND "+;
+          "DOC_CODSUC "+GetWhere("=" ,oDp:cSucursal  )+" AND "+;
+          "DOC_TIPDOC "+GetWhere("=" ,oDocLot:cTipDoc)+" AND "+;
+          "(DOC_NUMERO"+GetWhere(">=",oDocLot:cNumIni)+" AND "+;
+          "DOC_NUMERO "+GetWhere("<=",oDocLot:cNumFin)+") ORDER BY DOC_NUMERO ASC "
+
+    oTable:=OpenTable(cSql,.T.)
+//oTable:Browse() 
+
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("No Hay Documentos Disponibles para Impresion","Revisar Rango")
+      RETURN NIL
+    ENDIF
+
+    oTable:GoTop()
+    nLisDoc:=oTable:RecCount()
+
+    WHILE !oTable:Eof()
+
+      IF lLicores .AND. oDocLot:cTipDoc="FAV"
+        lView:=EJECUTAR("lic_impoutlptlic",oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDocLot:lScreen)
+      ELSE
+        lView:=EJECUTAR("ERP_IMPOUTLPT"   ,oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDocLot:lScreen)
+      ENDIF
+
+      //Validar Error de Impresion o Cerrar en Vista
+      IF !lView
+        oTable:End()
+        MensajeErr("Error o Cancelacion de Impresion"+CRLF+"Cierre e Inicie de Nuevo","Proceso Terminado...")
+        oDocLot:lOk:=.F.
+        RETURN oDocLot:lOk
+      ENDIF
+
+      oTable:DbSkip()
+    ENDDO
+
+    IF lView
+      MsgMemo(SPACE(10)+"Documentos Impresos:"+SPACE(10)+STR(nLisDoc)+CRLF+CRLF+;
+              SPACE(10)+"Fecha de Impresion :"+SPACE(10)+DTOC(oDp:dFecha))
+    ENDIF
+
+    oTable:End()
+RETURN .T.
+
+FUNCTION VSECUENCIA()
+  LOCAL cSql,oDocCli,cNumero
+
+    IF !oDocLot:lOk
+      MsgAlert("Modulo Desactivado","Cierre y Vuelta a Intentar") 
+      RETURN oDocLot:lOk
+    ENDIF
+
+    IF oDocLot:cNumFin<oDocLot:cNumIni
+      MensajeErr("Documento Final NO Puede Ser Menor que El Inicial","Verificacion de Documentos")
+      oDocLot:lOk:=.F.
+      RETURN oDocLot:lOk
+    ENDIF
+
+    cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_CODSUC,DOC_ACT,DOC_IMPRES "+;
+          "FROM DPDOCCLI "+;
+          "WHERE DOC_TIPTRA='D' AND "+;
+          "DOC_CODSUC "+GetWhere("=",oDp:cSucursal)   +" AND "+;
+          "DOC_TIPDOC "+GetWhere("=",oDocLot:cTipDoc) +" AND "+;
+          "(DOC_NUMERO"+GetWhere(">=",oDocLot:cNumIni)+" AND "+;
+          "DOC_NUMERO "+GetWhere("<=",oDocLot:cNumFin)+") ORDER BY DOC_NUMERO ASC "
+
+    oDocCli:=OpenTable(cSql,.T.)
+//oDocCli:Browse() 
+
+    IF oDocCli:RecCount()=0
+      oDocCli:End()
+    	 MensajeErr("Ningun Documento Cumple las Condiciones para Impresion")
+		 oDocLot:lOk:=.F.
+    	 RETURN oDocLot:lOk
+    ENDIF
+
+    oDocCli:GoTop()
+    cNumero:=oDocLot:cNumIni
+
+    WHILE !oDocCli:Eof()
+      cNumero:=oDocCli:DOC_NUMERO
+
+      IF oDocCli:DOC_ACT=0
+        MensajeErr("Documento "+cNumero+" (Anulado): Debe Reactivar","Verificacion de Documentos")
+        oDocCli:End()
+        oDocLot:lOk:=.F.
+        RETURN oDocLot:lOk
+      ENDIF
+
+      IF oDocCli:DOC_IMPRES
+        MensajeErr("Documento "+cNumero+" (Impreso): Debe Verificar","Verificacion de Documentos")
+        oDocCli:End()
+        oDocLot:lOk:=.F.
+        RETURN oDocLot:lOk
+      ENDIF
+
+      oDocCli:DbSkip()
+    ENDDO
+
+    oDocCli:End()
+
+RETURN oDocLot:lOk
+//EOF()

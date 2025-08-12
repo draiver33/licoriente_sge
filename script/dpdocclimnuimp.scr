@@ -1,0 +1,1194 @@
+// "NAME": "dpdocclimnuimp"
+// "DESCRIPTION": "Importar Documentos del Cliente"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oForm)
+  LOCAL oBrwT,oDlgT,oFontBrw,oCol,oFontB,oBtn,oBrush,cFileBmp
+  LOCAL nTop:=180-20,nLeft:=1,nWidth:=485,nHeight:=358,I,cWhere,cNombre:="Nombre del Cliente"
+  LOCAL nClrPane1:=16774636
+  LOCAL aData,nBtnAlto:=25
+  LOCAL cDocNom:="",cTipDoc,aTipDoc,lSelect:=.F.,cCodigo:=STRZERO(1,10),dFecha:=DATE()
+  LOCAL cHora:=TIME(),cCodSuc:=oDp:cSucursal,cNumDoc:="",cDocSus:="",cNumGtr:=""
+  LOCAL cTipDocOrg:=""
+  LOCAL lAplica :=.F.,nDesc:=0,nOtros:=0,nRecarg:=0,cDesc:=0,cCondic:="",cDescco:=""
+  LOCAL aDataSer:={},lFisico:=.T.,lFavorito:=.F.,lOrgFisico:=.T.,lUpdate:=.T.
+  LOCAL cCodMon :=oDp:cMoneda,nValCam:=0,cMovCod:=""
+  LOCAL nInvAct :=0 // Aplica o afecta de inventario
+  LOCAL oScript :=GETSCRIPT()
+
+    cTipDoc:="FAV"
+    cNomOrg:="Pedidos"
+
+    IF ValType(oForm)="O" 
+      cTipDoc:=oForm:DOC_TIPDOC
+      cCodigo:=oForm:DOC_CODIGO
+      dFecha :=oForm:DOC_FECHA
+      cHora  :=oForm:DOC_HORA
+      cCodSuc:=oForm:DOC_CODSUC
+      cCodMon:=Left(oForm:DOC_CODMON,3)
+      cDocNom:=oForm:cNomDoc
+      lFisico:=oForm:nPar_InvFis<>0 // Indica si es Inventario Fisico
+
+      oForm:DOC_VALCAM:=EJECUTAR("DPGETVALCAM" , cCodMon , oForm:DOC_FECHA,oForm:DOC_HORA)
+
+      nValCam:=oForm:DOC_VALCAM
+    ELSE
+      cCodigo:="J317052900"
+    ENDIF
+
+    cNombre   :=cCodigo+CRLF+" "+SQLGET("DPCLIENTES","CLI_NOMBRE","CLI_CODIGO"+GetWhere("=",cCodigo))
+    cTipDocOrg:=cTipDoc
+
+  // Solo el Usuario 
+    aTipDoc:=ASQL("SELECT TIM_TIPIMP FROM DPTIPDOCCLIIMP WHERE TIM_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                  " TIM_SELECT=1 AND  TIM_USUARI"+GetWhere("=",oDp:cUsuario)+" ORDER BY TIM_TIPIMP ")
+
+    IF Empty(aTipDoc)
+  // Todos los Usuarios
+      aTipDoc:=ASQL("SELECT TIM_TIPIMP FROM DPTIPDOCCLIIMP WHERE TIM_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                   " TIM_SELECT=1 AND  TIM_USUARI"+GetWhere("=","")+" ORDER BY TIM_TIPIMP ")
+
+
+    ENDIF
+
+    AEVAL(aTipDoc,{|a,n|aTipDoc[n]:=a[1]})
+    
+    cWhere:=GetWhereOr("TDC_TIPO",aTipDoc)
+    cWhere:=IIF(!Empty(cWhere)," WHERE ", "")+cWhere
+
+    aData:=ASQL("SELECT TDC_DESCRI,TDC_FILBMP,TDC_TIPO,TDC_INVACT FROM DPTIPDOCCLI "+cWhere+" ORDER BY TDC_TIPO DESC")
+
+    AADD(aData,{"Favoritos","BITMAPS\FAVORITOS.BMP",""})
+
+    nHeight:=115+(MIN(6,LEN(aData))*40)
+
+    DEFINE FONT oFontBrw NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontB   NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+
+    DEFINE DIALOG oDlgT TITLE "Importar hacia "+cDocNom;
+           COLOR NIL,oDp:nGris
+
+    cDocSus:=cDocNom
+
+    @ .2,.5 SAY " "+cNombre SIZE 150,20;
+            FONT oFontBrw COLOR CLR_WHITE,9408399
+
+    oDlgT:lHelpIcon:=.F.
+    oBrwT:=TXBrowse():New(oDlgT )
+    oBrwT:SetArray( aData ,.F.)
+    oBrwT:lHScroll  := .F.
+    oBrwT:lVScroll  := .T.
+    oBrwT:nFreeze   := 1
+    oBrwT:oFont     := oFontBrw
+    oBrwT:nDataLines:= 1
+    oBrwT:lFooter   := .F.
+    oBrwT:lHeader   := .T.
+
+    oCol:=oBrwT:aCols[1]
+    oCol:cHeader:="Nombre del Documento"
+    oCol:nWidth :=370
+
+    oCol:=oBrwT:aCols[2]
+    oCol:cHeader:="Imagen"
+    oCol:nWidth :=64
+
+    FOR I=1 TO LEN(aData)
+      cFileBmp:=ALLTRIM(aData[I,2])
+      cFileBmp:=IF(Empty(cFileBmp),"BITMAPS\MARCAS.BMP",cFileBmp)
+      oCol:AddBmpFile(cFileBmp)
+    NEXT I
+
+    oCol:bBmpData    := {||MAX(oBrwT:nArrayAt,1)}
+    oCol:bStrData    := {||""} 
+    oCol:nWidth :=64
+
+    oBrwT:bClrStd      := {||{CLR_BLUE  , iif( oBrwT:nArrayAt%2=0,16770764,16774636 ) } }
+    oBrwT:bClrHeader   := {||{CLR_WHITE , 16764315}}
+    oBrwT:bLDblClick   := {||lSelect:=.T.,oDlgT:End()}
+    oBrwT:bLDblClick   := {||SELTIPDOC()}
+    oBrwT:bKeyDown     := {|nKey| oBrwT:nLastKey:=nKey,;
+                                 IIF( nKey=13,SELTIPDOC(),NIL) }
+
+    oBrwT:CreateFromCode()
+
+    @ 02, 161 SBUTTON oBtn PIXEL;
+              SIZE nBtnAlto,nBtnAlto FONT oFontB;
+              NOBORDER;
+              FILE "BITMAPS\BOTONUP.BMP";
+              COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+              ACTION oBrwT:GoUp()
+
+    oBtn:cToolTip:="Subir"
+
+    @ 02, 187 SBUTTON oBtn PIXEL;
+              SIZE nBtnAlto,nBtnAlto FONT oFontB;
+              NOBORDER;
+              FILE "BITMAPS\BOTONDOWN.BMP";
+              COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+              ACTION oBrwT:GoDown()
+
+    oBtn:cToolTip:="Bajar"
+
+    @ 02, 213  SBUTTON oBtn PIXEL;
+               SIZE nBtnAlto,nBtnAlto FONT oFontB;
+               FILE "BITMAPS\XSALIR.BMP";
+               NOBORDER;
+               COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+               ACTION oDlgT:End()
+
+    oBtn:cToolTip:="Salir"
+
+
+    ACTIVATE DIALOG oDlgT ON INIT (oDlgT:Move(nTop,nLeft,nWidth,nHeight,.T.),;
+                                   oBrwT:Move(08+(nBtnAlto*2),05,nWidth-10,nHeight-090,.T.),;
+                                   oBrwT:SetColor(NIL,nClrPane1))
+   
+
+RETURN .T.
+
+FUNCTION SELTIPDOC()
+  LOCAL cTitle,cSql,cWhere,oTable,aData
+  LOCAL oDlgD,oBrwD,oCol,cDocNom
+  LOCAL nWidth:=600,nPosBtn:=180
+
+    cTipDoc:=oBrwT:aArrayData[oBrwT:nArrayAt,3]
+    nInvAct:=oBrwT:aArrayData[oBrwT:nArrayAt,4]
+
+    cDocNom:=ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_DESCRI,TDC_INVFIS","TDC_TIPO"+GetWhere("=",cTipDoc)))
+
+    lOrgFisico:=oDp:aRow[2]
+    CursorWait()
+
+    IF Empty(cTipDoc)
+      lFavorito:=.T.
+      FAVORITOS()
+      RETURN .T.
+    ELSE
+      cWhere:="MOV_TIPDOC"+GetWhere("=",cTipDoc )+" AND "+;
+              "MOV_CODCTA"+GetWhere("=",cCodigo )+" AND "+;  
+              "MOV_CODSUC"+GetWhere("=",cCodSuc )+" AND "+;
+              "MOV_INVACT"+GetWhere("=",1       )+" AND "+;   
+              "MOV_EXPORT<(MOV_CANTID*MOV_CXUND)  "
+
+      cSql:="SELECT MOV_DOCUME,MOV_FECHA,ROUND((SUM((MOV_TOTAL)+(MOV_TOTAL*(MOV_IVA/100))+(MOV_IMPOTR))),2) AS MOV_NETO,"+;
+            "SUM((MOV_CANTID*MOV_CXUND)) AS CANTID,SUM(MOV_EXPORT) AS EXPORT  "+;
+            "FROM DPMOVINV WHERE "+;
+            cWhere+;
+            "GROUP BY  MOV_DOCUME,MOV_FECHA "
+            "HAVING SUM(((MOV_CANTID*MOV_CXUND)-MOV_EXPORT))>0"
+    ENDIF
+
+    aData  :=ASQL(cSql)
+
+    oDp:aDataD:=ACLONE(aData)
+
+    IF Empty(aData)
+      MensajeErr("No hay Documentos para Importar")
+      RETURN .F.
+    ENDIF
+
+    nHeight:=230+(MIN(12,LEN(aData))*20)
+
+    DEFINE DIALOG oDlgD TITLE "Seleccionar "+cDocNom;
+          COLOR NIL,oDp:nGris
+
+    @ 0.20,0.50 SAY " "+cNombre SIZE 150,20;
+                FONT oFontBrw COLOR CLR_WHITE,9408399
+
+    oDlgD:lHelpIcon:=.F.
+    oBrwD:=TXBrowse():New(oDlgD )
+    oBrwD:SetArray( ACLONE(aData) ,.F.)
+    oBrwD:lHScroll  := .F.
+    oBrwD:lVScroll  := .T.
+    oBrwD:nFreeze   := 1
+    oBrwD:oFont     := oFontBrw
+    oBrwD:nDataLines:= 1
+    oBrwD:lFooter   := .F.
+    oBrwD:lHeader   := .T.
+    oBrwD:nHeaderLines:= 2          // Linea para el Encabezado
+
+    oCol:=oBrwD:aCols[1]
+    oCol:cHeader:="Número"
+    oCol:nWidth :=090
+
+    oCol:=oBrwD:aCols[2]
+    oCol:cHeader:="Fecha"
+    oCol:nWidth :=80
+
+    oCol:=oBrwD:aCols[3]
+    oCol:cHeader:="Monto Neto"
+    oCol:nWidth :=140
+    oCol:bStrData:={||TRAN(oDp:aDataD[oBrwD:nArrayAt,3],"9,999,999,999,999.99")}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oCol:=oBrwD:aCols[4]
+    oCol:cHeader:="Unidades"
+    oCol:nWidth :=110
+    oCol:bStrData:={||TRAN(oDp:aDataD[oBrwD:nArrayAt,4],oDp:cPictCanUnd)}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oCol:=oBrwD:aCols[5]
+    oCol:cHeader:="Exportado"
+    oCol:nWidth :=110
+    oCol:bStrData:={||TRAN(oDp:aDataD[oBrwD:nArrayAt,5],oDp:cPictCanUnd)}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+/*
+    oCol:=oBrwD:aCols[6]
+    oCol:cHeader:="Medida"
+    oCol:nWidth :=110
+    oCol:bStrData:={||TRAN(oDp:aDataD[oBrwD:nArrayAt,6],oDp:cPictCanUnd)}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oCol:=oBrwD:aCols[7]
+    oCol:cHeader:="Medida"+CRLF+"Exportada"
+    oCol:nWidth :=110
+    oCol:bStrData:={||TRAN(oDp:aDataD[oBrwD:nArrayAt,7],oDp:cPictCanUnd)}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+*/
+
+    oBrwD:bClrStd      := {||{CLR_BLUE, iif( oBrwD:nArrayAt%2=0,16770764,16774636 ) } }
+    oBrwD:bClrHeader   := {||{CLR_BLACK,16764315}}
+    oBrwD:bLDblClick   := {||lSelect:=.T.,oDlgD:End()}
+    oBrwD:bLDblClick   := {||SELNUMDOC()}
+    oBrwD:bKeyDown     := {|nKey| oBrwD:nLastKey:=nKey,;
+                               IIF( nKey=13,SELNUMDOC(),NIL) }
+
+    //   oBrwD:bChange      :={|| SETSCRIPT(oScript) }
+
+    oBrwD:CreateFromCode()
+
+    @ 02,nPosBtn SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             FILE "BITMAPS\XFIND.BMP";
+             NOBORDER;
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION EJECUTAR("BRWSETFIND",oBrwD)
+
+    oBtn:cToolTip:="Buscar"
+
+    @ 02,nPosBtn+26 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONUP.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwD:GoUp()
+
+    oBtn:cToolTip:="Subir"
+
+    @ 02,nPosBtn+52 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONDOWN.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwD:GoDown()
+
+    oBtn:cToolTip:="Bajar"
+
+    @ 02,nPosBtn+78 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             FILE "BITMAPS\XSALIR.BMP";
+             NOBORDER;
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oDlgD:End()
+
+    oBtn:cToolTip:="Salir"
+
+    ACTIVATE DIALOG oDlgD ON INIT (oDlgD:Move(nTop,nLeft,nWidth,nHeight,.T.),;
+                                  oBrwD:Move(08+(nBtnAlto*2),05,nWidth-10,nHeight-095,.T.),;
+                                  oBrwD:SetColor(NIL,nClrPane1))
+
+RETURN .T.
+
+FUNCTION SELNUMDOC()
+   LOCAL cTitle,cSql,cWhere,oTable,aDataP:={}
+   LOCAL oDlgP,oBrwP,oCol,I,oFontB
+   LOCAL nWidth :=965,nHeight:=0,lInvMon:=.F.
+   LOCAL nCantid:=0,nExport:=0
+// LOCAL oScript:=GETSCRIPT()
+
+
+    cNumDoc:=oBrwD:aArrayData[oBrwD:nArrayAt,1]
+
+    IF lFavorito
+      cNumDoc:=oBrwD:aArrayData[oBrwD:nArrayAt,2]
+      cTipDoc:=oBrwD:aArrayData[oBrwD:nArrayAt,1]
+      cDocNom:=ALLTRIM(MySqlGet("DPTIPDOCCLI","TDC_DESCRI","TDC_TIPO"+GetWhere("=",cTipDoc)))
+      cNumDoc:=oBrwD:aArrayData[oBrwD:nArrayAt,2]
+      cCodigo:=oBrwD:aArrayData[oBrwD:nArrayAt,6]
+    ENDIF
+
+    cWhere:="DOC_NUMERO"+GetWhere("=",cNumDoc)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+            "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+            "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+; 
+            "DOC_TIPTRA='D'"
+
+    nDesc:=MYSQLGET("DPDOCCLI","DOC_DCTO,DOC_OTROS,DOC_RECARG,DOC_CONDIC,DOC_DESCCO,DOC_INVMON",cWhere)
+
+    //? "Numero de Guia Asociado: ",cNumGtr
+    cNumGtr:=MYSQLGET("DPDOCCLI","DOC_NUMGTR",cWhere)
+
+    nOtros :=0
+    nRecarg:=0
+    cCondic:=0
+    cDesco :=""
+    lInvMon:=.F.
+
+    IF !Empty(oDp:aRow)
+      nOtros :=oDp:aRow[2]
+      nRecarg:=oDp:aRow[3]
+      cCondic:=oDp:aRow[4]
+      cDesco :=oDp:aRow[5]
+      lInvMon:=oDp:aRow[6]
+    ENDIF
+
+    IF !lInvMon // Moneda Nacional
+      nValCam:=1
+    ENDIF
+
+    // Si Ambos documentos posen Valores en Moneda Extranjera no debe Revalorizar
+    IF MYSQLGET("DPTIPDOCCLI","TDC_INVMON","TDC_TIPO"+GetWhere("=",cTipDoc))=;
+      MYSQLGET("DPTIPDOCCLI","TDC_INVMON","TDC_TIPO"+GetWhere("=",cTipDocOrg))
+      nValCam:=1
+    ENDIF
+
+    lAplica:=(!Empty(nDesc) .OR. !Empty(nOtros) .OR. !(nRecarg) .OR. !Empty(cCondic))
+
+    cWhere:="MOV_DOCUME"+GetWhere("=",cNumDoc)+" AND "+;
+            "MOV_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+            "MOV_CODCTA"+GetWhere("=",cCodigo)+" AND "+;
+            "MOV_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+            "MOV_INVACT=1"
+
+    cSql:=" SELECT MOV_CODIGO,"+;
+          " IF(MOV_NUMMEM>0 AND MEM_DESCRI<>'',MEM_DESCRI,INV_DESCRI) AS INV_DESCRI, "+;
+          " MOV_CODALM,MOV_UNDMED,IF(MOV_EXPORT<>0,MOV_CANTID-MOV_EXPORT,MOV_CANTID) AS MOV_CANTID,"+;
+          " 0 AS CANTID,MOV_PRECIO,0 AS LOGICO,0 AS EXISTE,MOV_ITEM,MOV_DESCUE,MOV_CDESC,MOV_NUMMEM,INV_METCOS,MOV_CAPAP,0 AS BARRA,0 AS EXISTE, "+;
+          " MOV_CXUND-MOV_CXUNDE AS PEDIENTES,0 MEDREQUERIDA,MOV_CXUND,MOV_CANTID,UND_FORMA "+;
+          " FROM DPMOVINV "+;
+          " INNER JOIN DPINV    ON MOV_CODIGO=INV_CODIGO "+;
+          " INNER JOIN DPUNDMED ON MOV_UNDMED=UND_CODIGO "+;
+          " LEFT  JOIN DPMEMO   ON MOV_NUMMEM=MEM_NUMERO "+;
+          " WHERE "+cWhere+;
+          " HAVING MOV_CANTID>0"
+
+    aDataP:=ASQL(cSql)
+
+    IF !lFisico // Todos los Productos son Promedios
+      AEVAL(aDataP,{|a,n|aDataP[n,14]:="P" })
+    ENDIF
+
+    //? CLPCOPY(cSql)
+
+    IF Empty(aDataP)
+      MensajeErr("Documento "+cNumDoc+" no tiene Productos para Exportar")
+      RETURN .F.
+    ENDIF
+
+    FOR I=1 TO LEN(aDataP)
+      aDataP[I,6]:=CTOO(aDataP[I,6],"N")
+      aDataP[I,8]:=.F.
+      aDataP[I,9]:=0
+    NEXT I
+
+    // ViewArray(aDataP)
+    // RETURN .T.
+
+    nHeight:=230+(MIN(12,LEN(aDataP))*20)
+
+    DEFINE FONT oFontB   NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+
+    DEFINE DIALOG oDp:oDlgP TITLE "Importar Desde "+cDocNom+" "+cNumDoc;
+           COLOR NIL,oDp:nGris
+
+    @ 0.1,01 SAY "% Descuento:";
+            COLOR CLR_BLUE,oDp:nGris;
+            SIZE 40,10;
+            FONT oFontB
+
+    @ 0.1,08 SAY TRAN(nDesc,"99.99");
+            BORDER;
+            RIGHT;
+            SIZE 25,10;
+            FONT oFontB;
+            COLOR CLR_BLACK,CLR_WHITE
+
+    @ 0.8,01 SAY "% Recargo:"; 
+            COLOR CLR_BLUE,oDp:nGris;
+            SIZE 40,10;
+            FONT oFontB
+
+    @ 0.8,08 SAY TRAN(nRecarg,"99.99");
+            BORDER;
+            RIGHT;
+            SIZE 25,10;
+            FONT oFontB;
+            COLOR CLR_BLACK,CLR_WHITE
+
+    @ 0.1,12 SAY "+- Otros:"; 
+            COLOR CLR_BLUE,oDp:nGris;
+            SIZE 40,10;
+            FONT oFontB RIGHT
+
+    @ 0.8,12 SAY "Condicion:"; 
+            COLOR CLR_BLUE,oDp:nGris;
+            SIZE 40,10;
+            FONT oFontB RIGHT
+
+    @ 0.1,19 SAY TRAN(nOtros,"999,999,999,999.99");
+            BORDER;
+            RIGHT;
+            SIZE 65,10;
+            FONT oFontB;
+            COLOR CLR_BLACK,CLR_WHITE
+
+    @ 0.8,19 SAY cCondic;
+            BORDER;
+            RIGHT;
+            SIZE 65,10;
+            FONT oFontB;
+            COLOR CLR_BLACK,CLR_WHITE
+
+    @ 0.1,27 CHECKBOX lAplica PROMPT ANSITOOEM("Aplicar % y Valores");
+            FONT oFontB;
+            SIZE 90,10
+
+    oDp:oDlgP:lHelpIcon:=.F.
+    oBrwP:=TXBrowse():New(oDp:oDlgP )
+    oBrwP:SetArray( aDataP ,.F.)
+    oBrwP:lHScroll   := .F.
+    oBrwP:lVScroll   := .T.
+    oBrwP:nFreeze    := 1
+    oBrwP:oFont      := oFontBrw
+    oBrwP:nDataLines := 1
+    oBrwP:lFooter    := .F.
+    oBrwP:lHeader    := .T.
+    oBrwP:nHeaderLines:=2
+
+    oCol:=oBrwP:aCols[1]
+    oCol:cHeader:="Código"
+    oCol:nWidth :=090
+
+    oCol:=oBrwP:aCols[2]
+    oCol:cHeader:="Descripción"
+    oCol:nWidth :=230
+
+    oCol:=oBrwP:aCols[3]
+    oCol:cHeader       :="Cod"+CRLF+"Alm"
+    oCol:nWidth        :=45
+    oCol:nEditType     :=EDIT_GET_BUTTON
+    oCol:bEditBlock    :={||AlmacenList()}
+    oCol:bOnPostEdit   :={|oCol,uValue|ValAlmace(oCol,uValue)}
+
+    oCol:=oBrwP:aCols[4]
+    oCol:cHeader      :="Und"+CRLF+"Medida"
+    oCol:nWidth       :=50
+    oCol:nEditType     :=EDIT_GET_BUTTON
+    oCol:bEditBlock    :={||UndMedList()}
+    oCol:bOnPostEdit   :={|oCol,uValue|ValUndMed(oCol,uValue)}
+
+    oCol:=oBrwP:aCols[5]
+    oCol:cHeader      :="Cantidad"+CRLF+"Pendiente"
+    oCol:nWidth       :=085
+    oCol:bStrData     :={||TRAN(oBrwP:aArrayData[oBrwP:nArrayAt,5],oDp:cPictCanUnd+"9")}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oCol:=oBrwP:aCols[6]
+    oCol:cHeader      :="Cantidad"+CRLF+"Exportar"
+    oCol:nWidth       :=085
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+    oCol:bOnPostEdit  :={|oCol,uValue|ValCantid(oCol,uValue)}
+
+    oCol:bStrData     :={||TRAN(IF(oBrwP:aArrayData[oBrwP:nArrayAt,5]-oBrwP:aArrayData[oBrwP:nArrayAt,6]<0,0,oBrwP:aArrayData[oBrwP:nArrayAt,6]),oDp:cPictCanUnd)}
+
+    oCol:cEditPicture :=oDp:cPictCanUnd
+    oCol:nEditType    :=1
+
+    oCol:=oBrwP:aCols[7]
+    oCol:cHeader      :="Medida"+CRLF+"Pendiente"
+    oCol:nWidth       :=085
+    oCol:bStrData     :={||TRAN(oBrwP:aArrayData[oBrwP:nArrayAt,18],oDp:cPictCanUnd)}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oCol:=oBrwP:aCols[8]
+    oCol:cHeader      :="Medida"+CRLF+"Requerida"
+    oCol:nWidth       :=085
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+    oCol:bOnPostEdit  :={|oCol,uValue|ValCantid(oCol,uValue)}
+    oCol:bStrData     :={||TRAN(oBrwP:aArrayData[oBrwP:nArrayAt,19],oDp:cPictCanUnd)}
+
+    oCol:=oBrwP:aCols[9]
+    oCol:cHeader      :="Precio"
+    oCol:nWidth       :=110
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+    oCol:bStrData     :={||TRAN(oBrwP:aArrayData[oBrwP:nArrayAt,7],oDp:cPictCanUnd)}
+
+    oCol:=oBrwP:aCols[10]
+    oCol:cHeader      := "Ok"
+    oCol:nWidth       := 25
+    oCol:AddBmpFile("BITMAPS\xCheckOn.bmp")
+    oCol:AddBmpFile("BITMAPS\xCheckOff.bmp")
+    oCol:bBmpData    := { ||IIF(oBrwP:aArrayData[oBrwP:nArrayAt,8],1,2) }
+    oCol:nDataStyle  := oCol:DefStyle( AL_LEFT, .F.)
+    oCol:bLDClickData:={||SETONOFF()}
+    oCol:bLClickHeader:={|nRow,nCol,nKey,oCol|ItemTodos()}
+
+    oBrwP:bClrStd      := {||{CLR_BLUE, iif( oBrwP:nArrayAt%2=0,16770764,16774636 ) } }
+    oBrwP:bClrHeader   := {||{CLR_BLACK,16764315}}
+    oBrwP:bLDblClick   := {|| SELITEM()}
+    oBrwP:bChange      := {|| SETSCRIPT(oScript),EDITARCOL(oBrwP)}
+
+    oBrwP:bClrStd   := {|nAt|nAt:=oBrwP:nArrayAt,;
+                      { iif( oBrwP:aArrayData[nAt,8], CLR_BLACK,  CLR_GRAY ),;
+                        iif( nAt%2=0, 14737632 ,  16777215  ) } }
+
+    WHILE LEN(oBrwP:aCols)<9
+      oBrwP:DelCol(LEN(oBrwP:aCols))
+    ENDDO
+
+    oBrwP:CreateFromCode()
+
+    @ 02, 280 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONUP.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwP:GoTop()
+
+    oBtn:cToolTip:="Subir"
+
+    @ 02, 280+026 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONDOWN.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwP:GoDown()
+
+    oBtn:cToolTip:="Bajar"
+
+    @ 02, 280+052 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             FILE "BITMAPS\XCANCEL.BMP";
+             NOBORDER;
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION (lUpdate:=.F.,oDp:oDlgP:End())
+
+    oBtn:cToolTip:="Salir sin Grabar"
+
+    @ 02, 280+078 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             FILE "BITMAPS\XSAVE.BMP";
+             NOBORDER;
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION (lUpdate:=.T.,oDp:oDlgP:End())
+
+    oBtn:cToolTip:="Grabar y Salir"
+
+    ACTIVATE DIALOG oDp:oDlgP ON INIT (oDp:oDlgP:Move(nTop,nLeft,nWidth,nHeight+060	       ,.T.),;
+                                  oBrwP:Move(08+(nBtnAlto*2),01,nWidth-06,nHeight-092,.T.),;
+                                  EVAL(oBrwP:bChange),;
+                                  oBrwP:SetColor(NIL,nClrPane1))
+
+    IF lUpdate .AND. TYPE("oGrid")="O"
+      IF UPDATEGRID()
+        oDlgD:End()
+        oDlgT:End()
+        oGrid:cImport:=1
+        oGrid:cTipDoc:=cTipDoc
+        oGrid:cNumDoc:=cNumDoc
+        oGrid:cNumGtr:=cNumGtr
+      ELSE
+        oBrwD:Refresh(.T.)
+      ENDIF
+    ELSE
+      RETURN .F.
+    ENDIF
+
+    // Solo puede cambiar el estatus a Documentos Neutros, pedidos,Cotizaciones)
+    // No puede ser Favorito
+    IF !lFavorito .AND. SQLGET("DPTIPDOCCLI","TDC_CXC","TDC_TIPO"+GetWhere("=",cTipDoc))="N"
+
+    nCantid:=SQLGET("DPMOVINV","SUM(MOV_CANTID),SUM(MOV_EXPORT)",;
+                               "MOV_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                               "MOV_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                               "MOV_DOCUME"+GetWhere("=",cNumDoc))
+
+
+    nExport:=IIF(Empty(oDp:aRow),0,oDp:aRow[2])
+
+      IF nExport>=nCantid
+        // Estatus Exportado
+        SQLUPDATE("DPDOCCLI","DOC_ESTADO","EX","DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                               "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                               "DOC_NUMERO"+GetWhere("=",cNumDoc))
+
+      ENDIF
+    ENDIF
+
+RETURN .T.
+
+// Presenta Lista de Almacenes
+FUNCTION AlmacenList()
+  LOCAL cCodAlm:=oBrwP:aArrayAt[oBrwP:nArrayAt,3],cWhere
+
+    cWhere:="ALM_CODSUC"+GetWhere("=",oDp:cSucursal)
+
+    cCodAlm:=EJECUTAR("REPBDLIST","DPALMACEN","ALM_CODIGO,ALM_DESCRI",NIL,cWhere)
+
+    IF Empty(cCodAlm)
+     cCodAlm:=oBrwP:aArrayAt[oBrw:nArrayAt,3]
+    ENDIF
+
+    ValAlmace(oBrwP:aCols[3],cCodAlm)
+
+RETURN cCodAlm
+
+// Valida la Seleccion del Almacen
+FUNCTION ValAlmace(oCol,uValue)
+  IF SQLGET("DPALMACEN","ALM_CODIGO","ALM_CODIGO"+GetWhere("=",UPPE(uValue)   )+" AND "+;
+                                    "ALM_CODSUC"+GetWhere("=",oDp:cSucursal))!=UPPE(uValue)
+    MensajeErr("Almacén: "+uValue+" no Existe")
+    RETURN .F.
+  ENDIF
+
+  oBrwP:aArrayData[oBrwP:nArrayAt,3]:=uValue
+  oBrwP:aArrayData[oBrwP:nArrayAt,8]:=.T.
+
+  oBrwP:DrawLine(.T.)
+  oBrwP:nColSel:=6
+
+RETURN .T.
+
+// Presenta Lista de Unidades de Medida
+FUNCTION UndMedList()
+  LOCAL cCodUnd:=oBrwP:aArrayData[oBrwP:nArrayAt,4],cWhere:=""
+  LOCAL nUndxCaj:=0
+
+    nUndxCaj:=SqlGet("DPINVMED","IME_CANTID","IME_CODIGO"+GetWhere("=",oBrwP:aArrayData[oBrwP:nArrayAt,1])+" ORDER BY IME_CANTID DESC")
+    cWhere:="IME_CODIGO"+GetWhere("=",oBrwP:aArrayData[oBrwP:nArrayAt,1])
+    cCodUnd:=EJECUTAR("REPBDLIST","DPINVMED","IME_UNDMED,IME_PRESEN",NIL,cWhere)
+
+    IF Empty(cCodUnd)
+      cCodUnd:=oBrwP:aArrayData[oBrwP:nArrayAt,4]
+    ENDIF
+
+    IF oBrwP:aArrayData[oBrwP:nArrayAt,4]<>ALLTRIM(cCodUnd)
+      oBrwP:aArrayData[oBrwP:nArrayAt,5]:=IIF(ALLTRIM(oBrwP:aArrayData[oBrwP:nArrayAt,4])=ALLTRIM(oDp:cUndMed),(oBrwP:aArrayData[oBrwP:nArrayAt,5]/nUndxCaj),(oBrwP:aArrayData[oBrwP:nArrayAt,5]*nUndxCaj))
+      oBrwP:aArrayData[oBrwP:nArrayAt,7]:=IIF(ALLTRIM(oBrwP:aArrayData[oBrwP:nArrayAt,4])=ALLTRIM(oDp:cUndMed),ROUND((oBrwP:aArrayData[oBrwP:nArrayAt,7]*nUndxCaj),2),ROUND((oBrwP:aArrayData[oBrwP:nArrayAt,7]/nUndxCaj),2))
+    ENDIF
+  
+    ValUndMed(oBrwP:aCols[4],cCodUnd)
+
+RETURN cCodUnd
+
+// Valida la Seleccion de Unidad de Medida
+FUNCTION ValUndMed(oCol,uValue)
+  LOCAL cCodInv:=oBrwP:aArrayData[oBrwP:nArrayAt,1]
+
+    IF SqlGet("DPINVMED","IME_UNDMED","IME_CODIGO"+GetWhere("=",cCodInv)+" AND "+;
+                                      "IME_UNDMED"+GetWhere("=",uValue))!=uValue
+        MensajeErr("Unidad de Medida: "+uValue+" no Existe")
+      RETURN .F.
+    ENDIF
+
+    oBrwP:aArrayData[oBrwP:nArrayAt,4]:=uValue
+    oBrwP:aArrayData[oBrwP:nArrayAt,8]:=.T.
+
+    oBrwP:DrawLine(.T.)
+    oBrwP:nColSel:=6
+RETURN .T.
+
+FUNCTION ISSERIAL()
+  LOCAL cCodInv,cCodAlm,cMetodo,aGrid:={},aSeriales:={},nAt:=oBrwP:nArrayAt,nPos
+
+    cCodInv  :=oBrwP:aArrayData[nAt,01]
+    cCodAlm  :=oBrwP:aArrayData[nAt,03]
+    cMetodo  :=oBrwP:aArrayData[nAt,14]
+
+    // Solicita los Seriales
+    IF cMetodo="S"
+      nPos:=ASCAN(aDataSer,{ |a,n| a[1]=nAt })
+
+      IF nPos>0
+        aSeriales:=aDataSer[nPos,2]
+      ENDIF
+
+      aSeriales:=IIF( Empty(aSeriales) , {} , aSeriales )
+      aGrid:={oDp:cSucursal , cCodAlm , cCodInv , aSeriales}
+
+      WHILE .T.
+        IF lOrgFisico .AND. lFisico
+          aSeriales:=EJECUTAR("DPSERIALSERIAL",aSeriales,cCodSuc,cTipDoc,cNumDoc,cCodigo,cCodAlm,oBrwP:aArrayData[nAt,10])
+        ELSE
+          IF nInvAct=-1 .AND. lFisico
+            aSeriales:=EJECUTAR("SERDEVOLUCION",aGrid,aData,cNumdoc,cTipdoc,aDataP)
+          ELSE
+            aSeriales:=EJECUTAR("SERSALIDA",aGrid)
+          ENDIF    
+
+          IF LEN(aSeriales)>SQLGET("DPMOVINV","SUM(MOV_CANTID*MOV_FISICO*MOV_CXUND)","MOV_CODIGO"+GetWhere("=",oBrwP:aArrayData[oBrwP:nArrayAt,1])+" AND "+;
+                                   "MOV_INVACT=1") .AND.oForm:DOC_TIPDOC!="DEV" 
+            MENSAJEERR("CANT. REQUERIDA SUPERA EXST. FISICA")
+            MENSAJEERR("EXISTENCIA  "+STR(INT(SQLGET("DPMOVINV","SUM(MOV_CANTID*MOV_FISICO*MOV_CXUND)","MOV_CODIGO"+GetWhere("=",oBrwP:aArrayData[oBrwP:nArrayAt,1])))))
+            RETURN .F.
+          ENDIF
+        ENDIF
+
+        IF LEN(aSeriales)>oBrwP:aArrayData[nAt,05]
+          aGrid[4]:=ACLONE(aSeriales)
+          MensajeErr("Cantidad de Seriales, Supera la Cantidad Exigida")
+          LOOP
+        ENDIF
+
+        EXIT
+      ENDDO
+
+      IF nPos=0
+        AADD(aDataSer,{ nAt , aSeriales , cMetodo })
+      ELSE
+        aDataSer[nPos,2]:=ACLONE(aSeriales)
+      ENDIF
+
+      oBrwP:aArrayData[nAt,6]:=LEN(aSeriales)
+      oBrwP:aArrayData[nAt,8]:=LEN(aSeriales)>0
+      oBrwP:DrawLine(.T.)
+    ENDIF
+
+RETURN .T.
+
+FUNCTION ValCantid(oCol,nCantid,lDown)
+   LOCAL lResp:=.T.
+   LOCAL nCantP:=oBrwP:aArrayData[oBrwP:nArrayAt,5]
+   LOCAL I
+   LOCAL REPETIDO:=0
+
+   DEFAULT lDown:=.T.
+
+    IF oBrwP:aArrayData[oBrwP:nArrayAt,14]="S"
+      ISSERIAL()
+      RETURN .T.
+    ENDIF
+
+    // Código del Producto
+    oGrid:MOV_CODIGO:=oBrwP:aArrayData[oBrwP:nArrayAt,1]
+    oGrid:MOV_UNDMED:=oBrwP:aArrayData[oBrwP:nArrayAt,4]
+    oGrid:MOV_CANTID:=nCantid
+    oGrid:cMetodo   :=oBrwP:aArrayData[oBrwP:nArrayAt,14]
+
+    lResp:=oGrid:VMOV_CANTID()
+
+    // Ver-30  que no se puede Importar Más de del Origen
+    IF lResp .AND. nCantid>nCantP
+      MensajeErr("No Puede Importar Más que la Cantidad Original")
+      lResp:=.T.
+    ENDIF
+
+    IF lResp
+      oBrwP:aArrayData[oBrwP:nArrayAt,6]:=nCantid
+      oBrwP:aArrayData[oBrwP:nArrayAt,8]:=.T.
+      oBrwP:DrawLine(.T.)
+
+      IF lDown
+        oBrwP:GoDown()
+        oBrwP:Refresh()
+      ENDIF
+    ENDIF
+
+RETURN .T.
+
+FUNCTION ITEMTODOS()
+  LOCAL I
+
+    FOR I=1 TO LEN(oBrwP:aArrayData)
+      oBrwP:nArrayAt:=I
+
+      IF oBrwP:aArrayData[I,14]="P"
+        SETONOFF(.F.)
+      ENDIF
+    NEXT I
+
+    oBrwP:GoTop(.T.)
+
+RETURN .T.
+
+FUNCTION SETONOFF(lDown)
+  LOCAL cPreReg:=SQLGET("DPINV","INV_PREREG","INV_CODIGO"+GetWhere("=",oBrwP:aArrayData[oBrwP:nArrayAt,1]))
+
+    DEFAULT lDown:=.T.
+
+    SETSCRIPT(oScript)
+
+    IF oBrwP:aArrayData[oBrwP:nArrayAt,8]
+      oBrwP:aArrayData[oBrwP:nArrayAt,8]:=.F.
+      oBrwP:DrawLine(.T.)
+      RETURN .F.
+    ENDIF
+
+    IF ("D"$oBrwP:aArrayData[oBrwP:nArrayAt,22])
+      GETMEDIDAS()
+    ENDIF
+
+    IF !oBrwP:aArrayData[oBrwP:nArrayAt,8] .AND. oBrwP:aArrayData[oBrwP:nArrayAt,14]="S"
+      ISSERIAL()
+      RETURN .T.
+    ENDIF
+  
+    IF !oBrwP:aArrayData[oBrwP:nArrayAt,8] .AND. (oBrwP:aArrayData[oBrwP:nArrayAt,14]="C" .OR. cPreReg="S")                                                
+      ISCAPAS()
+      RETURN .T.
+    ENDIF
+
+    IF !oBrwP:aArrayData[oBrwP:nArrayAt,8] .AND.;
+      Empty(oBrwP:aArrayData[oBrwP:nArrayAt,6]) .AND.;
+      ValCantid(NIL,oBrwP:aArrayData[oBrwP:nArrayAt,5],lDown)
+      RETURN .F.
+    ENDIF
+
+    oBrwP:aArrayData[oBrwP:nArrayAt,8]:=.T.
+
+    IF oBrwP:aArrayData[oBrwP:nArrayAt,8] 
+      ISSERIAL()
+    ENDIF
+
+    oBrwP:DrawLine(.T.)
+
+RETURN .T.
+
+FUNCTION SELITEM()
+  SETONOFF(.T.)
+RETURN .T.
+
+FUNCTION UPDATEGRID()
+   LOCAL oTable,I:=0,nCuantos:=0,nTotal:=0,nPos:=0
+   LOCAL aData:=oBrwP:aArrayData
+   LOCAL nPvpUni:=0,nTraUni:=0,nPunUni:=0
+
+
+
+    IF lAplica .AND. ASCAN(aData,{|a,n|a[8]})>0 .AND. ValType(oForm)="O"
+      oForm:SET("DOC_DCTO"  ,nDesc  )
+      oForm:SET("DOC_OTROS" ,nOtros )
+      oForm:SET("DOC_CONDIC",cCondic)
+      oForm:SET("DOC_DESCCO",cDescco)
+    ENDIF
+
+//Revisar este valor que esTa abajo de nuevo - EYNG
+    oGrid:lImport:=.T.
+
+    FOR I=1 TO LEN(aData)
+      IF aData[I,8] .AND. ValType(oGrid)="O"
+       //Busca los Datos del Registro Original
+        oTable:=OpenTable("SELECT * FROM DPMOVINV WHERE "+cWhere+" AND MOV_ITEM"+GetWhere("=",aData[I,10]),.T.)
+        oTable:Gotop()
+
+        AEVAL(oTable:aFields,{|a,n|oGrid:Set(a[1],oTable:Fieldget(n))})
+        oTable:End()
+
+        //Importar valores para licores - EYNG
+        nPvpUni:=(oGrid:MOV_IMPOTR/(oGrid:MOV_CANTID*oGrid:MOV_CXUND))
+
+
+        nTraUni:=(oGrid:MOV_IMPTRA/(oGrid:MOV_CANTID*oGrid:MOV_CXUND))
+        nPunUni:=IIF(oGrid:MOV_PROMOC, 0, (oGrid:MOV_PUNTOS/(oGrid:MOV_CANTID*oGrid:MOV_CXUND)))
+        
+        nTotal:=aData[I,7]*aData[I,6]
+        nTotal:=nTotal-Porcen(nTotal,aData[I,11])
+
+        oGrid:SET("MOV_CODIGO",aData[I,1],.T.)
+        oGrid:SET("MOV_CODALM",aData[I,3])
+
+        //debemos definir en el caso de  las devoluciones
+        oGrid:SET("MOV_FECHA" ,oGrid:oHead:DOC_FECHA ) // Necesario para la tasa impositiva
+
+        // Aqui Agrega Validaciones y Datos para el Item
+        EJECUTAR("VTAGRIDVALCOD",oGrid)
+
+        IF ValType(oGrid:GetCol("MOV_CODALM",.F.))="O"
+          oGrid:SET("MOV_CODALM",aData[I,3],.T.)
+        ENDIF
+
+        oGrid:SET("MOV_INVACT",1         ,.T.)
+        oGrid:SET("INV_DESCRI",aData[I,2],.T.)
+        oGrid:SET("MOV_UNDMED",aData[I,4],.T.)
+        oGrid:SET("MOV_CANTID",aData[I,6],.T.)
+        oGrid:Set("MOV_CXUND" ,EJECUTAR("INVGETCXUND",oGrid:MOV_CODIGO,oGrid:MOV_UNDMED))
+        oGrid:SET("MOV_PRECIO",aData[I,7]*nValCam,.T.)
+        oGrid:SET("MOV_CANTID",aData[I,6],.T.)
+        oGrid:SET("MOV_TOTAL" ,nTotal*nValCam    ,.T.)
+
+        //Importar valores para licores - EYNG
+        oGrid:Set("MOV_IMPOTR",(nPvpUni*(oGrid:MOV_CANTID*oGrid:MOV_CXUND)))
+
+        // ?nTraUni,oGrid:MOV_CANTID,oGrid:MOV_CXUND
+        oGrid:Set("MOV_IMPTRA",(nTraUni*(oGrid:MOV_CANTID*oGrid:MOV_CXUND)))
+        oGrid:Set("MOV_PUNTOS",(nPunUni*(oGrid:MOV_CANTID*oGrid:MOV_CXUND)))
+
+        oGrid:SET("MOV_TIPDOC",oGrid:oHead:DOC_TIPDOC)
+        oGrid:SET("MOV_DOCUME",oGrid:oHead:DOC_NUMERO)
+        oGrid:SET("MOV_CXUNDE",aData[I,19])
+        oGrid:lImport:=.T.
+
+        // Documento Asociado
+        oGrid:SET("MOV_EXPORT",0      )
+        oGrid:SET("MOV_ASODOC",cNumDoc)
+        oGrid:SET("MOV_ASOTIP",cTipDoc)
+        oGrid:SET("MOV_ITEM_A",aData[I,10])
+        oGrid:SET("MOV_IMPORT",aData[I,06]) // Cantidad Importada
+        oGrid:SET("MOV_EXPORT",0          ) // Cantidad Exportada
+        //oGrid:MOV_LOGICO,oGrid:MOV_FISICO,oGrid:MOV_CONTAB,"ANTES DE GRABAR"
+        //oGrid:SET("MOV_CODALM",aData[I,3],.T.)
+        //oGrid:SET("MOV_ASOGAR",cNumDoc)
+
+        oGrid:SET("MOV_DESCUE",aData[I,11],.T.)
+        oGrid:SET("MOV_CDESC" ,aData[I,12])
+
+        oGrid:cMetCos  :=SQLGET("DPINV","INV_METCOS","INV_CODIGO"+GetWhere("=",oGrid:MOV_CODIGO))
+        oGrid:aSeriales:={}
+
+        IF !Empty(oGrid:MOV_NUMMEM)
+          oGrid:MOV_NUMMEM:=0 //,"este es el nuevo memo"
+          oGrid:aMemo[7]:=0
+          oGrid:aMemo[8]:=SQLGET("DPMEMO","MEM_MEMO,MEM_DESCRI","MEM_NUMERO"+GetWhere("=",aData[I,13]))
+          oGrid:aMemo[9]:=IIF(!Empty(oDp:aRow[2]),oDp:aRow[2],"")
+        ENDIF
+
+        nPos:=ASCAN(aDataSer,{ |a,n| a[1]=I })
+
+        IF lFavorito
+          oGrid:MOV_ASODOC:=""
+        ENDIF
+
+        IF nPos>0
+          oGrid:aSeriales:=ACLONE(aDataSer[nPos,2])
+          oGrid:cMetodo  :=aDataSer[nPos,3]
+        ENDIF
+   
+        nCuantos++
+        oGrid:lImport:=.T.
+
+        oGrid:IsFinish(.T.)
+      ENDIF
+    NEXT I
+
+RETURN nCuantos>0
+
+FUNCTION FAVORITOS()
+  LOCAL aData
+  LOCAL cSql
+  LOCAL cDocNom:=" Documentos Favoritos"
+  LOCAL nWidth:=780
+
+    cSql:=" SELECT DOC_TIPDOC,DOC_NUMERO,CLI_NOMBRE,MEM_DESCRI,DOC_NETO,DOC_CODIGO "+;
+          " FROM DPDOCCLI "+;
+          " INNER JOIN DPCLIENTES ON CLI_CODIGO=DOC_CODIGO "+;
+          " LEFT  JOIN DPMEMO     ON DOC_NUMMEM=MEM_NUMERO "+;
+          " WHERE DOC_FAVORI=1 AND DOC_ACT=1 "
+          " GROUP BY  MOV_DOCUME,MOV_FECHA "
+
+    aData:=ASQL(cSql)
+
+    IF Empty(aData)
+      MensajeErr("No Hay Documentos Favoritos")
+      RETURN .F.
+    ENDIF
+
+    nHeight:=115+(MIN(12,LEN(aData))*20)
+
+    DEFINE DIALOG oDlgD TITLE "Seleccionar "+cDocNom;
+          COLOR NIL,oDp:nGris
+
+    oDlgD:lHelpIcon:=.F.
+    oBrwD:=TXBrowse():New(oDlgD )
+    oBrwD:SetArray( ACLONE(aData) ,.T.)
+    oBrwD:lHScroll  := .F.
+    oBrwD:lVScroll  := .T.
+    oBrwD:nFreeze   := 1
+    oBrwD:oFont     := oFontBrw
+    oBrwD:nDataLines:= 1
+    oBrwD:lFooter   := .F.
+    oBrwD:lHeader   := .T.
+
+    oCol:=oBrwD:aCols[1]
+    oCol:cHeader:="Tipo"
+    oCol:nWidth :=090
+
+    oCol:=oBrwD:aCols[2]
+    oCol:cHeader:="Número"
+    oCol:nWidth :=080
+
+    oCol:=oBrwD:aCols[3]
+    oCol:cHeader:=GetFromVar("{oDp:xDPCLIENTES}")
+    oCol:nWidth :=225
+
+    oCol:=oBrwD:aCols[4]
+    oCol:cHeader:="Comentarios"
+    oCol:nWidth :=185
+
+    oCol:=oBrwD:aCols[5]
+    oCol:cHeader:="Neto"
+    oCol:nWidth :=140
+    oCol:bStrData:={||TRAN(aData[oBrwD:nArrayAt,5],"9,999,999,999,999.99")}
+    oCol:nHeadStrAlign:=AL_RIGHT
+    oCol:nDataStrAlign:=AL_RIGHT
+    oCol:nFootStrAlign:=AL_RIGHT
+
+    oBrwD:bClrStd      := {||{CLR_BLUE, iif( oBrwD:nArrayAt%2=0,16770764,16774636 ) } }
+    oBrwD:bClrHeader   := {||{CLR_BLACK,16764315}}
+    oBrwD:bLDblClick   := {||lSelect:=.T.,oDlgD:End()}
+    oBrwD:bLDblClick   := {||SELNUMDOC()}
+    oBrwD:bKeyDown     := {|nKey| oBrwD:nLastKey:=nKey,;
+                               IIF( nKey=13,SELNUMDOC(),NIL) }
+
+    oBrwD:CreateFromCode()
+
+    @ 02, 210+90 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONUP.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwD:GoUp()
+
+    oBtn:cToolTip:="Subir"
+
+    @ 02, 236+90 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             NOBORDER;
+             FILE "BITMAPS\BOTONDOWN.BMP";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oBrwD:GoDown()
+
+    oBtn:cToolTip:="Bajar"
+
+    @ 02, 262+90 SBUTTON oBtn PIXEL;
+             SIZE nBtnAlto,nBtnAlto FONT oFontB;
+             FILE "BITMAPS\XSALIR.BMP";
+             NOBORDER;
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION oDlgD:End()
+
+    oBtn:cToolTip:="Salir"
+
+
+    ACTIVATE DIALOG oDlgD ON INIT (oDlgD:Move(nTop,nLeft,nWidth,nHeight,.T.),;
+                                  oBrwD:Move(08+(nBtnAlto*2),05,nWidth-10,nHeight-090,.T.),;
+                                  oBrwD:SetColor(NIL,nClrPane1))
+
+
+RETURN 
+
+// Funcion ISCAPAS
+FUNCTION ISCAPAS()
+  LOCAL cCodigo:=oBrwP:aArrayData[oBrwP:nArrayAt,1]
+  LOCAL cBarra :=""
+
+  cBarra:=EJECUTAR("DPCAPASDLG",cCodigo)
+
+  IF !Empty(cBarra)
+
+    oBrwP:aArrayData[oBrwP:nArrayAt,15]:=oDp:aCapa[04]
+    oBrwP:aArrayData[oBrwP:nArrayAt,16]:=cBarra
+    oBrwP:aArrayData[oBrwP:nArrayAt,17]:=oDp:aCapa[07]
+
+    IF Empty(oBrwP:aArrayData[oBrwP:nArrayAt,06])
+      oBrwP:aArrayData[oBrwP:nArrayAt,06]:=oBrwP:aArrayData[oBrwP:nArrayAt,05]
+    ENDIF
+
+    oBrwP:aArrayData[oBrwP:nArrayAt,06]:=MIN(oDp:aCapa[07],oBrwP:aArrayData[oBrwP:nArrayAt,05])
+
+    // La Cantidad Solicitada no debe superar la Existencia
+    oBrwP:aArrayData[oBrwP:nArrayAt,8] :=.T.
+    oBrwP:DrawLine(.T.)
+
+    // Edita la Columna Cantidad
+
+    oBrwP:aCols[06]:Edit()
+  ENDIF
+
+RETURN cBarra
+
+// Activa o Inactiva Edición de Columnas Segun Unidad de Medida
+FUNCTION EDITARCOL(oBrw)
+  IF "D"$oBrw:aArrayData[oBrw:nArrayAt,22]
+    // Activa Edicion Columna 8, Inactiva 5
+    oBrw:aCols[6]:nEditType    :=0
+  ELSE
+    oBrw:aCols[6]:nEditType    :=1
+  ENDIF
+RETURN .T.
+
+FUNCTION GETMEDIDAS()
+  LOCAL cUnd   :=oBrwP:aArrayData[oBrwP:nArrayAt,04]
+  LOCAL nCantid:=0
+  LOCAL lOk    :=.F.
+  LOCAL oDlg,oFontB,oSay
+  LOCAL nLaminas:=oBrwP:aArrayData[oBrwP:nArrayAt,20]
+  LOCAL nMetros :=oBrwP:aArrayData[oBrwP:nArrayAt,21]
+  LOCAL nProp   :=nMetros/nLaminas
+  LOCAL nCxUndP :=oBrwP:aArrayData[oBrwP:nArrayAt,18]
+  LOCAL nCxUnd  :=nCxUndP  
+
+  DEFINE FONT oFontB   NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+ 
+  DEFINE DIALOG oDlg TITLE "Solicitar Cantidad ";
+         COLOR NIL,oDp:nGris
+
+    @ 1,1 SAY "Cantidad : "  COLOR NIL,oDp:nGris SIZE 30,12 RIGHT FONT oFontB
+    @ 2,1 SAY cUnd+":"       COLOR NIL,oDp:nGris SIZE 30,12 RIGHT FONT oFontB
+
+    
+    @ 1,05 GET nCxUnd PICTURE "999.999" SPINNER;
+           SIZE 20,10 RIGHT FONT oFontB;
+           VALID CALCULARMETROS()
+
+    @ 2,06.5 SAY oSay PROMPT TRAN(nCantid,"999,999,999.999");
+             COLOR CLR_WHITE,9408399;
+             SIZE 40,14 RIGHT FONT oFontB
+
+
+    @ 3,10 BUTTON " Aceptar "  ACTION (lOk:=.T.,oDlg:End()) SIZE 30,14 FONT oFontB
+    @ 3,16 BUTTON " Salir   "  ACTION (lOk:=.F.,oDlg:End()) SIZE 30,14 FONT oFontB
+
+    ACTIVATE DIALOG oDlg CENTERED
+
+    IF lOk
+      oBrwP:aArrayData[oBrwP:nArrayAt,06]:=nCantid
+      oBrwP:aArrayData[oBrwP:nArrayAt,19]:=nCxUnd 
+    ENDIF
+
+RETURN .T.
+
+FUNCTION CALCULARMETROS()
+  IF nCxUnd>nCxUndP
+    RETURN .F.
+  ENDIF
+
+  nCantid:=nCxUnd*nProp
+  oSay:Refresh(.T.)
+RETURN .T.
+//EOF()

@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|707|445|15724527|0|1|1|Detectar Cambios para Subir al Servidor [UPLOAD]|
+TXBROWSE|5|45|0|696|291|15724510|0|2|1||
+TMETER|5|357|8|684|20|16777215|0|1|1||
+TSAY|5|336|12|652|20|15724527|0|3|1||
+TSAY|10|382|12|676|20|15724527|0|3|1|Carpeta Local :update\|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

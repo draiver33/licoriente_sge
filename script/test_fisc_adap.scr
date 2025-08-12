@@ -1,0 +1,17 @@
+// Programa  : TEST_FIS_ADAP
+// Fecha/Hora : 06/06/2025 10:00:45
+// Propósito  : Test Fiscalius en Adaptapro
+// Creado Por : 
+// Llamado por: DPMENU
+// Aplicación : Todas
+// Tabla      : Dataset
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+
+oDP:tpyExe := "tpuy"
+tpy_run("test_fiscalius")
+
+RETURN .T.
+

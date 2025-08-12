@@ -1,0 +1,75 @@
+// Programa   : ACTUALIZCONF
+// Fecha/Hora : 05/08/2006 09:00:51
+// Propósito  : Confiruracion de Actualizacion
+// Creado Por : 
+// Llamado por: DPMENU
+// Aplicación : Todas
+// Tabla      : Dataset
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+
+   oActual:=DPEDIT():New("Configuracion  de Actualizacion","ACTUALIZCONF.EDT","oActual",.T.)
+   oActual:lMsgBar:=.F.
+   oActual:lActDpx:=.F. // Actualizar DpxBase
+   oActual:lActRep:=.F. // Actualizar Reportes
+   oActual:lActCry:=.F. // Actualizar Crystal
+   oActual:lActFor:=.F. // Actualizar Forms
+   oActual:lActBiM:=.F. // Actualizar Bitmaps
+
+   @ 1,0 CHECKBOX oActual:oActDpx VAR oActual:lActDpx PROMPT ANSITOOEM("Actualizar DpxBase?")
+
+   @ 1,0 CHECKBOX oActual:oActRep VAR oActual:lActRep PROMPT ANSITOOEM("Actualizar Reportes?")
+
+   @ 1,0 CHECKBOX oActual:oActCry VAR oActual:lActCry PROMPT ANSITOOEM("Actualizar Crystal?")
+
+   @ 1,0 CHECKBOX oActual:oActFor VAR oActual:lActFor PROMPT ANSITOOEM("Actualizar Diseño de Formularios?")
+
+
+   @ 6,07 BUTTON "Aceptar " ACTION oActual:Aceptar(oActual)
+
+   @ 6,10 BUTTON "Salir "   ACTION (oActual:lRun:=.F.,oActual:Close()) CANCEL
+
+   @ 3.5,1 CHECKBOX oActual:oActBiM VAR oActual:lActBiM PROMPT ANSITOOEM("Actualizar Bitmaps?") SIZE 60,10
+
+   oActual:Activate(NIL)
+  
+RETURN .T.
+
+/*
+// Revisa, si los Cambios Pueder ser Efectivos
+*/
+FUNCTION Aceptar(oActual)
+
+  IF oActual:lActDpx
+   SqlUpdate("DPDATACNF", "DAT_VALUE", "F", "DAT_NAME"+GetWhere("=", "lActDpx")+" AND "+;
+                                            "DAT_GROUP"+GetWhere("=", "EMPRESA"))
+  ENDIF
+
+  IF oActual:lActRep
+   SqlUpdate("DPDATACNF", "DAT_VALUE", "F", "DAT_NAME"+GetWhere("=", "lActRep")+" AND "+;
+                                            "DAT_GROUP"+GetWhere("=", "EMPRESA"))
+  ENDIF
+
+  IF oActual:lActCry
+   SqlUpdate("DPDATACNF", "DAT_VALUE", "F", "DAT_NAME"+GetWhere("=", "lActCry")+" AND "+;
+                                            "DAT_GROUP"+GetWhere("=", "EMPRESA"))
+  ENDIF
+
+  IF oActual:lActFor
+   SqlUpdate("DPDATACNF", "DAT_VALUE", "F", "DAT_NAME"+GetWhere("=", "lActFor")+" AND "+;
+                                            "DAT_GROUP"+GetWhere("=", "EMPRESA"))
+  ENDIF
+
+
+  IF oActual:lActBiM
+   SqlUpdate("DPDATACNF", "DAT_VALUE", "F", "DAT_NAME"+GetWhere("=", "lActBiM")+" AND "+;
+                                            "DAT_GROUP"+GetWhere("=", "EMPRESA"))
+  ENDIF
+
+  oActual:Close()
+
+RETURN .T.
+// EOF
+

@@ -1,0 +1,84 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPUSUARIOS}
+TABLE     :=DPUSUARIOS
+SELECT    :=OPE_NUMERO,OPE_NOMBRE,OPE_IP ,OPE_FECHA,OPE_HORAIN,OPE_HORAFI,OPE_EJECUC
+WHERE     :=OPE_IP<>''
+ORDER BY  :=OPE_NUMERO
+GROUP BY  :=
+WIDTH :=749
+HEIGHT:=320
+APLICACION:=
+
+STYLE     :=0
+COLORPANE1:=14548991
+COLORPANE2:=13041663
+FREEZE    :=4
+
+
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=RUN.BMP
+BTN01_ACTION :=EJECUTAR("DPUSUSERVER",oCursor:OPE_IP,oCursor:OPE_NOMBRE)
+BTN01_TOOLTIP:=Conectar
+BTN01_MESSAGE:=Conectar
+BTN01_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Siguiente
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Anterior 
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Número
+COL02_HEADER:=Nombre
+COL03_HEADER:=Ip del PC
+COL04_HEADER:=Fecha
+COL05_HEADER:=Entrada
+COL06_HEADER:=Salida
+COL07_HEADER:=Ejecución
+COL07_VIEW:=2
+

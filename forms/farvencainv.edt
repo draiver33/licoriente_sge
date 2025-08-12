@@ -1,0 +1,12 @@
+TMDICHILD|1|0|0|559|463|15790320|0|1|1|Importar Datos desde Excel|
+TSAY|5|46|8|208|14|15790320|0|2|1|Nombre del Archivo|
+TBMPGET|5|64|8|528|22|16777215|0|3|1||
+TSAY|10|132|8|504|16|15790320|0|2|1|Progreso|
+TMETER|5|104|8|524|20|16777215|0|4|1||
+TMULTIGET|5|148|8|528|260|16777215|0|5|1||
+TCHECKBOX|5|42|440|96|20|15790320|0|2|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Arial",0,-13,.T.,700,.F.}
+FONT|{"Ms Sans Serif",0,-12,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.T.,700,.F.}

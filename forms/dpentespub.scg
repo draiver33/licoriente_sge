@@ -1,0 +1,9 @@
+ENT_TIPO	Tipo	COMBOBOX	C				XCalendar(oGet)	T						F	F	F			
+ENT_DIR1	Dirección 1	GET	C					T						F	F	F			
+ENT_DIR2	Dirección 2	GET	C					T						F	F	F			
+ENT_DIR3	Dirección 3	GET	C					T						F	F	F			
+ENT_DIR4	Dirección 4	GET	C					T						F	F	F			
+ENT_TEL1	Teléfono 1	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_TEL2	Teláfono 2	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_TEL3	Teléfono 3	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_TEL4	Teléfono 4	GET	C				XCalendar(oGet)	T						F	F	F				

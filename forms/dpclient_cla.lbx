@@ -1,0 +1,196 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPCLIENTES}
+TABLE     :=DPCLIENTES
+SELECT    :=CLI_CODIGO,CLI_NOMBRE,CLI_RIF,CLI_EMAIL,CLI_FECHA,CLI_OBS1,CLI_TEL1,CLI_NUMMEM
+WHERE     :=
+ORDER BY  :=CLI_FECHA DESC
+PRIMARYKEY:=CLI_CODIGO 
+GROUP BY  :=
+WIDTH :=1130
+HEIGHT:=920
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+INIGET    :=EJECUTAR("LBXINIGET","DPCLIENTES","CLI_NOMBRE")
+LFULLHIGHT:=.T.
+
+COLORPANE1:=16772313
+COLORPANE2:=16768185
+
+STYLE     :=0
+FREEZE    :=0
+ 
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPCLIENTES",1,IIF(oCursor:Eof(),NIL,oCursor:CLI_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPCLIENTESCON",NIL,oCursor:CLI_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPCLIENTES",3,oCursor:CLI_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Eliminar
+BTN05_BMP    :=CLIENTE.BMP
+BTN05_ACTION :=EJECUTAR("DPCREACLI",NIL,NIL,.T.,oDpLbx:aParam,NIL,NIL,oDpLbx)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Eliminar
+BTN05_MESSAGE:=Inclusión Rápida de Cliente
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=EJECUTAR("LBXDPCLIENTESREP",oDpLbx,oCursor)
+//REPORTE("DPLISCLIENTE")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+
+BTN09_BMP    :=FILTRAR.BMP
+BTN09_ACTION :=oDpLbx:SetFilter()
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Filtrar Registros
+BTN09_MESSAGE:=Filtrar Registros
+BTN09_TYPE   :=OTHER
+
+
+BTN10_BMP    :=HTML.BMP
+BTN10_ACTION :=oDpLbx:CTOHTML()
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+
+BTN11_BMP    :=WORD.BMP
+BTN11_ACTION :=EJECUTAR("DPCLIWORD",oCursor:CLI_CODIGO)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Documentos Word
+BTN11_MESSAGE:=Documentos Word
+BTN11_TYPE   :=OTHER
+
+BTN12_BMP    :=XMEMO.BMP
+BTN12_ACTION :=EJECUTAR("DPVERMEMO",oCursor:CLI_NUMMEM,oCursor:CLI_CODIGO+" "+oCursor:CLI_NOMBRE)
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Comentarios
+BTN12_MESSAGE:=Comentarios
+BTN12_TYPE   :=OTHER
+
+
+
+BTN13_BMP    :=MENU.BMP
+BTN13_ACTION :=EJECUTAR("DPCLIENTESMNU",oCursor:CLI_CODIGO)
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Menú de Opciones
+BTN13_MESSAGE:=Menú de Opciones
+BTN13_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xTOP.BMP
+BTN14_ACTION :=oBrw:GoTop()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Primer Registro
+BTN14_TYPE   :=TOP
+
+// Avance de Pagina
+BTN15_BMP    :=xSIG.BMP
+BTN15_ACTION :=oBrw:PageDown()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Avance de Página
+BTN15_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN18_BMP    :=xANT.BMP
+BTN18_ACTION :=oBrw:PageUp()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Avance de Página
+BTN18_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN19_BMP    :=xFIN.BMP
+BTN19_ACTION :=oBrw:GoBottom()
+BTN19_WHEN   :=!oCursor:Eof()
+BTN19_TOOLTIP:=Ultimo Registro
+BTN19_TYPE   :=BOTTOM
+
+//
+BTN22_BMP    :=xSALIR.BMP
+BTN22_ACTION :=oWnd:End()
+BTN22_WHEN   :=.T.
+BTN22_TOOLTIP:=Cerrar
+BTN22_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Nombre
+COL02_WIDTH :=240
+COL03_HEADER:=Rif
+COL03_WIDTH :=95
+COL04_HEADER:=Email
+COL04_WIDTH :=200
+COL05_HEADER:=Fecha
+COL05_WIDTH :=78
+COL06_HEADER:=Actividad
+COL06_WIDTH :=200
+COL07_HEADER:=Teléfono;(1)
+COL07_WIDTH :=110
+COL08_HEADER:=Memo
+COL08_WIDTH :=50

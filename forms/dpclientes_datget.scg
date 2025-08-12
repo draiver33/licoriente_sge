@@ -1,0 +1,21 @@
+CLI_SITUAC	Situación	COMBOBOX	C					T						F	F	F		"Activo"	T	
+CLI_PAIS	{oDP:XDPPAISES}	GETBUTTON	C		EJECUTAR("DPPAISSEEK",oForm:CLI_PAIS,oScrollGet)	SeekField("DPPAISES","PAIS",CLI_PAIS,"PAIS")	ejecutar("DPPAISSEL",oForm:CLI_PAIS,oScrollGet)	T						F	F	F		oDp:cPais	T	
+CLI_ESTADO	{oDP:XDPESTADOS}	GETBUTTON	C		EJECUTAR("DPEDOSEEK",oForm:CLI_PAIS,oForm:CLI_ESTADO,oScrollGet)	SeekField("DPESTADOS","ESTADO",CLI_ESTADO,"ESTADO")	EJECUTAR("DPESTADOSEL",oForm:CLI_ESTADO,oScrollGet)	T						F	F	F		oDp:cEstado	T	
+CLI_MUNICI	{oDp:xDPMUNICIPIOS}	GETBUTTON	C		EJECUTAR("DPMUNSEEK",oForm:CLI_PAIS,oForm:CLI_ESTADO,oForm:CLI_MUNICI,oScrollGet)	SeekField("DPMUNICIPIOS","MUNICIPIO",CLI_MUNICI,"MUNICIPIO")	EJECUTAR("DPMUNICIPIOSEL",oForm:CLI_MUNICI,oScrollGet)	T						F	F	F		oDp:cMunicipio	T	
+CLI_PARROQ	{oDp:xDPPARROQUIAS}	GETBUTTON	C		EJECUTAR("DPPARSEEK",oForm:CLI_PAIS,oForm:CLI_ESTADO,oForm:CLI_MUNICI,oForm:CLI_PARROQ,oScrollGet)	SeekField("DPPARROQUIAS","PARROQUIA",CLI_PARROQ,"PARROQUIA")	EJECUTAR("DPPARROQUIASEL",oForm:CLI_PARROQ,oScrollGet)	T						F	F	F		oDp:cParroquia	T	
+CLI_DIR1	Avenida/Calle/Esquina/Carrera	GET	C					T						F	F	F			F	
+CLI_DIR2	Edificio/Residencia/Quinta/Local	GET	C					T						F	F	F			T	
+CLI_DIR3	Piso/Nivel/Apartamento/Oficina	GET	C					T						F	F	F			T	
+CLI_DIR4	Punto de Referencia	GET	C					T						F	F	F			T	
+CLI_AREA	Código de Area (teléfonico)	GET	C					T						F	F	F			T	
+CLI_TEL1	Teléfono 1	GET	C					T						F	F	F			F	
+CLI_TEL2	Teléfono 2	GET	C					T						F	F	F			T	
+CLI_CELUL1	Celular 1	GET	C					T						F	F	F			T	
+CLI_EMAIL	Correo Electrónico E-Mail	GET	C					T						F	F	F			T	
+CLI_WEB	Página Web	GET	C					T						F	F	F			T	
+CLI_CODCLA	Clasificación	GETBUTTON	C		SeekTable("DPCLICLA","CLC_CODIGO",CLI_CODCLA,"DPCLICLA.LBX",oGet)	SeekField("DPCLICLA","CLC_CODIGO",CLI_CODCLA,"CLC_DESCRI")	LbxTable("DPCLICLA","CLC_CODIGO",CLI_CODCLA,"DPCLICLA.LBX")	T						F	F	F		oDp:cActividad	T	
+CLI_ACTIVI	Actividad Económica	GETBUTTON	C		SeekTable("DPACTIVIDAD_E","ACT_CODIGO",CLI_ACTIVI,"DPACTIVIDAD_E.LBX",oGet)	SeekField("DPACTIVIDAD_E","ACT_CODIGO",CLI_ACTIVI,"ACT_DESCRI")	LbxTable("DPACTIVIDAD_E","ACT_CODIGO",CLI_ACTIVI,"DPACTIVIDAD_E.LBX")	T						F	F	F			T	
+CLI_CODPER	Código de Personal	GETBUTTON	C		SeekTable("DPPERSONAL","PER_CODIGO",CLI_CODPER,"DPPERSONAL.LBX",oGet)	SeekField("DPPERSONAL","PER_CODIGO",CLI_CODPER,"PER_NOMBRE")	LbxTable("DPPERSONAL","PER_CODIGO",CLI_CODPER,"DPPERSONAL.LBX")	T						F	F	F			T	
+CLI_OBS1	Comentario 1	GET	C					T						F	F	F			T	
+CLI_OBS2	Comentario 2	GET	C					T						F	F	F			T	
+CLI_TERCER	Requiere Registro de Terceros	COMBOBOX	C					T						F	F	F		"N"	T		

@@ -1,0 +1,6 @@
+ENT_CALINT	Calidad Personal Interno	COMBOBOX	C					T						F	F	F			
+ENT_CODVEN	Vendedor que lo visitó	GETBUTTON	C		SeekTable("DPVENDEDOR","VEN_CODIGO",ENT_CODVEN,"DPVENDEDOR.LBX",oGet)	SeekField("DPVENDEDOR","VEN_CODIGO",ENT_CODVEN,"VEN_NOMBRE")	LbxTable("DPVENDEDOR","VEN_CODIGO",ENT_CODVEN,"DPVENDEDOR.LBX")	T						T	F	F			
+ENT_FCHVIS	Fecha de Visita	GETBUTTON	D			SayDate("ENT_FCHVIS")	XCalendar(oGet)	T	99/99/9999					F	F	F			
+ENT_CALVEN	Calidad Personal de Ventas	COMBOBOX	C					T						F	F	F			
+ENT_CALRES	Calidad en Tiempo de Respuesta	COMBOBOX	C					T						F	F	F			
+ENT_RECLAM	Reclamo	GET	C				XCalendar(oGet)	T						F	F	F				

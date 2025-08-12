@@ -1,0 +1,12 @@
+TMDICHILD|1|0|0|946|535|15724527|0|1|1|Resumen Contable por Departamento|
+TGROUP|5|48|0|936|72|15724527|0|2|1|Departamento|
+TSAY|5|72|8|88|20|15724527|0|3|1|Código: |
+TSAY|10|94|8|88|20|15724527|0|3|1|Descripción: |
+TSAY|15|69|99|45|20|16744448|16777215|4|1| ADM       |
+TSAY|20|90|99|484|20|16744448|16777215|3|1| Administración                          |
+TXBROWSE|5|120|0|936|364|15790320|0|5|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-16,.F.,400,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

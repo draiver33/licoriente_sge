@@ -1,0 +1,107 @@
+//
+// EDITOR DEL MENU DE APLICACIONES
+//
+[MAIN]
+TITLE     :=Aplicaciones del Menú Principal
+PRIMARYKEY:=MNU_MODULO,MNU_VERTIC
+DPXBASE   :=MENUAPL
+PRESAVE   :=PRESAVE
+CANCEL    :=
+DELETE    :=
+PREDELETE :=
+VIEW      :=
+RECORD    :=Menú de Aplicación
+TOP       :=NIL
+LEFT      :=NIL
+WIDTH     :=387 // Comentarios
+HEIGHT    :=321 // Comentarios
+MODULE    :=20  // Aplicación Asociada
+
+[FIELDS]
+MNU_MODULO.TITLE      :=Módulo
+MNU_MODULO.INCREMENTAL:=.T.
+MNU_MODULO.ZERO       :=.T.
+MNU_MODULO.REPEAT     :=.T.
+MNU_MODULO.PICTURE    :=99
+MNU_MODULO.EDITTYPE   :=1
+MNU_MODULO.WHEN       :=.T.
+MNU_MODULO.VALID      :=.T.
+MNU_MODULO.UNIQUE     :=.T.
+MNU_MODULO.TOOLTIP    :=""
+MNU_MODULO.MESSAGE    :=""
+
+MNU_TITULO.TITLE      :=Título de la Aplicación
+MNU_TITULO.REPEAT     :=.T.
+MNU_TITULO.EMPTY      :=.F.
+MNU_TITULO.EDITTYPE   :=1
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=NEW.BMP
+BTN01_ACTION :=oQuickBrw:Append()
+BTN01_WHEN   :=(nOption=0)
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir Registro
+BTN01_TYPE   :=NEW
+
+[BOTONES]
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=oQuickBrw:View()
+BTN02_WHEN   :=(nOption=0 .AND. !EMPTY(oQuickBrw:cView))
+BTN02_TOOLTIP:=Consultar Registro
+BTN02_MESSAGE:=Consultar Registro
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=OPEN.BMP
+BTN03_ACTION :=oQuickBrw:ActivateGets()
+BTN03_WHEN   :=(nOption=0)
+BTN03_TOOLTIP:=Modificar Tabla
+BTN03_MESSAGE:=Modificar Tabla
+
+// Eliminar
+BTN04_BMP    :=DEL.BMP
+BTN04_ACTION :=oQuickBrw:Delete()
+BTN04_WHEN   :=(nOption=0)
+BTN04_TOOLTIP:=Eliminar Tabla
+
+// Ir Final final del Archivo
+BTN10_BMP    :=TOP.BMP
+BTN10_ACTION :=oBrw:GoTop()
+BTN10_WHEN   :=(nOption=0)
+BTN10_TOOLTIP:=Primer Registro
+
+// Avance de Pagina
+BTN11_BMP    :=FORWARD.BMP
+BTN11_ACTION :=oBrw:PageDown()
+BTN11_WHEN   :=(nOption=0)
+BTN11_TOOLTIP:=Avance de Página
+
+// Pagina Previa
+BTN12_BMP    :=REWIND.BMP
+BTN12_ACTION :=oBrw:PageUp()
+BTN12_WHEN   :=(nOption=0)
+BTN12_TOOLTIP:=Avance de Página
+
+// Ir Final final del Archivo
+BTN13_BMP    :=BOTTOM.BMP
+BTN13_ACTION :=oBrw:GoBottom()
+BTN13_WHEN   :=(nOption=0)
+BTN13_TOOLTIP:=Ultimo Registro
+//
+BTN14_BMP    :=EXIT.BMP
+BTN14_ACTION :=oWnd:End()
+BTN14_WHEN   :=nOption=0
+BTN14_TOOLTIP:=Cerrar
+
+// Grabar
+BTN19_BMP    :=SAVEPRJ.BMP
+BTN19_ACTION :=oQuickBrw:Save()
+BTN19_WHEN   :=nOption!=0
+BTN19_TOOLTIP:=Grabar Registro
+
+// Cancelar
+BTN20_BMP    :=EXIT.BMP
+BTN20_ACTION :=oQuickBrw:Cancel()
+BTN20_WHEN   :=nOption!=0
+BTN20_TOOLTIP:=Cerrar

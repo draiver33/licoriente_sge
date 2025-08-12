@@ -1,0 +1,87 @@
+//
+// EDITOR DEL MENU DE APLICACIONES
+//
+[MAIN]
+TITLE     :=Seleccionar Campos
+PRIMARYKEY:=
+DPXBASE   :=
+PRESAVE   :=
+CANCEL    :=
+DELETE    :=
+PREDELETE :=
+VIEW      :=
+RECORD    :=Registro
+MODULE    :=20  // Aplicación Asociada
+
+[FIELDS]
+CAM_NAME.TITLE    :=Campo
+CAM_TYPE.TITLE    :=Tipo
+CAM_LEN.TITLE     :=Lon.
+CAM_DEC.TITLE     :=Dec.
+CAM_DESCRI.TITLE  :=Descripción
+
+// Antes de Borrar
+[BOTONES]
+// Ir Final final del Archivo
+BTN02_BMP    :=TOP.BMP
+BTN02_ACTION :=oBrw:GoTop()
+BTN02_WHEN   :=(nOption=0)
+BTN02_TOOLTIP:=Primer Registro
+
+// Avance de Pagina
+BTN03_BMP    :=FORWARD.BMP
+BTN03_ACTION :=oBrw:PageDown()
+BTN03_WHEN   :=(nOption=0)
+BTN03_TOOLTIP:=Avance de Página
+
+// Pagina Previa
+BTN04_BMP    :=REWIND.BMP
+BTN04_ACTION :=oBrw:PageUp()
+BTN04_WHEN   :=(nOption=0)
+BTN04_TOOLTIP:=Avance de Página
+
+// Ir Final final del Archivo
+BTN05_BMP    :=BOTTOM.BMP
+BTN05_ACTION :=oBrw:GoBottom()
+BTN05_WHEN   :=(nOption=0)
+BTN05_TOOLTIP:=Ultimo Registro
+//
+BTN06_BMP    :=EXIT.BMP
+BTN06_ACTION :=oWnd:End()
+BTN06_WHEN   :=nOption=0
+BTN06_TOOLTIP:=Cerrar
+
+// Cancelar
+BTN20_BMP    :=EXIT.BMP
+BTN20_ACTION :=oQuickBrw:Cancel()
+BTN20_WHEN   :=nOption!=0
+BTN20_TOOLTIP:=Cerrar
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

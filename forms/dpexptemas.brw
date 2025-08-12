@@ -1,0 +1,31 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPEXPTEMAS}
+TABLE     :=DPEXPTEMAS
+WHERE     :=
+ORDER BY  :=TEM_CODIGO
+GROUP BY  :=
+TOP       :=3
+LEFT      :=20
+WIDTH     :=38
+HEIGHT    :=28
+LIMIT     :=0
+LVSCROLL  := .T.
+LHSCROLL  := .T.
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+COLORTEXT :=0
+STYLE     :=0
+FREEZE    :=4
+
+[BOTONES]
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Descripción
+COL01_FIELD :=TEM_CODIGO
+COL01_WIDTH :=280
+[JOIN]
+
+

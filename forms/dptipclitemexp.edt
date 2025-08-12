@@ -1,0 +1,11 @@
+TMDICHILD|1|0|0|605|405|15724527|0|1|1|Modificar Tipo de Documentos de Cliente |
+TSAY|5|48|12|148|20|15724527|0|2|1|Tema para Anular|
+TSAY|10|104|20|148|20|15724527|0|2|1|Tema para Modificar|
+TCOMBOBOX|5|124|16|344|24|16777215|0|3|1||
+TCOMBOBOX|10|64|16|336|24|16777215|0|3|1||
+TSBUTTON|5|216|290|92|42|15724527|0|4|1|Grabar|
+TSBUTTON|10|216|378|92|42|15724527|0|4|1|Cancelar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Verdana",0,-10,.T.,700,.F.}

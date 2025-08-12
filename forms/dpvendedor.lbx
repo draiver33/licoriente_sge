@@ -1,0 +1,159 @@
+//
+// 
+// TABLAS DE DATOS PARA CLIENTES
+//
+
+TITLE     :={oDp:DPVENDEDOR}
+TABLE     :=DPVENDEDOR
+SELECT    :=VEN_CODIGO,VEN_NOMBRE,VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,IF(CLI_CODVEN<>'',COUNT(*),0) AS CUANTOS,VEN_SITUAC
+
+WHERE     :=
+ORDER BY  :=VEN_CODIGO
+GROUP BY  :=VEN_CODIGO,VEN_NOMBRE
+
+WIDTH :=825
+HEIGHT:=530
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+
+INNER     :=LEFT JOIN DPCLIENTES ON VEN_CODIGO=CLI_CODVEN OR CLI_CODVEN IS NULL
+WHERE     :=
+
+STYLE     :=0
+COLORPANE2:=16771797
+COLORPANE1:=16774378
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Incluir
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPVENDEDOR",1,IIF(oCursor:Eof(),NIL,oCursor:VEN_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir Registro
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPVENDEDORCON",NIL,oCursor:VEN_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar Registro
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPVENDEDOR",3,oCursor:VEN_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar Registro
+BTN03_TYPE   :=OPEN
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Unir Vendedores
+BTN05_BMP    :=xUnir.BMP
+BTN05_ACTION :=SCRRUN("DPCHANGECOD","DPVENDEDOR","VEN_CODIGO","VEN_NOMBRE",oCursor:VEN_CODIGO)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Unir Vendedores
+BTN05_MESSAGE:=Unir Vendedores
+BTN05_TYPE   :=OTHER
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+BTN07_BMP    :=FILTRAR.BMP
+BTN07_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN07_WHEN   :=!oCursor:Eof()
+BTN07_TOOLTIP:=Filtrar Registros
+BTN07_MESSAGE:=Filtrar Registros
+BTN07_TYPE   :=FILTER
+
+
+// Clientes Asociados
+BTN08_BMP    :=cliente2.BMP 
+BTN08_ACTION :=DPLBX("DPCLIENT.LBX",oDp:DPCLIENTES+","+oDp:xDPVENDEDOR+":"+oCursor:VEN_CODIGO+" "+ALLTRIM(oCursor:VEN_NOMBRE),"CLI_CODVEN"+GetWhere("=",oCursor:VEN_CODIGO))
+BTN08_WHEN   :=.T.
+BTN08_TOOLTIP:=Clientes
+BTN08_MESSAGE:=Clientes
+BTN08_TYPE   :=OTHER
+
+
+// Ejecutar Query
+BTN11_BMP    :=xPRINT.BMP
+BTN11_ACTION :=REPORTE("DPVENDEDOR")
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Ejecutar Reporte
+BTN11_MESSAGE:=Ejecutar Reporte
+BTN11_TYPE   :=QUERY
+
+// Ir al Primer Registro
+BTN12_BMP    :=xTOP.BMP
+BTN12_ACTION :=oBrw:GoTop()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Primer Registro
+BTN12_TYPE   :=TOP
+
+// Registro Siguiente
+BTN13_BMP    :=xSIG.BMP
+BTN13_ACTION :=oBrw:PageDown()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Registro siguiente
+BTN13_TYPE   :=FORWARD
+
+// Registro Anterior
+BTN14_BMP    :=xANT.BMP
+BTN14_ACTION :=oBrw:PageUp()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Registro anterior
+BTN14_TYPE   :=REWIND
+
+// Ir al Ultimo Registro
+BTN15_BMP    :=xFIN.BMP
+BTN15_ACTION :=oBrw:GoBottom()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ultimo Registro
+BTN15_TYPE   :=BOTTOM
+
+// Salir
+BTN16_BMP    :=xSALIR.BMP
+BTN16_ACTION :=oWnd:End()
+BTN16_WHEN   :=.T.
+BTN16_TOOLTIP:=Cerrar
+BTN16_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Nombre
+COL03_HEADER:=% Venta
+COL04_HEADER:=% Cobro
+COL05_HEADER:=% Pago
+COL06_HEADER:=Clientes
+COL06_WIDTH :=095
+COL06_DATA  :=TRAN(oCursor:CUANTOS,"999999")
+COL06_ALING :=1
+COL07_HEADER:=Situación
+

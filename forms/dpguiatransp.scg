@@ -1,0 +1,4 @@
+GTR_MTOCAL	Caleteros	GET	N				XCalendar(oGet)	T	99999999999.99					F	F	F			
+GTR_MTOFLE	Flete	GET	N				XCalendar(oGet)	T	99999999999.99					F	F	F			
+GTR_MTOOTR	Otros Gastos	GET	N				XCalendar(oGet)	T	99999999999.99					F	F	F			
+GTR_MTOVIA	Viáticos	GET	N				XCalendar(oGet)	T	99999999999.99					F	F	F				

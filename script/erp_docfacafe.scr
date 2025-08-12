@@ -1,0 +1,211 @@
+// "NAME": "erp_docfacafe"
+// "DESCRIPTION": "Aplicar Notas de Credito y Retenciones a Documentos Afectados"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPCLIENTES","DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cTipDoc,cCodigo,cNumero)
+  LOCAL oNota,oFacAfe,oNew,aData,cRecNum
+  LOCAL nCxC:=0,cTipAfe,cFacAfe
+
+  DEFAULT cCodSuc:=oDp:cSucursal,cTipDoc:="CRE",cCodigo:="0000000001",cNumero:="0000000001"
+
+//  Documento Origen    
+    oNota:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+;
+                    "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                    "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                    "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                    "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+                    "DOC_TIPTRA='D' AND DOC_ACT=1 LIMIT 1 ",.T.)
+
+    //oNota:Browse()
+    IF oNota:RecCount()=0
+      msgalert("Error al procesar el cruce de documentos","Nota de Credito o Retencion")
+      RETURN .F.
+    ENDIF
+
+
+//  Factura Afectada   
+    oFacAfe:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+;
+                    "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                    "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                    "DOC_TIPDOC"+GetWhere("=",oNota:DOC_TIPAFE)+" AND "+;
+                    "DOC_NUMERO"+GetWhere("=",oNota:DOC_FACAFE)+" AND "+;
+                    "DOC_TIPTRA='D' AND DOC_ACT=1 LIMIT 1 ",.T.)
+
+    //oFacAfe:Browse()
+    IF oFacAfe:RecCount()=0
+      msgalert("Error al localizar la factura afectada","Nota de Credito o Retencion")
+      RETURN .F.
+    ENDIF
+
+
+//  Crear Recibo
+    cRecNum:=SQLINCREMENTAL("DPRECIBOSCLI","REC_NUMERO","REC_CODSUC"+GetWhere("=",cCodSuc))
+
+    oNew:=OpenTable("SELECT * FROM DPRECIBOSCLI",.F.)
+    oNew:Append()
+    AEVAL(oNota:aFields,{|a,n|oNew:Replace(a[1],oNota:FieldGet(n))})
+
+    oNew:Replace("REC_NUMERO", cRecNum)
+    oNew:Replace("REC_CODSUC", cCodSuc)
+    oNew:Replace("REC_CODIGO", cCodigo)
+    oNew:Replace("REC_CODCOB", oNota:DOC_CODVEN)
+    oNew:Replace("REC_NUMMEN", 0)
+    oNew:Replace("REC_FECHA" , oNota:DOC_FECHA)
+    oNew:Replace("REC_TIPPAG", "P")
+    oNew:Replace("REC_CODCAJ", "000001")
+    oNew:Replace("REC_VALCAM", 1)
+    oNew:Replace("REC_CODMON", oDp:cMoneda)
+    oNew:Replace("REC_HORA"  , oNota:DOC_HORA)
+    oNew:Replace("REC_ACT"   , 1)
+    oNew:Replace("REC_TIPDOC", "")
+    oNew:Replace("REC_NUMDOC", "")
+    oNew:Replace("REC_COMEN1", "")
+    oNew:Replace("REC_COMEN2", "")
+    oNew:Replace("REC_CENCOS", oDp:cCencos)
+    oNew:Replace("REC_CBTNUM", "")
+    oNew:Replace("REC_MONTO" , 0)
+    oNew:Replace("REC_MTOIVA", 0)
+    oNew:Replace("REC_FILMAI", 0)
+    oNew:Replace("REC_FCHREG", oNota:DOC_FECHA)
+    oNew:Commit()
+    oNew:End()
+
+//  Crear Documento CxC
+    aData:={}
+    AEVAL(oNota:aFields,{|a,n|AADD(aData,oNota:Fieldget(n))})
+
+    oNew:=OpenTable("SELECT * FROM DPDOCCLI",.F.)
+    oNew:Append()
+    AEVAL(oNota:aFields,{|a,n|oNew:Replace(a[1],oNota:FieldGet(n))})
+    AEVAL(oNota:aFields,{|a,n|IF(a[3]="N",oNew:Replace(a[1],0),NIL)})        // Todos los numericos en Cero
+    nCxC:=oNota:DOC_CXC*-1
+
+    oNew:Replace("DOC_TIPDOC", oNota:DOC_TIPDOC)
+    oNew:Replace("DOC_NUMERO", oNota:DOC_NUMERO) 
+    oNew:Replace("DOC_FECHA" , oNota:DOC_FECHA) 
+    oNew:Replace("DOC_CODVEN", oNota:DOC_CODVEN)
+    oNew:Replace("DOC_CODSUC", oNota:DOC_CODSUC)
+    oNew:Replace("DOC_NETO"  , oNota:DOC_NETO)
+    oNew:Replace("DOC_CENCOS", oNota:DOC_CENCOS)
+    oNew:Replace("DOC_CONDIC", oNota:DOC_CONDIC)
+    oNew:Replace("DOC_PLAZO" , 0)
+    oNew:Replace("DOC_FCHVEN", oNota:DOC_FECHA)
+    oNew:Replace("DOC_HORA"  , oNota:DOC_HORA)
+    oNew:Replace("DOC_IMPOTR", oNota:DOC_IMPOTR)
+    oNew:Replace("DOC_VALCAM", oFacAfe:DOC_VALCAM)
+    oNew:Replace("DOC_NUMMEM", oNota:DOC_NUMMEM)
+    oNew:Replace("DOC_ESTADO", "AC")
+    oNew:Replace("DOC_TIPTRA", "P")
+    oNew:Replace("DOC_RECNUM", cRecNum) 
+    oNew:Replace("DOC_CXC"   , nCxC)
+    oNew:Replace("DOC_NUMFIS", oNota:DOC_NUMFIS)
+    oNew:Replace("DOC_CODTRA", oNota:DOC_CODTRA) 
+    oNew:Replace("DOC_USUARI", oNota:DOC_USUARI)
+    oNew:Replace("DOC_DESCCO", oNota:DOC_DESCCO)
+    oNew:Replace("DOC_ACT"   , oNota:DOC_ACT)
+    oNew:Replace("DOC_SERFIS", oNota:DOC_SERFIS)
+    oNew:Replace("DOC_MODFIS", oNota:DOC_MODFIS)
+    oNew:Replace("DOC_FACAFE", oNota:DOC_FACAFE)
+    oNew:Replace("DOC_FCHREC", oNota:DOC_FECHA)
+    oNew:Replace("DOC_ZONANL", oNota:DOC_ZONANL)
+    oNew:Replace("DOC_DOCORG", "P")
+    oNew:Replace("DOC_TIPAFE", oNota:DOC_TIPAFE)
+    oNew:Replace("DOC_IMPRES", oNota:DOC_IMPRES)
+    oNew:Replace("DOC_NUMGTR", oNota:DOC_NUMGTR)
+    oNew:Replace("DOC_BASNET", oNota:DOC_BASNET)
+    oNew:Replace("DOC_PLAEXP", oNota:DOC_PLAEXP)
+    oNew:Replace("DOC_EXPEXP", oNota:DOC_EXPEXP)
+    oNew:Replace("DOC_MTOIVA", oNota:DOC_MTOIVA)
+    oNew:Replace("DOC_ASODOC", oNota:DOC_ASODOC)
+    oNew:Replace("DOC_MTOEXE", oNota:DOC_MTOEXE)
+    oNew:Commit()
+    oNew:End()
+
+//  Crear Documento rebaja de factura
+    aData:={}
+    AEVAL(oNota:aFields,{|a,n|AADD(aData,oNota:Fieldget(n))})
+
+    oNew:=OpenTable("SELECT * FROM DPDOCCLI",.F.)
+    oNew:Append()
+    AEVAL(oNota:aFields,{|a,n|oNew:Replace(a[1],oNota:FieldGet(n))})
+    AEVAL(oNota:aFields,{|a,n|IF(a[3]="N",oNew:Replace(a[1],0),NIL)})        // Todos los numericos en Cero
+    nCxC:=oFacAfe:DOC_CXC*-1
+
+    oNew:Replace("DOC_TIPDOC", oFacAfe:DOC_TIPDOC)
+    oNew:Replace("DOC_NUMERO", oFacAfe:DOC_NUMERO) 
+    oNew:Replace("DOC_FECHA" , oNota:DOC_FECHA) 
+    oNew:Replace("DOC_CODVEN", oFacAfe:DOC_CODVEN)
+    oNew:Replace("DOC_CODSUC", oFacAfe:DOC_CODSUC)
+    oNew:Replace("DOC_NETO"  , oNota:DOC_NETO)
+    oNew:Replace("DOC_CENCOS", oFacAfe:DOC_CENCOS)
+    oNew:Replace("DOC_CONDIC", oFacAfe:DOC_CONDIC)
+    oNew:Replace("DOC_PLAZO" , 0)
+    oNew:Replace("DOC_FCHVEN", oNota:DOC_FECHA)
+    oNew:Replace("DOC_HORA"  , TIME())
+    oNew:Replace("DOC_IMPOTR", oFacAfe:DOC_IMPOTR)
+    oNew:Replace("DOC_VALCAM", oFacAfe:DOC_VALCAM)
+    oNew:Replace("DOC_NUMMEM", oFacAfe:DOC_NUMMEM)
+    oNew:Replace("DOC_ESTADO", "AC")
+    oNew:Replace("DOC_TIPTRA", "P")
+    oNew:Replace("DOC_RECNUM", cRecNum) 
+    oNew:Replace("DOC_CXC"   , nCxC)
+    oNew:Replace("DOC_NUMFIS", oFacAfe:DOC_NUMFIS)
+    oNew:Replace("DOC_CODTRA", oFacAfe:DOC_CODTRA) 
+    oNew:Replace("DOC_USUARI", oNota:DOC_USUARI)
+    oNew:Replace("DOC_DESCCO", oNota:DOC_DESCCO)
+    oNew:Replace("DOC_ACT"   , oNota:DOC_ACT)
+    oNew:Replace("DOC_SERFIS", oFacAfe:DOC_SERFIS)
+    oNew:Replace("DOC_MODFIS", oFacAfe:DOC_MODFIS)
+    oNew:Replace("DOC_FACAFE", oFacAfe:DOC_FACAFE)
+    oNew:Replace("DOC_FCHREC", oNota:DOC_FECHA)
+    oNew:Replace("DOC_ZONANL", oFacAfe:DOC_ZONANL)
+    oNew:Replace("DOC_DOCORG", "P")
+    oNew:Replace("DOC_TIPAFE", oFacAfe:DOC_TIPAFE)
+    oNew:Replace("DOC_IMPRES", oFacAfe:DOC_IMPRES)
+    oNew:Replace("DOC_NUMGTR", oFacAfe:DOC_NUMGTR)
+    oNew:Replace("DOC_BASNET", 0)
+    oNew:Replace("DOC_PLAEXP", oFacAfe:DOC_PLAEXP)
+    oNew:Replace("DOC_EXPEXP", oFacAfe:DOC_EXPEXP)
+    oNew:Replace("DOC_MTOIVA", 0)
+    oNew:Replace("DOC_ASODOC", oFacAfe:DOC_ASODOC)
+    oNew:Replace("DOC_MTOEXE", 0)
+    oNew:Commit()
+    oNew:End()
+
+//  Actualizar Estado del Documento Creado,numero y fecha de recibo aplicado
+    SQLUPDATE("DPDOCCLI",{"DOC_VALCAM","DOC_ESTADO","DOC_RECNUM","DOC_FCHREC"},{oFacAfe:DOC_VALCAM,"PA",cRecNum,oNota:DOC_FECHA},"DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                                                                                                                 "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                                                                                                                 "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                                                                                                                 "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+                                                                                                                                 "DOC_TIPTRA='D' AND DOC_ACT=1 LIMIT 1 ") 
+
+
+//  Actualizar Estado del Documento Afectado,numero y fecha de recibo aplicado
+    SQLUPDATE("DPDOCCLI",{"DOC_RECNUM","DOC_FCHREC"},{cRecNum,oNota:DOC_FECHA},"DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                                                               "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                                                               "DOC_TIPDOC"+GetWhere("=",oFacAfe:DOC_TIPDOC)+" AND "+;
+                                                                               "DOC_NUMERO"+GetWhere("=",oFacAfe:DOC_NUMERO)+" AND "+;
+                                                                               "DOC_TIPTRA='D' AND DOC_ACT=1 LIMIT 1 ") 
+
+
+
+    oNota:End()
+    oFacAfe:End()
+
+
+//? oDp:lDocFacAfe,"Afectar Documento"
+
+RETURN .T.
+//EOF()
+
+
+
+
+
+
+

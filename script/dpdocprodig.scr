@@ -1,0 +1,61 @@
+// Programa   : DPDOCPRODIG
+// Fecha/Hora : 10/02/2012 12:21:23
+// Propósito  : Digitalizar Documento de Compra
+// Creado Por : Juan Navas
+// Llamado por: DPDOCPROMNU    
+// Aplicación : Ventas
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cTipDoc,cCodigo,cNumero,lTipDoc)
+   LOCAL nNumMain,cTitle,lReqSca,lReqDig,cWhere,cCodUsu:=""
+
+   // Indica si se Ejecuta según Tipo de Documento
+
+   DEFAULT lTipDoc:=.F.,;
+           cTipDoc:="FAC"
+
+
+   IF lTipDoc
+   
+     lReqDig:=SQLGET("DPTIPDOCPRO","TDC_REQDIG,TDC_REQSCA","TDC_TIPO"+GetWhere("=",cTipDoc))
+     lReqSca:=IF( Empty(oDp:aRow), .F., oDp:aRow[2])
+
+    //? lReqDig,lReqSca
+
+     IF !lReqDig .AND. !lReqSca
+         RETURN 0
+     ENDIF
+
+   ENDIF 
+
+   /*
+   // Busca si el Usuario esta Autorizado
+   */
+    
+   cCodUsu:=SQLGET("DPTABXUSU","TXU_CODUSU,TXU_PERMIS",;
+                   "TXU_TABLA"+GetWhere("=","DPTIPDOCPROSCANNER")+" AND TXU_CODUSU"+GetWhere("=",oDp:cUsuario))
+
+   IF !Empty(cCodUsu) .AND. !oDp:aRow[2]
+      RETURN 0
+   ENDIF
+
+   cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+           "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+           "DOC_TIPTRA"+GetWhere("=","D")
+
+   nNumMain:=SQLGET("DPDOCPRO","DOC_FILMAI",cWhere)
+
+   cTitle  :=cTipDoc+" "+cNumero
+
+   nNumMain:=EJECUTAR("DPFILEEMPMAIN",nNumMain,cTitle,"DPDOCPRO",NIL,NIL,lReqSca)
+
+   ? "Numero generado",nnummain
+
+   SQLUPDATE("DPDOCPRO","DOC_FILMAI",nNumMain,cWhere)
+
+RETURN nNumMain
+// EOF

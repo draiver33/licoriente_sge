@@ -1,0 +1,14 @@
+TMDICHILD|1|0|0|753|581|15724527|0|1|1|Optimizar Consulta SQL|
+TSAY|5|51|4|132|15|15724527|0|2|1|Consulta Actual|
+TSAY|10|420|392|168|30|15724527|0|3|1|Tiempo Actual:1|
+TSAY|15|236|12|132|15|15724527|0|2|1|Consulta Sugerida|
+TSAY|20|452|392|176|30|15724527|0|3|1|Tiempo Sugerido:2|
+TSAY|25|428|12|284|20|15724527|0|2|1|Tabla :Indefinida|
+TSAY|30|450|12|284|20|15724527|0|2|1|Indice:Indefinido|
+TSAY|35|472|12|284|20|15724527|0|2|1|Clave :Indefinido|
+TMULTIGET|5|70|8|728|162|16777215|0|4|1||
+TMULTIGET|10|252|8|728|162|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.T.,700,.F.}

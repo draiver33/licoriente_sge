@@ -1,0 +1,481 @@
+// Programa   : DPSUPERVISOR
+// Fecha/Hora : 15/11/2006 09:57:20
+// Propósito  : Incluir/Modificar DPSUPERVISOR
+// Creado Por : Oscar Londoño
+// Llamado por: DPSUPERVISOR.LBX
+// Aplicación : Inventario
+// Tabla      : DPSUPERVISOR
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNCTION MAIN(nOption,cCodigo)
+  LOCAL oBtn,oTable,oGet,oFont,oFontH,oFontB,oFontG,oBrwC,oBrwP,oCol
+  LOCAL cTitle,cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  LOCAL nMonto:=0, I
+  LOCAL cTitle:=""
+  LOCAL aItems1:=GETOPTIONS("DPSUPERVISOR", "SUP_SITUAC"),;
+        aItems2:=GETOPTIONS("DPSUPERVISOR", "SUP_COMVEN"),;
+        aItems3:=GETOPTIONS("DPSUPERVISOR", "SUP_CALVEN"),;
+        aItems4:=GETOPTIONS("DPSUPERVISOR", "SUP_COMCOB"),;
+        aItems5:=GETOPTIONS("DPSUPERVISOR", "SUP_CALCOB"),;
+        aDpComCob:={},;
+        aDpComPun:={},;
+        aDpMetas:={},;
+        aTotales:={0,0,0,0,0,0,0,0,0,0,0,0,0}
+
+  DEFAULT cCodigo:="000000",nOption:=1
+
+  DEFINE FONT oFont  NAME "Verdana" SIZE 0, -10 BOLD
+  DEFINE FONT oFontH  NAME "Verdana" SIZE 0, -10 BOLD
+  DEFINE FONT oFontB NAME "Arial"   SIZE 0, -12 BOLD ITALIC
+  DEFINE FONT oFontG NAME "Arial"   SIZE 0, -11
+
+  nClrText:=10485760 // Color del texto
+  cSql    :="SELECT * FROM DPSUPERVISOR WHERE SUP_CODIGO"+GetWhere("=", cCodigo)
+
+  IF nOption=1 // Incluir
+   cTitle   :=" Incluir {oDp:DPSUPERVISOR}"
+  ELSE // Modificar o Consultar
+   cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" {oDp:DPSUPERVISOR}"
+  ENDIF
+
+  oTable   :=OpenTable(cSql, nOption!=1)
+
+  IF nOption=1 .AND. oTable:RecCount()=0 // Genera Cursor Vacio
+   oTable:End()
+   cSql     :=[SELECT * FROM DPSUPERVISOR]
+   oTable   :=OpenTable(cSql,.F.) // nOption!=1)
+  ENDIF
+
+  oTable:cPrimary:="SUP_CODIGO" // Clave de Validación de Registro
+
+
+  oSupervisor:=DPEDIT():New(cTitle, "DPSUPERVISOR.EDT", "oSupervisor", .F.)
+  oSupervisor:nOption  :=nOption
+  oSupervisor:SetTable(oTable, .F.) // Asocia la tabla <cTabla> con el formulario oSupervisor
+  oSupervisor:SetScript()        // Asigna Funciones DpXbase como Metodos de oSupervisor
+  oSupervisor:SetDefault()       // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+  oSupervisor:nClrPane:=oDp:nGris
+  oSupervisor:cCodSup  :=cCodigo
+  oSupervisor:aDpComCob:=aDpComCob
+  oSupervisor:aDpComPun:=aDpComPun
+  oSupervisor:aDpMetas:=aDpMetas
+
+  IF oSupervisor:nOption=1 // Incluir en caso de ser Incremental
+   oSupervisor:SUP_CODIGO:=oSupervisor:Incremental("SUP_CODIGO",.T.)
+  ENDIF
+
+  oSupervisor:CreateWindow()       // Presenta la Ventana
+
+  //
+  // Campo : SUP_CODIGO
+  // Uso   : Código                                  
+  //
+  @ 1.0, 1.0 GET oSupervisor:oSUP_CODIGO  VAR oSupervisor:SUP_CODIGO  VALID CERO(oSupervisor:SUP_CODIGO).AND.oSupervisor:ValUnique(oSupervisor:SUP_CODIGO);
+              WHEN (AccessField("DPSUPERVISOR", "SUP_CODIGO", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG;
+              SIZE 24,10
+
+   oSupervisor:oSUP_CODIGO:cMsg    :="Código"
+   oSupervisor:oSUP_CODIGO:cToolTip:="Código"
+
+  @ oSupervisor:oSUP_CODIGO:nTop-08,oSupervisor:oSUP_CODIGO:nLeft SAY "Código" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+  //
+  // Campo : SUP_NOMBRE
+  // Uso   : Nombre                                  
+  //
+  @ 2.8, 1.0 GET oSupervisor:oSUP_NOMBRE  VAR oSupervisor:SUP_NOMBRE ;
+              WHEN (AccessField("DPSUPERVISOR","SUP_NOMBRE",oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG;
+              SIZE 160,10
+
+   oSupervisor:oSUP_NOMBRE:cMsg    :="Nombre"
+   oSupervisor:oSUP_NOMBRE:cToolTip:="Nombre"
+
+  @ oSupervisor:oSUP_NOMBRE:nTop-08,oSupervisor:oSUP_NOMBRE:nLeft SAY "Nombre" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+  //
+  // Campo : SUP_SITUAC
+  // Uso   : Estado                              
+  //
+  @ 4.1, 1.0 COMBOBOX oSupervisor:oSUP_SITUAC VAR oSupervisor:SUP_SITUAC ITEMS aItems1;
+              WHEN (AccessField("DPSUPERVISOR", "SUP_SITUAC", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG
+
+  ComboIni(oSupervisor:oSUP_SITUAC)
+
+   oSupervisor:oSUP_SITUAC:cMsg    :="Estado"
+   oSupervisor:oSUP_SITUAC:cToolTip:="Estado"
+
+  @ oSupervisor:oSUP_SITUAC:nTop-08,oSupervisor:oSUP_SITUAC:nLeft SAY "Estado" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+
+  @ 1,0 FOLDER oSupervisor:oFolder ITEMS "Datos Básicos","Datos Adicionales", "Comisiones";
+         FONT oFont
+   
+  // Datos Basicos
+  SetFolder(1)
+
+   //
+  // Campo : SUP_DIREC1
+  // Uso   : Dirección 1                             
+  //
+  @ 1.1, 0.0 GET oSupervisor:oSUP_DIREC1  VAR oSupervisor:SUP_DIREC1 ;
+                    WHEN (AccessField("DPSUPERVISOR","SUP_DIREC1",oSupervisor:nOption);
+                    .AND. oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 160,10
+
+    oSupervisor:oSUP_DIREC1:cMsg    :="Dirección 1"
+    oSupervisor:oSUP_DIREC1:cToolTip:="Dirección 1"
+
+  @ oSupervisor:oSUP_DIREC1:nTop-08,oSupervisor:oSUP_DIREC1:nLeft SAY "Dirección" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+  //
+  // Campo : SUP_DIREC2
+  // Uso   : Dirección 2                             
+  //
+  @ 2.9, 0.0 GET oSupervisor:oSUP_DIREC2  VAR oSupervisor:SUP_DIREC2 ;
+                    WHEN (AccessField("DPSUPERVISOR","SUP_DIREC2",oSupervisor:nOption);
+                    .AND. oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 160,10
+
+    oSupervisor:oSUP_DIREC2:cMsg    :="Dirección 2"
+    oSupervisor:oSUP_DIREC2:cToolTip:="Dirección 2"
+
+
+  //
+  // Campo : SUP_DIREC3
+  // Uso   : Dirección 3                             
+  //
+  @ 4.7, 0.0 GET oSupervisor:oSUP_DIREC3  VAR oSupervisor:SUP_DIREC3 ;
+                    WHEN (AccessField("DPSUPERVISOR","SUP_DIREC3",oSupervisor:nOption);
+                    .AND. oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 160,10
+
+    oSupervisor:oSUP_DIREC3:cMsg    :="Dirección 3"
+    oSupervisor:oSUP_DIREC3:cToolTip:="Dirección 3"
+
+
+  //
+  // Campo : SUP_TELEFO
+  // Uso   : Telefono                                
+  //
+  @ 6.5, 0.0 GET oSupervisor:oSUP_TELEFO  VAR oSupervisor:SUP_TELEFO ;
+                    WHEN (AccessField("DPSUPERVISOR", "SUP_TELEFO", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 120,10
+
+    oSupervisor:oSUP_TELEFO:cMsg    :="Teléfono"
+    oSupervisor:oSUP_TELEFO:cToolTip:="Teléfono"
+
+  @ 0,0 SAY "Teléfono" PIXEL;
+        SIZE NIL,7 FONT oFont COLOR nClrText,0
+
+
+  //
+  // Campo : SUP_CELULA
+  // Uso   : Teléfono Celular                        
+  //
+  @ 8.3, 0.0 GET oSupervisor:oSUP_CELULA  VAR oSupervisor:SUP_CELULA ;
+                    WHEN (AccessField("DPSUPERVISOR", "SUP_CELULA", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 60,10
+
+    oSupervisor:oSUP_CELULA:cMsg    :="Teléfono Celular"
+    oSupervisor:oSUP_CELULA:cToolTip:="Teléfono Celular"
+
+  @ oSupervisor:oSUP_CELULA:nTop-08,oSupervisor:oSUP_CELULA:nLeft SAY "Teléfono Celular" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_METCOB
+  // Uso   : Meta de Cobranza
+  //
+  @ 8.3, 0.0 GET oSupervisor:oSUP_METCOB VAR oSupervisor:SUP_METCOB PICTURE "9999999999.99";
+                    WHEN (AccessField("DPSUPERVISOR", "SUP_METCOB", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+                    FONT oFontG;
+                    SIZE 60,10;
+                    RIGHT
+
+    oSupervisor:oSUP_METCOB:cMsg    :="Meta de Cobranza"
+    oSupervisor:oSUP_METCOB:cToolTip:="Meta de Cobranza"
+
+  @ oSupervisor:oSUP_METCOB:nTop-08,oSupervisor:oSUP_METCOB:nLeft SAY "Meta de Cobranza" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+
+  // Datos Adicionales
+  SetFolder(2)
+  oSupervisor:oScroll:=oSupervisor:ScrollGet("DPSUPERVISOR", "DPSUPERVISOR.SCG", cExcluye)
+  oSupervisor:oScroll:SetColSize(210, 322, 0)
+  oSupervisor:oScroll:SetColorHead(CLR_BLACK, 14671839, oFont)
+  oSupervisor:oScroll:SetColor(16770764, CLR_BLACK, 1, 16566954, oFontB)
+  oSupervisor:oScroll:SetColor(16770764, CLR_BLACK, 2, 16566954, oFont)
+
+  // Comisiones 
+  SetFolder(3)
+  @ 1,0 GROUP oGrp TO 4, 21.5 PROMPT "Comisiones por Venta"
+
+  //
+  // Campo : SUP_COMVEN
+  // Uso   : Comision por Venta
+  //
+  @ 4.1, 1.0 COMBOBOX oSupervisor:oSUP_COMVEN VAR oSupervisor:SUP_COMVEN ITEMS aItems2;
+              WHEN (AccessField("DPSUPERVISOR", "SUP_COMVEN", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG
+
+  ComboIni(oSupervisor:oSUP_COMVEN)
+
+  oSupervisor:oSUP_COMVEN:cMsg    :="Comision por Venta"
+  oSupervisor:oSUP_COMVEN:cToolTip:="Comision por Venta"
+
+  @ oSupervisor:oSUP_COMVEN:nTop-08,oSupervisor:oSUP_COMVEN:nLeft SAY "Comision por Venta" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_PORVEN
+  // Uso   : Porcentaje de Comision
+  //
+  @ 10.1, 0.0 GET oSupervisor:oSUP_PORVEN VAR oSupervisor:SUP_PORVEN PICTURE "999.999";
+               WHEN (AccessField("DPSUPERVISOR","SUP_PORVEN",oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+               FONT oFontG;
+               SIZE 24,10;
+               RIGHT
+
+  oSupervisor:oSUP_PORVEN:cMsg    :="% de Comision"
+  oSupervisor:oSUP_PORVEN:cToolTip:="% de Comision"
+
+  @ oSupervisor:oSUP_PORVEN:nTop-08,oSupervisor:oSUP_PORVEN:nLeft SAY "% de Comision" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_CALVEN
+  // Uso   : Calcular en Base a
+  //
+  @ 4.1, 1.0 COMBOBOX oSupervisor:oSUP_CALVEN VAR oSupervisor:SUP_CALVEN ITEMS aItems3;
+              WHEN (AccessField("DPSUPERVISOR", "SUP_CALVEN", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG
+
+  ComboIni(oSupervisor:oSUP_CALVEN)
+
+  oSupervisor:oSUP_CALVEN:cMsg    :="Calcular en Base a"
+  oSupervisor:oSUP_CALVEN:cToolTip:="Calcular en Base a"
+
+  @ oSupervisor:oSUP_CALVEN:nTop-08,oSupervisor:oSUP_CALVEN:nLeft SAY "Calcular en Base a" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_BONIFI
+  // Uso   : Bonificacion 100% sobre Vta. Anterior
+  //
+  @ 10.1, 0.0 GET oSupervisor:oSUP_BONIFI VAR oSupervisor:SUP_BONIFI PICTURE "9999999999.99";
+               WHEN (AccessField("DPSUPERVISOR","SUP_BONIFI",oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+               FONT oFontG;
+               SIZE 24,10;
+               RIGHT
+
+
+  oSupervisor:oSUP_BONIFI:cMsg    :="Bonificacion 100% sobre Vta. Anterior"
+  oSupervisor:oSUP_BONIFI:cToolTip:="Bonificacion 100% sobre Vta. Anterior"
+
+  @ oSupervisor:oSUP_BONIFI:nTop-08,oSupervisor:oSUP_BONIFI:nLeft SAY "Bonificacion 100% sobre Vta. Anterior" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  @ 1,0 GROUP oGrp TO 4, 21.5 PROMPT "Comisiones por Cobranza"
+
+  //
+  // Campo : SUP_COMCOB
+  // Uso   : Comision por Cobranza
+  //
+  @ 4.1, 1.0 COMBOBOX oSupervisor:oSUP_COMCOB VAR oSupervisor:SUP_COMCOB ITEMS aItems4;
+              WHEN (AccessField("DPSUPERVISOR", "SUP_COMCOB", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG
+
+  ComboIni(oSupervisor:oSUP_COMCOB)
+
+  oSupervisor:oSUP_COMCOB:cMsg    :="Comision por Venta"
+  oSupervisor:oSUP_COMCOB:cToolTip:="Comision por Venta"
+
+  @ oSupervisor:oSUP_COMCOB:nTop-08,oSupervisor:oSUP_COMCOB:nLeft SAY "Comision por Cobranza" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_PORCOB
+  // Uso   : Porcentaje de Comision
+  //
+  @ 10.1, 0.0 GET oSupervisor:oSUP_PORCOB VAR oSupervisor:SUP_PORCOB PICTURE "999.999";
+               WHEN (AccessField("DPSUPERVISOR","SUP_PORCOB",oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+               FONT oFontG;
+               SIZE 24,10;
+               RIGHT
+
+
+  oSupervisor:oSUP_PORCOB:cMsg    :="% de Comision"
+  oSupervisor:oSUP_PORCOB:cToolTip:="% de Comision"
+
+  @ oSupervisor:oSUP_PORCOB:nTop-08,oSupervisor:oSUP_PORCOB:nLeft SAY "% de Comision" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_CALCOB
+  // Uso   : Calcular en Base a
+  //
+  @ 4.1, 1.0 COMBOBOX oSupervisor:oSUP_CALCOB VAR oSupervisor:SUP_CALCOB ITEMS aItems5;
+              WHEN (AccessField("DPSUPERVISOR", "SUP_CALCOB", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+              FONT oFontG
+
+  ComboIni(oSupervisor:oSUP_CALCOB)
+
+  oSupervisor:oSUP_CALCOB:cMsg    :="Calcular en Base a"
+  oSupervisor:oSUP_CALCOB:cToolTip:="Calcular en Base a"
+
+  @ oSupervisor:oSUP_CALCOB:nTop-08,oSupervisor:oSUP_CALCOB:nLeft SAY "Calcular en Base a" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_LIMCOB
+  // Uso   : Cuota Limite
+  //
+  @ 10.1, 0.0 GET oSupervisor:oSUP_LIMCOB VAR oSupervisor:SUP_LIMCOB PICTURE "9999999999.99";
+               WHEN (AccessField("DPSUPERVISOR","SUP_LIMCOB",oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+               FONT oFontG;
+               SIZE 24,10;
+               RIGHT
+
+
+  oSupervisor:oSUP_LIMCOB:cMsg    :="Cuota Limite"
+  oSupervisor:oSUP_LIMCOB:cToolTip:="Cuota Limite"
+
+  @ oSupervisor:oSUP_LIMCOB:nTop-08,oSupervisor:oSUP_LIMCOB:nLeft SAY "Cuota Limite" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  //
+  // Campo : SUP_EXCCOB
+  // Uso   : % Excedente
+  //
+  @ 10.1, 0.0 GET oSupervisor:oSUP_EXCCOB VAR oSupervisor:SUP_EXCCOB PICTURE "999.999";
+               WHEN (AccessField("DPSUPERVISOR", "SUP_EXCCOB", oSupervisor:nOption).AND.oSupervisor:nOption!=0);
+               FONT oFontG;
+               SIZE 24,10;
+               RIGHT
+
+  oSupervisor:oSUP_EXCCOB:cMsg    :="% Excedente"
+  oSupervisor:oSUP_EXCCOB:cToolTip:="% Excedente"
+
+  @ oSupervisor:oSUP_EXCCOB:nTop-08,oSupervisor:oSUP_EXCCOB:nLeft SAY "% Excedente" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,15724527
+
+  SetFolder(0)
+
+  IF nOption!=2
+
+    @09, 33  SBUTTON oBtn ;
+             SIZE 45, 20 FONT oFont;
+             FILE "BITMAPS\XSAVE.BMP" NOBORDER;
+             LEFT PROMPT "Grabar";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION (oSupervisor:Save())
+
+    oBtn:cToolTip:="Grabar Registro"
+    oBtn:cMsg    :=oBtn:cToolTip
+
+    @09, 43 SBUTTON oBtn ;
+            SIZE 45, 20 FONT oFont;
+            FILE "BITMAPS\XCANCEL.BMP" NOBORDER;
+            LEFT PROMPT "Cancelar";
+            COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+            ACTION (oSupervisor:Cancel()) CANCEL
+
+    oBtn:lCancel :=.T.
+    oBtn:cToolTip:="Cancelar y Cerrar Formulario "
+    oBtn:cMsg    :=oBtn:cToolTip
+
+  ELSE
+
+
+     @09, 43 SBUTTON oBtn ;
+             SIZE 42, 23 FONT oFontB;
+             FILE "BITMAPS\XSALIR.BMP" NOBORDER;
+             LEFT PROMPT "Salir";
+             COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+             ACTION (oSupervisor:Cancel()) CANCEL
+
+             oBtn:lCancel:=.T.
+             oBtn:cToolTip:="Cerrar Formulario"
+             oBtn:cMsg    :=oBtn:cToolTip
+
+  ENDIF
+
+  oSupervisor:Activate(NIL)
+
+  STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+RETURN oSupervisor
+
+/*
+// Carga de Datos, para Incluir
+*/
+FUNCTION LOAD()
+RETURN .T.
+/*
+// Ejecuta Cancelar
+*/
+FUNCTION CANCEL()
+RETURN .T.
+
+/*
+// Ejecución PreGrabar
+*/
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+  lResp:=oSupervisor:ValUnique(oSupervisor:SUP_CODIGO)
+  IF !lResp
+        MsgAlert("Registro "+CTOO(oSupervisor:SUP_CODIGO),"Ya Existe")
+  ENDIF
+
+RETURN lResp
+
+/*
+// Ejecución despues de Grabar
+*/
+FUNCTION POSTSAVE()
+RETURN .T.
+
+/*
+// Validar Lbx
+*/
+FUNCTION ValidLbx(cTable,cCampo,oGet,oSay)
+
+  IF Empty(oGet:VarGet())
+     RETURN .T.
+  ENDIF
+
+  IF !ISSQLGET(cTable,cCampo,oGet:VarGet())
+
+    oGet:KeyBoard(VK_F6)
+
+    RETURN .T.
+
+  ENDIF
+
+  oSay:Refresh(.T.)
+
+RETURN .T.
+// EOF
+

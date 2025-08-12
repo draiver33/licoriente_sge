@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|889|741|15790320|0|1|1|Planificar Fecha para la Reconversion Monetaria|
+TMULTIGET|5|450|0|860|200|16773087|0|2|1||
+TXBROWSE|5|44|0|872|180|16774120|0|3|1||
+TXBROWSE|10|233|0|872|191|16777215|0|3|1||
+FONT|{"TAHOMA",0,-12,.F.,0,.F.}
+FONT|{"Courier New",0,-12,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

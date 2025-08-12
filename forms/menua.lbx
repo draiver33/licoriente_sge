@@ -1,0 +1,191 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :=Aplicaciones del Sistema
+TABLE     :=&oDp:cMenu
+SELECT    :=MNU_MODULO,MNU_TITULO,MNU_AYUDA,MNU_ACCION
+WHERE     :=MNU_VERTIC='A'
+ORDER BY  :=MNU_MODULO
+GROUP BY  :=
+WIDTH :=1103
+HEIGHT:=408
+APLICACION:=
+
+STYLE     :=0
+COLORPANE2:=11595007
+COLORPANE1:=14613246
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=42
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("MENUA",1,IIF(oCursor:Eof(),NIL,oCursor:MNU_MODULO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("MENUA",3,oCursor:MNU_MODULO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// MenuBTN05_BMP    :=MENU.BMP
+BTN05_ACTION :=DPLBX("DPMENU.LBX",NIL,"MNU_MODULO"+GetWhere("=",oCursor:MNU_MODULO))
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Menú de la Aplicación
+BTN05_MESSAGE:=Menú de la Aplicación
+BTN05_TYPE   :=OTHER
+
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+//Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+BTN08_BMP    :=PROGRAMA.BMP
+BTN08_ACTION :=DPLBX("DPPROGRA",oDp:DPPROGRA+", Aplicación "+oCursor:MNU_MODULO+" "+oCursor:MNU_TITULO,"PRG_APLICA"+GetWhere("=",oCursor:MNU_MODULO))
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Programas de la Aplicación
+BTN08_MESSAGE:=Programas de la Aplicación
+BTN08_TYPE   :=OTHER
+
+BTN09_BMP    :=DATABASE.BMP
+BTN09_ACTION :=DPLBX("DPTABLAS",oDp:DPTABLAS+", Aplicación "+oCursor:MNU_MODULO+" "+oCursor:MNU_TITULO,"TAB_APLICA"+GetWhere("=",oCursor:MNU_MODULO))
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Tablas de la Aplicación
+BTN09_MESSAGE:=Tablas de la Aplicación
+BTN09_TYPE   :=OTHER
+
+BTN10_BMP    :=PREVIEW.BMP
+BTN10_ACTION :=oDpLbx:Preview()
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Previsualización
+BTN10_MESSAGE:=Previsualización
+BTN10_TYPE   :=PREVIEW
+
+BTN11_BMP    :=MENU.BMP
+BTN11_ACTION :=DPLBX("DPMENU","Aplicación "+oCursor:MNU_MODULO+" "+oCursor:MNU_TITULO,"MNU_MODULO"+GetWhere("=",oCursor:MNU_MODULO))
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Menu de Opciones
+BTN11_MESSAGE:=Menu de Opciones
+BTN11_TYPE   :=OTHER
+
+//filtro
+BTN12_BMP    :=FILTRAR.BMP
+BTN12_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Filtrar Registros
+BTN12_MESSAGE:=Filtrar Registros
+BTN12_TYPE   :=OTHER
+
+//Asignar Aplicacion en Programas DpXbase segun Aplicación de las Tablas
+BTN13_BMP    :=RUN.BMP
+BTN13_ACTION :=EJECUTAR("DPTABLASSETAPLICA")
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Asignar Aplicacion en Programas DpXbase segun Aplicación de las Tablas
+BTN13_MESSAGE:=Asignar Aplicacion en Programas DpXbase segun Aplicación de las Tablas
+BTN13_TYPE   :=OTHER
+
+
+//Asignar Aplicacion en Programas DpXbase segun Aplicación de las Tablas
+BTN14_BMP    :=FORM.BMP
+BTN14_ACTION :=EJECUTAR("DPTABLASGETFORM",oCursor:MNU_MODULO)
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Exportar Formularios
+BTN14_MESSAGE:=Exportar Formularios
+BTN14_TYPE   :=OTHER
+
+
+// Reporte
+BTN15_BMP    :=xPRINT.BMP
+BTN15_ACTION :=Reporte("DPMENUAP")
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ejecutar de Reporte
+BTN15_MESSAGE:=Ejecutar de Reporte
+BTN15_TYPE   :=QUERY
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xTOP.BMP
+BTN16_ACTION :=oBrw:GoTop()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Primer Registro
+BTN16_TYPE   :=TOP
+
+// Avance de Pagina
+BTN17_BMP    :=xSIG.BMP
+BTN17_ACTION :=oBrw:PageDown()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Siguiente
+BTN17_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN18_BMP    :=xANT.BMP
+BTN18_ACTION :=oBrw:PageUp()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Anterior
+BTN18_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN19_BMP    :=xFIN.BMP
+BTN19_ACTION :=oBrw:GoBottom()
+BTN19_WHEN   :=!oCursor:Eof()
+BTN19_TOOLTIP:=Ultimo Registro
+BTN19_TYPE   :=BOTTOM
+
+//
+BTN20_BMP    :=xSALIR.BMP
+BTN20_ACTION :=oWnd:End()
+BTN20_WHEN   :=.T.
+BTN20_TOOLTIP:=Cerrar
+BTN20_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Titulo o Descripción
+COL03_HEADER:=Archivo de Ayuda
+COL03_WIDTH :=200
+COL04_HEADER:=Acción
+COL04_WIDTH :=300

@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|692|481|15724527||1|1|Diseño de Browse |
+TGROUP|5|42|4|660|80|15724527|0|2|1|BRW Solicitante [CLIXCLASIF Clientes por Claisificación]|
+TSAY|5|70|4|108|16|15724527|0|3|1|BRW Solicitado :|
+TBMPGET|5|68|120|168|20|16777215|0|1|1||
+TSAY|10|92|16|640|20|9408399|16777215|3|1|Clientes por Claisificación|
+TXBROWSE|Object|140|0|481|220|14612734|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

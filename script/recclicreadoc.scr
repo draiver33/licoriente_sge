@@ -1,0 +1,296 @@
+// "NAME": "recclicreadoc"
+// "DESCRIPTION": "Crear Documentos Diferenciales de Pago"
+// "CATEGORY": "Tesoreria"
+// "DEPENDS": ["DPRECIBOSCLIPOS"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oCliRecZ)
+
+   LOCAL cTipDoc:="CRE",cNumero:="",cWhere,oTable,aCols:={},I
+   LOCAL cCodigo:=STRZERO(1,10),lResp:=.T.,nMonto:=0
+   LOCAL cCodSuc:=oDp:cSucursal,cCodVen:=STRZERO(1,6),cCenCos:=oDp:cCenCos,dFecha:=oDp:dFecha,cRecibo:=""
+   LOCAL cHora  :=TIME()
+   LOCAL nCxC   :=1
+   LOCAL cRecTipDoc:="",cRecNumDoc:="",cTipAfe:="",cDocAfe:="",cCondic:=""
+   LOCAL cZonaNl:=MYSQLGET("DPCLIENTES","CLI_ZONANL","CLI_CODIGO"+GetWhere("=",oCliRecZ:REC_CODIGO))
+   LOCAL nCol:=IIF(cZonaNL="N",2,5)
+
+   IF !ValType(oCliRecZ)="O" // Documento Asociado
+     RETURN .F.
+   ENDIF 
+
+      cTipDoc:=oCliRecZ:REC_TIPDOC
+      cNumero:=oCliRecZ:REC_NUMDOC
+      cRecibo:=oCliRecZ:REC_NUMERO
+      cCodigo:=oCliRecZ:REC_CODIGO
+      cCodSuc:=oCliRecZ:REC_CODSUC
+      cCodVen:=oCliRecZ:REC_CODCOB
+      dFecha :=oCliRecZ:REC_FECHA
+      cHora  :=oCliRecZ:REC_HORA
+      nMonto :=oCliRecZ:REC_MTODIF
+
+
+   
+
+// No es diferencia de pago, es un anticipo 18/04/2017  //Estaban comentadas *EYNG*20170720
+      IF nMonto=0 .AND. LEFT(oCliRecX:REC_TIPPAG,1)="A"
+         nMonto:=oCliRecX:REC_MONTO // Monto del Anticipo
+         cTipDoc:="ANT"
+      ENDIF
+
+      cRecTipDoc:=oCliRecZ:RECTIPDOC
+      cRecNumDoc:=oCliRecZ:RECNUMDOC
+
+// Asocia Documentos: Pedidos, Cotizaciones, NE con Anticipo
+      IF !Empty(oCliRecZ:cTipDocAnt)
+
+//  "AQUI DEBE ASIGNAR", oCliRecZ:cTipDocAnt,oCliRecZ:cNumDocAnt,"RECCLICREADOC"
+
+        SQLUPDATE("DPDOCCLI","DOC_RECNUM",oCliRecZ:REC_NUMERO,;
+                  "DOC_CODSUC"+GetWhere("=",oCliRecZ:REC_CODSUC)+ " AND "+;
+                  "DOC_TIPDOC"+GetWhere("=",oCliRecZ:cTipDocAnt)+ " AND "+;
+                  "DOC_NUMERO"+GetWhere("=",oCliRecZ:cNumDocAnt)+ " AND DOC_TIPDOC"+GetWhere("<>","ANT"))
+
+      ENDIF
+
+      IF nMonto<>0
+        // Evalua Colocar el Documento de Diferencia Positivo o Negativo *EYNG*20170627
+        // Se Agrego el Documento de Diferencial Cambiario "CDC" para Diferencias Mayores a 500 *EYNG*20190902
+        IF  oDp:lRecMtoDif .AND. (cTipDoc="DIF" .OR. cTipDoc="CDC") 
+          IIF(nMonto>0,nCxC:=1,nCxC:=-1)
+        ENDIF
+
+        CREA_DOC()  //Crear el Documento Diferencial
+      ENDIF
+
+      IF !Empty(oCliRecZ:aDocRev)
+
+           // Documentos Revaluados
+           FOR I=1 TO LEN(oCliRecZ:aDocRev)
+
+              nMonto :=oCliRecZ:aDocRev[I,5]
+              cTipDoc:=IIF(nMonto>0,"DRC","CDC")
+              cTipAfe:=oCliRecZ:aDocRev[I,3]
+              cDocAfe:=oCliRecZ:aDocRev[I,4]
+              cCondic:=oCliRecZ:aDocRev[I,6]
+
+             CREA_DOC()
+
+          NEXT I
+
+      ENDIF
+
+RETURN .T.
+
+FUNCTION CREA_DOC()
+  LOCAL lIva:=.F.,cTipIva:="GN",nPorIva:=0,nBase,nDias:=0 
+  LOCAL cZona:="",cModSer,cNumFis,cLetra
+  LOCAL R,cDocTip,cDocNum,cDocCli,dDocFch,dFchEnt,cDocTra
+
+    cZona:=MYSQLGET("DPCLIENTES","CLI_ZONANL,CLI_DIAS","CLI_CODIGO"+GetWhere("=",cCodigo))
+
+    nDias:=IF( Empty(oDp:aRow) , 0 , oDp:aRow[2] )
+
+// Lista de Documentos Cobrados - Ultimo Documento *EYNG*20190902
+// Objetivo, Obtener la Fecha de Entrega para los Resultados Asociados de Diferencias *EYNG*20190902
+
+    IF !Empty(oCliRecZ:aDocOrg)
+      FOR R=1 TO LEN(oCliRecZ:aDocOrg)
+        IF oCliRecZ:aDocOrg[R,9] .AND. (oCliRecZ:aDocOrg[R,5]="FAV" .or. oCliRecZ:aDocOrg[R,5]="CON")
+          cDocCli:=oCliRecZ:aDocOrg[R,1]
+          cDocTip:=oCliRecZ:aDocOrg[R,5]
+          cDocNum:=oCliRecZ:aDocOrg[R,6]
+          dDocFch:=oCliRecZ:aDocOrg[R,8]
+        ENDIF
+      NEXT R
+    ENDIF
+
+//  Buscar Letra del Modelo/Serie del Tipo de Documento *EYNG*27062017 
+    cModSer:=UPPER(ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_SERIEF","TDC_TIPO"+GetWhere("=",cTipDoc))))
+
+    IF cModSer<>"NINGUNO" .AND. SQLGET("DPTIPDOCCLI","TDC_LIBVTA","TDC_TIPO"+GetWhere("=",cTipDoc))
+      cLetra :=UPPER(ALLTRIM(SQLGET("DPSERIEFISCAL","SFI_LETRA","SFI_MODELO"+GetWhere("=",cModSer))))
+      cNumFis:=EJECUTAR("DPDOCCLIGETNUMFIS",oDp:cSucursal,cLetra,cModSer)
+    ELSE
+      cModSer:=""
+      cNumFis:=""
+      cLetra :=""
+    ENDIF
+
+
+// Evalua el Ultimo Documento de la Factura de Venta y Selecciona El Numero de Guia de Carga *EYNG*20190902
+// Objetivo, Obtener la Fecha de Entrega para los Resultados Asociados de Diferencias *EYNG*20190902
+
+    IF LEFT(oCliRecX:REC_TIPPAG,1)="A"
+      cDocTra:="00000000"
+    ELSE
+      cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+ " AND "+;
+              "DOC_CODIGO"+GetWhere("=",cDocCli)+ " AND "+;
+              "DOC_TIPDOC"+GetWhere("=",cDocTip)+ " AND "+;
+              "DOC_NUMERO"+GetWhere("=",cDocNum)+ " AND "+;
+              "DOC_FECHA "+GetWhere("=",dDocFch)+ " AND "+;
+              "DOC_TIPTRA"+GetWhere("=","D"    )
+
+      cDocTra:=MYSQLGET("DPDOCCLI","DOC_NUMGTR",cWhere)
+      //dFchEnt:=MYSQLGET("DPDOCCLI","DOC_FCHVEN",cWhere)
+     ENDIF
+
+//  Evalua si el Documento es de Diferencia y Esta Activado la Diferencia en Cobro *EYNG20170627*
+    IIF(oDp:lRecMtoDif .AND. (cTipDoc="DIF" .OR. cTipDoc="CDC"),nCxC:=nCxC,nCxC :=EJECUTAR("DPTIPCXC",cTipDoc))
+ 
+    cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+ " AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc)+ " AND "+;
+            "DOC_NUMERO"+GetWhere("=",cNumero)+ " AND "+;
+            "DOC_TIPTRA"+GetWhere("=","D"    )
+         
+    oTable:=OpenTable("SELECT * FROM DPDOCCLI WHERE  "+cWhere ," WHERE "$cWhere)
+
+    IF cRecTipDoc="ANT" .AND. (Empty(cTipDoc) .OR. cTipDoc=cRecTipDoc) // Esta Modificando un Anticipo
+       SQLUPDATE("DPDOCCLI","DOC_NETO",nMonto,cWhere)
+       RETURN .T.
+    ENDIF
+
+    IF oTable:RecCount()=0 .AND. Empty(cRecTipDoc)
+
+       oTable:AppendBlank()
+       cWhere:=""
+
+       cNumero:=SQLINCREMENTAL("DPDOCCLI","DOC_NUMERO","DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                                       "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                                       "DOC_TIPTRA"+GetWhere("=","D"    ))
+
+    ENDIF
+
+    oTable:Replace("DOC_NUMERO", cNumero    )
+    oTable:Replace("DOC_CODSUC", cCodSuc    )
+    oTable:Replace("DOC_CODIGO", cCodigo    )
+    oTable:Replace("DOC_TIPDOC", cTipDoc    )
+    oTable:Replace("DOC_TIPTRA", "D"        )
+    oTable:Replace("DOC_CODVEN", cCodVen    )
+    oTable:Replace("DOC_CENCOS", cCenCos    )
+    oTable:Replace("DOC_FECHA" , dFecha     )
+    oTable:Replace("DOC_FCHREC", dFecha     )
+    oTable:Replace("DOC_FCHVEN",dFecha+nDias)
+    oTable:Replace("DOC_PLAZO" , nDias      )
+    oTable:Replace("DOC_HORA"  , cHora      )
+    oTable:Replace("DOC_CODMON", oDp:cMoneda)
+    oTable:Replace("DOC_VALCAM", 1          )
+    oTable:Replace("DOC_ESTADO","AC"        )
+    oTable:Replace("DOC_CXC"   , nCxC       )
+    oTable:Replace("DOC_ACT"   , 1          )
+    oTable:Replace("DOC_NETO"  , ABS(nMonto))
+    oTable:Replace("DOC_DOCORG", "R"        ) // Es Recibo
+    oTable:Replace("DOC_RECNUM", cRecibo    )
+    oTable:Replace("DOC_CREREC", .T.        ) // Creado en Recibo
+    oTable:Replace("DOC_TIPAFE", cTipAfe    )
+    oTable:Replace("DOC_FACAFE", cDocAfe    )
+    oTable:Replace("DOC_CONDIC", cCondic    )
+    oTable:Replace("DOC_ZONANL", cZona      )
+    oTable:Replace("DOC_NUMGTR", cDocTra    )
+
+    oTable:Replace("DOC_NUMFIS", cNumFis    )
+    oTable:Replace("DOC_SERFIS", cLetra     )
+    oTable:Replace("DOC_MODFIS", cModSer    )
+
+    oTable:Replace("DOC_USUARI",oDp:cUsuario)
+    oTable:Replace("DOC_DESTIN", "N"        ) // Nacional
+    oTable:Replace("DOC_FCHDEC",oCliRecZ:REC_FECHA)
+
+    oTable:Commit( cWhere )
+
+    oTable:End()
+
+    IF ValType(oCliRecZ)="O" // Documento Asociado
+
+       oCliRecZ:REC_TIPDOC:=cTipDoc
+       oCliRecZ:REC_NUMDOC:=cNumero
+
+       SQLUPDATE("DPRECIBOSCLI","REC_NUMDOC",cNumero,"REC_CODSUC"+GetWhere("=",oCliRecZ:REC_CODSUC)+" AND "+;
+                                                    "REC_NUMERO"+GetWhere("=",oCliRecZ:REC_NUMERO))
+
+    ENDIF
+
+    IF cTipDoc=="ANT" // Queda Pendiente para un Futuro Pago
+       RETURN .T.
+    ENDIF
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+ " AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc)+ " AND "+;
+            "DOC_NUMERO"+GetWhere("=",cNumero)+ " AND "+;
+            "DOC_TIPTRA"+GetWhere("=","P"    )
+
+    oTable:=OpenTable("SELECT * FROM DPDOCCLI WHERE  "+cWhere ," WHERE "$cWhere)
+
+    IF oTable:RecCount()=0
+       oTable:AppendBlank()
+       cWhere:=""
+    ENDIF
+
+    oTable:Replace("DOC_NUMERO", cNumero    )
+    oTable:Replace("DOC_CODSUC", cCodSuc    )
+    oTable:Replace("DOC_CODIGO", cCodigo    )
+    oTable:Replace("DOC_TIPDOC", cTipDoc    )
+    oTable:Replace("DOC_TIPTRA", "P"        )
+    oTable:Replace("DOC_CODVEN", cCodVen    )
+    oTable:Replace("DOC_CENCOS", cCenCos    )
+    oTable:Replace("DOC_FECHA" , dFecha     )
+    oTable:Replace("DOC_FCHREC", dFecha     )
+    oTable:Replace("DOC_FCHVEN", dFecha     )
+    oTable:Replace("DOC_HORA"  , cHora      )
+    oTable:Replace("DOC_CODMON", oDp:cMoneda)
+    oTable:Replace("DOC_VALCAM", 1          )
+    oTable:Replace("DOC_ESTADO", "CA"       )
+    oTable:Replace("DOC_CXC"   , nCxC*-1    )
+    oTable:Replace("DOC_ACT"   , 1          )
+    oTable:Replace("DOC_NETO"  , ABS(nMonto))
+    oTable:Replace("DOC_RECNUM", cRecibo    )
+    oTable:Replace("DOC_DOCORG", "R"        )
+    oTable:Replace("DOC_USUARI",oDp:cUsuario)
+    oTable:Replace("DOC_DESTIN", "N"        ) // Nacional
+    oTable:Replace("DOC_FCHDEC",oCliRecZ:REC_FECHA)
+    oTable:Replace("DOC_CREREC", .T.        ) // Creado en Recibo
+    oTable:Replace("DOC_NUMGTR", cDocTra    )
+
+    oTable:Replace("DOC_NUMFIS", cNumFis    )
+    oTable:Replace("DOC_SERFIS", cLetra     )
+    oTable:Replace("DOC_MODFIS", cModSer    )
+
+    oTable:Commit( cWhere )
+    oTable:End()
+
+// Agregar los Impuestos
+    lIva:=MYSQLGET("DPTIPDOCCLI","TDC_LIBVTA","TDC_TIPO"+GetWhere("=",cTipDoc))
+  
+    IF lIva 
+      nPorIva:=EJECUTAR("IVACAL",cTipIva,nCol,dFecha)
+      nMonto :=ABS(nMonto)
+      nBase  :=DIV(nPorIva,100)+1
+      nBase  :=DIV(nMonto,nBase)
+      cCondic:=MYSQLGET("DPTIPDOCCLI","TDC_DESCRI","TDC_TIPO"+GetWhere("=",cTipDoc))
+
+      oTable:=OpenTable("SELECT * FROM DPDOCCLICTA",.t.)
+      oTable:Append()
+      oTable:Replace("CCD_TIPDOC", cTipDoc      )
+      oTable:Replace("CCD_CODSUC", cCodSuc      )
+      oTable:Replace("CCD_NUMERO", cNumero      )
+      oTable:Replace("CCD_TIPTRA", "D"          )
+      oTable:Replace("CCD_MONTO" , nBase        )
+      oTable:Replace("CCD_TIPIVA", cTipIva      )
+      oTable:Replace("CCD_PORIVA", nPorIva      )
+      oTable:Replace("CCD_CODCTA", oDp:cCtaIndef)
+      oTable:Replace("CCD_CENCOS", oDp:cCenCos  )
+      oTable:Replace("CCD_ITEM"  , STRZERO(1,4) )
+      oTable:Replace("CCD_ACT"   , 1            )
+      oTable:Replace("CCD_CTAEGR", oDp:cCtaIndef)
+      oTable:Replace("CCD_TIPCTA", "C"          )
+      oTable:Replace("CCD_DESCRI", cCondic      )
+      oTable:Commit()
+    ENDIF
+
+// Debe Asignar en el Recibo el Documento Asociado
+
+RETURN lResp
+//EOF

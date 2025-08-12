@@ -1,0 +1,935 @@
+// Programa      : GENFORPEDEXC
+// Fecha/Hora    : 01/10/2011 13:52:15
+// Propósito     : Genera formato de Pedidos en Excel
+// Creado por    : DR
+// Llamado por   : Menú Procesos
+// Aplicación    : Ventas y cuentas por Cobrar
+// Tabla         : DPDOCCLI,DPMOVINV
+// 07/01/2019. Modificacion de los totales de la pestaña extrato para que busque la esencia, en toda la hoja.
+// 08/01/2019. Se coloco contadores para verificar el status del proceso.
+// 09/01/2019. Coloca pestaña componentes primero, para que sea mas rapido el proceso
+// 17/07/2019. Amplia rango de de lectura en totales relacionado a recetas en las diferentes present.
+
+                 
+
+#INCLUDE "DPXBASE.CH"
+
+PROCE MAIN()
+  LOCAL oBtn,oFont
+
+  DEFINE FONT oFont NAME "Arial"   SIZE 0, -14
+
+  SET DELETE ON
+
+  DPEDIT():New("Generar Formato de Inventario a Excel",NIL,"oGenForPedExc",.T.)
+
+  oGenForPedExc:nCuantos :=0
+  oGenForPedExc:lMsgBar  :=.F.
+  oImpPedExc:oGroup   :=.F.
+  oGenForPedExc:cDir     :=PADR("C:\Pedidos",150)
+  oGenForPedExc:oDir     :=NIL
+  oGenForPedExc:cCodVen :=SPACE(6)
+
+  //oImpPrc:cDir   :=CURDRIVE()+":\"+CURDIR()+PADR("\datadbf\",30)
+  //oImpPrc:oCdir  :=NIL
+
+
+
+
+
+ // @ 1,2 SAY "Archivo:"
+
+
+// @ 1.0,8.0 BMPGET oGenForPedExc:oDir VAR oGenForPedExc:cDir NAME "BITMAPS\FOLDER5.BMP" SIZE 200,16; 
+                          ACTION (cDir:=cGetDir(oGenForPedExc:cDir),;
+                          IIF(!EMPTY(cDir),oGenForPedExc:PUTVAR("cDir",PADR(cDir,30)),NIL),DPFOCUS(oGenForPedExc:oDir))
+
+/*
+  @ 1,2 SAY "Vendedor:" RIGHT
+
+ // @ 4,1 SAY oInvCal:oSayRecord PROMPT "Registros:"
+
+  // SUCURSAL
+
+  @ 1.0,8.0 BMPGET oGenForPedExc:oCodVen VAR oGenForPedExc:cCodVen;
+                 NAME "BITMAPS\FIND.BMP"; 
+                 ACTION (oDpLbx:=DpLbx("DPVENDEDOR",NIL,NIL),;
+                         oDpLbx:GetValue("VEN_CODIGO",oGenForPedExc:oCodVen)); 
+                SIZE 48,10
+
+            //     VALID oGenForPedExc:FINDCODVEN(oGenForPedExc:cCodVen,oGenForPedExc:oCodVen);
+
+  @ 1.0,18.0 SAY oGenForPedExc:oInvNombre1 PROMPT MYSQLGET("DPVENDEDOR","VEN_NOMBRE","VEN_CODIGO"+GetWhere("=",oGenForPedExc:cCodVen));
+            UPDATE
+
+*/
+
+
+/*
+ @ 1,1 BMPGET oImpPrc:oCdir VAR oImpPrc:cDir NAME "BITMAPS\FOLDER5.BMP";
+                          ACTION (cDir:=cGetDir(oImpPrc:cDir),;
+                          IIF(!EMPTY(cDir),oImpPrc:PUTVAR("cDir",PADR(cDir,30)),NIL),DPFOCUS(oImpPrc:OcDir))
+
+*/
+
+  @ 09,3 SAY oGenForPedExc:oSayProgress PROMPT "Lectura de Registros" 
+
+  @ 07,2 METER oGenForPedExc:oMeter VAR oGenForPedExc:nCuantos SIZE 250,25
+
+  @09, 24 SBUTTON oBtn ;
+          FILE "BITMAPS\RUN.BMP" ;
+          FONT oFont;
+          LEFT PROMPT "Ejecutar";
+          NOBORDER SIZE 60,25;
+          COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+          ACTION oGenForPedExc:HACEREC()
+  
+  oBtn:cToolTip:="Ejecutar Proceso"
+                 
+  @09, 36  SBUTTON oBtn ;
+           FONT oFont;
+           FILE "BITMAPS\XSALIR.BMP" ;
+           LEFT PROMPT "Cerrar";
+           NOBORDER SIZE 60,25;
+           COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+           ACTION oGenForPedExc:Close()
+
+  oGenForPedExc:Activate({||oGenForPedExc:INICIO()})
+
+RETURN
+
+FUNCTION INICIO()
+
+RETURN .T.
+
+
+
+FUNCTION HACEREC()
+  LOCAL oExcel,oText,oHoja,aEncab:=ARRAY(46),aData:={},aDataTem:={},oTable
+  LOCAL nCol,nFila,lEnd:=.T.,nLine,nWidth
+  LOCAL cDir,cFile:=cDir+"\Pedidofor.xls",	lDepura:=.F.
+  LOCAL cFileDBF,cIndex,cMsg:="",I:=1,cVar1:="",cVar2:="",cVar3:="",cVar4:="",cVar5:="",cVar6:="",cVar7:="",cVar8:=""
+  LOCAL cCodVar1,cCodVar2,cCodVar3,cCodVar4,cCodVar5,cCodVar6,cCodVar7,cCodVar8
+  LOCAL nContar:=1,cSql,oTable,cNumero,cWhere:="",cCodInv,cDescri,cCodInv2
+  LOCAL dFecha:=oDp:dFecha,cHora:=TIME(),J:=1,cHoja,nNumHoja,cError:="0",cError2:="0"
+  LOCAL cCodCli:=STRZERO(2,10),cCodVen:=STRZERO(1,6),cRelleno:="-",cLimit:="",cLimit2:=""
+  LOCAL cNomHoja,cText0,cText1,cText2,cText3,cText4,cText5,cText6,cText7,cText8,cText9,cText10,cText11,cTextTot
+  LOCAL nIncFor:=0
+
+ // IF !oGenForPedExc:FINDCODVEN(oGenForPedExc:cCodVen,oGenForPedExc:oCodVen)
+ //    RETURN .F.     
+ // ENDIF
+  
+ CursorWait()
+
+  IF lDepura
+  cLimit:=" LIMIT 30 ",cLimit2:=" LIMIT 110 "
+ ELSE
+  cLimit:=" ",cLimit2:="  "
+ ENDIF
+
+  //oMeter:SetTotal(11)
+
+  //oText:SetSize(160,15)
+  //oText:SETTEXT("Abriendo Excel")
+
+  //FOR J=1 TO 2
+  I:=1
+  oExcel := TOleAuto():New( "Excel.Application" )
+
+  IF oExcel:hObj=0
+     MensajeErr("Excel.Application no ha sido detectada")
+     oExcel:End()
+     RETURN .F.
+  ENDIF
+
+  oExcel:WorkBooks:Add()
+  oExcel:Worksheets:Add()
+  oExcel:Worksheets:Add()
+  oExcel:Worksheets:Add()
+  oExcel:Worksheets:Add()
+  //oExcel:Worksheets:Add(After:=oExcel:Worksheets(oExcel:Worksheets:Count))  //:Name:="Marzo"
+  //oExcel:Worksheets:Add(After:=oExcel:Sheets(8)) 
+ 
+  oHoja:Cells( 1, 1 ):Select()
+
+ 
+          
+oGenForPedExc:oMeter:SetTotal(10)
+oGenForPedExc:oMeter:Set(1)
+nIncFor++
+
+
+//------------- INICIO HOJA1 PERFUMES------------------------------------------------
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja1 ")
+ 
+  // Productos
+  //--------------------------------------------------------------------
+ 
+ 
+ // aDataTem:=ASQL("SELECT DISTINCT IME_PRESEN FROM DPINVMED WHERE IME_COMPRA='N' ORDER BY IME_CODIGO LIMIT 6")
+
+  cVar1:=""
+  cVar2:=""
+  cVar3:=""
+  cVar4:=""
+  cVar5:=""
+  cVar6:=""
+
+  cVar1:="5 ML"
+  cVar2:="10 ML"
+  cVar3:="15 ML"
+  cVar4:="30 ML"
+  cVar5:="50 ML"
+  cVar6:="100 ML"
+
+
+ aEncab:=ARRAY(3)
+ aEncab[01]:={SPACE(20),"PERFUMES","","","","","","","","","","","",""} 
+ aEncab[02]:={SPACE(20),"","","","","","","","","","","","",""} 
+ aEncab[03]:={"CODIGO","DESCRIPCION",cVar1,cVar1,cVar2,cVar2,cVar3,cVar3,cVar4,cVar4,cVar5,cVar5,cVar6,cVar6}   
+
+ 
+  aData:={}
+
+  // Perfumes
+  //cWhere:="AND LEFT(INV_CODIGO,5) IN ('M1001','M1002')"
+
+ 
+  oTable:=OpenTable("SELECT DEP_DESCRI,LEFT(INV_CODIGO,5) AS CODIGO,LEFT(INV_DESCRI,LENGTH(INV_DESCRI)-6) AS DESCRI FROM DPINV "+;
+            " INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO WHERE INV_GRUPO='0000000001'"+; 
+            " AND INV_ESTADO='A' AND LEFT(INV_CODIGO,3)<>'LAB'"+cWhere+" GROUP BY CODIGO ORDER BY INV_CODDEP,CODIGO"+cLimit,.T.)
+
+
+
+ // ?cvar1,cvar2,oTable:RecCount()
+  FOR I=1 TO oTable:RecCount()
+
+  // Busca el codigo del producto y presentacion seleccionada
+  cCodVar1:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar1))
+  cCodVar2:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar2))
+  cCodVar3:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar3))
+  cCodVar4:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar4))
+  cCodVar5:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar5))
+  //?cCodVar5,oTable:CODIGO,cVar5
+  cCodVar6:=SQLGET("DPINVMED","IME_CODIGO","LEFT(IME_CODIGO,5)"+GetWhere("=",oTable:CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar6))
+   AADD(aData,{oTable:CODIGO,oTable:DESCRI,cCodVar1,"",cCodVar2,"",cCodVar3,"",cCodVar4,"",cCodVar5,"",cCodVar6,""})
+
+   //MsgRun("Hoja Perfumes "+STR(I)+" de "+str(oTable:RecCount())+"...","Procesando Hoja 1 de 9")
+ 
+   oTable:DbSkip()
+  NEXT I
+  oTable:End()
+
+ // VIEWARRAY(ADATA)
+
+
+  
+ 
+ HOJAS(1,.T.,"Perfumes")
+
+//------------- INICIO HOJA3 FORMULAS (COMPONENTES)------------------------------------------------
+   //--------------------------------------------------------------------
+ 
+  oGenForPedExc:oSayProgress:SetText("Inicio Hoja2 ")
+
+  oTable:=OpenTable("SELECT CONCAT(CPT_CODIGO,CPT_COMPON) AS COMPUESTO,LEFT(CPT_CODIGO,5) AS CODIGO,CPT_COMPON,DPINV2.INV_DESCRI,CPT_CANTID"+;
+             " FROM DPINV"+; 
+              " INNER JOIN DPCOMPONENTES ON DPINV.INV_CODIGO=CPT_CODIGO INNER JOIN DPINV AS DPINV2 ON CPT_COMPON=DPINV2.INV_CODIGO"+;
+              " WHERE DPINV.INV_GRUPO IN('0000000001','0000000009') AND DPINV.INV_ESTADO='A'  AND LEFT(DPINV.INV_CODIGO,3)<>'LAB'"+;
+             cWhere+" AND CPT_ALTERN=1 ORDER BY DPINV.INV_CODDEP,CPT_CODIGO,"+;
+              "DPINV2.INV_GRUPO"+cLimit2,.T.)
+
+
+  // Desactivado AND DPINV.INV_APLICA IN ('C','T')
+
+
+// ?"compo",clpcopy(odp:csql)
+FOR I:=1 TO oTable:RecCount()
+
+
+		  
+ IF  I=1  //RIGHT(STR(oTable:RecNo),3)="001"	
+ //aEncab:={}
+ // ?"Hoja Componentes "+STR(nIncFor)
+  nFila:=1
+  aEncab:=ARRAY(1)
+  aEncab[01]:={"CPT_CODIGO","CODIGO","CPT_COMPON","INV_DESCRI","CPT_CANTID",cVar1,cVar2,cVar3,cVar4,cVar5,cVar6,"Anforas"} 
+  aData:={}
+
+  HOJAS(3,.F.,"Formulas ")
+ 
+ 
+   // cWhere:=" AND LEFT(CPT_CODIGO,5) IN ('M1001','M1002')"
+ //?"Formulas",clpcopy(odp:csql)
+  nNumHoja:=3
+  cHoja:="Hoja"+ALLTRIM(STR(nNumHoja))  
+
+  oExcel:Sheets(cHoja):Select()  
+  oHoja := oExcel:ActiveSheet()
+
+  //oHoja:Cells:Font:Name := "Arial"
+ // oHoja:Cells:Font:Size := 10
+  ENDIF
+
+  
+
+    //I:=nFila
+    aData:={}
+
+   //=SI.ERROR(BUSCARV(IZQUIERDA(A2;10);Hoja1!C$4:D$502;2;)*E2;0)
+   cText1:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!C$4:D$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+   cText2:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!E$4:F$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+   cText3:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!G$4:H$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+   cText4:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!I$4:J$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+   cText5:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!K$4:L$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+
+   cText6:="=SI.ERROR(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja1!M$4:N$6000;2;)*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+
+
+  // cText6:="=SI.ERROR(SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:E$1000;4;FALSO)>0;"+;
+      "(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:E$1002;4;FALSO)-"+;
+      "SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$3;Hoja4!A$3;0)"+;
+      "SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$4;Hoja4!A$4;0)"+;
+      "SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$5;Hoja4!A$5;0))"+;
+      ";"+cError2+")*E"+ALLTRIM(STR(nFila+1))+";"+cError+")"
+
+
+     cText7:="=SI.ERROR(SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:E$1000;4;FALSO)>0;"+;
+           "BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:E$1002;4;FALSO)"+;
+           "-SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$3;Hoja4!A$3;0)"+;
+           "-SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$4;Hoja4!A$4;0)"+;
+           "-SI(BUSCARV(IZQUIERDA(A"+ALLTRIM(STR(nFila+1))+";10);Hoja4!B$8:F$1000;5;FALSO)=Hoja4!B$5;Hoja4!A$5;0)"+;
+           ";0)*E"+ALLTRIM(STR(nFila+1))+";0)"
+
+     // ?clpcopy(ctext7)
+
+   AADD(aData,{oTable:COMPUESTO,oTable:CODIGO ,oTable:CPT_COMPON,oTable:INV_DESCRI,oTable:CPT_CANTID,cText1,cText2,cText3,cText4,cText5,cText6,cText7})
+
+   //FOR nCol:=1 TO  LEN(aData[nFila])
+
+  // ?"len",LEN(aData[1])
+  // VIEWARRAY(ADATA[1])
+   FOR nCol:=1 TO  LEN(aData[1])
+
+   //?nFila+LEN(aEncab), nCol,aData[1,nCol]
+   IF CTOO(aData[1,nCol],"N")>0
+        oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=aData[1,nCol]
+   ELSE
+
+     // Si empieza por cero agregar '
+      IF (LEFT(aData[1,nCol],1)=CHR(48))  //.AND. nNumHoja=2
+        oHoja:Cells(  nFila+LEN(aEncab), nCol ):Value :=CHR(39)+ALLTRIM(aData[1,nCol])
+      ELSE
+        oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=ALLTRIM(aData[1,nCol])
+      ENDIF
+
+    ENDIF
+
+ 
+    NEXT nCol
+
+    //MsgRun("Hoja Formulas "+STR(nFila)+" de "+str(oTable:RecCount())+"...","Procesando Hoja 3 de 9")
+    oGenForPedExc:oSayProgress:SetText("Hoja 1 de 9 . "+STR(I)+" de "+str(oTable:RecCount())+"...")
+    IF oTable:RecNo>=2000 .AND. oTable:RecNo<=4000
+     oGenForPedExc:oSayProgress:Set(2)
+    ENDIF
+    IF oTable:RecNo>4000 .AND. oTable:RecNo<=6000
+     oGenForPedExc:oSayProgress:Set(3)
+    ENDIF
+    IF oTable:RecNo>6000 
+     oGenForPedExc:oSayProgress:Set(4)
+    ENDIF
+
+    oTable:DbSkip()
+
+    nFila++
+  //  NEXT nFila
+  NEXT I
+
+
+
+  oTable:End()
+
+
+
+
+
+//------------- INICIO HOJA2 TOTALES------------------------------------------------
+ 
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja3 ")
+
+ cNomHoja:="Hoja2"
+ aEncab:=ARRAY(1)
+ aEncab[01]:={"DEPARTAMENTO","PRODUCTO","DESCRIPCION","CANT","ESENCIA_PP",cVar1,cVar1,cVar2,cVar2,cVar3,cVar3,cVar4,cVar4,cVar5,cVar5,cVar6,cVar6,"ESENCIA_EX","ESENCIA_APH","COMP_ADI","ANFORAS"} 
+ 
+ 
+  aData:={}
+
+     // Toda la materia prima
+   // cWhere:=" INNER JOIN DPCOMPONENTES ON INV_CODIGO=CPT_COMPON AND LEFT(CPT_CODIGO,5) IN ('M1001','M1002')"
+
+   oTable:=OpenTable("SELECT DEP_DESCRI,INV_CODIGO,INV_DESCRI,INV_GRUPO FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO"+;
+                    +cWhere+" WHERE INV_GRUPO>=2 AND INV_GRUPO<=8 AND INV_ESTADO='A' ORDER BY "+;
+                      " INV_CODDEP,INV_GRUPO,INV_CODIGO "+cLimit,.T.) 
+
+ 
+ //?"Totales",clpcopy(odp:csql)
+ FOR I=1 TO oTable:RecCount()
+
+   // Busca el codigo del producto y presentacion seleccionada
+
+   IF oTable:INV_GRUPO=STRZERO(2,10)
+   cCodVar1:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar1))
+   cCodVar2:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar2))
+   cCodVar3:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar3))
+   cCodVar4:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar4))
+   cCodVar5:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar5))
+   cCodVar6:=SQLGET("DPINVMED","IME_CODIGO","INNER JOIN DPCOMPONENTES ON CPT_CODIGO=IME_CODIGO WHERE CPT_COMPON"+GetWhere("=",oTable:INV_CODIGO)+" AND IME_PRESEN"+GetWhere("=",cVar6))
+   ELSE
+   cCodVar1:=""
+   cCodVar2:=""
+   cCodVar3:=""
+   cCodVar4:=""
+   cCodVar5:=""
+   cCodVar6:=""
+
+   ENDIF
+
+  cTextTot:="=SI.ERROR(E"+ALLTRIM(STR(I+1))+";"+cError+")+SI.ERROR(G"+ALLTRIM(STR(I+1))+";"+cError+");
+              +SI.ERROR(I"+ALLTRIM(STR(I+1))+";"+cError+")+SI.ERROR(K"+ALLTRIM(STR(I+1))+";"+cError+");
+              +SI.ERROR(M"+ALLTRIM(STR(I+1))+";"+cError+")+SI.ERROR(O"+ALLTRIM(STR(I+1))+";"+cError+");
+              +SI.ERROR(Q"+ALLTRIM(STR(I+1))+";"+cError+")+SI.ERROR(R"+ALLTRIM(STR(I+1))+";"+cError+");
+              +SI.ERROR(S"+ALLTRIM(STR(I+1))+";"+cError+")+SI.ERROR(T"+ALLTRIM(STR(I+1))+";"+cError+");
+              +SI.ERROR(U"+ALLTRIM(STR(I+1))+";"+cError+")"
+
+
+    // Total Esencias_PP
+   cText0:="=SI.ERROR(SI(BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja6!A$6:D$500;3;FALSO)>0;BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja6!A$6:D$500;4;FALSO)-BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja6!A$6:D$500;3;FALSO)*Hoja6!A$3;0);0)"
+
+   //=SI.ERROR(SI(BUSCARV(B2                  ;'Esencias(PP)'!A$6:D$500;3;FALSO)>0;BUSCARV(B            2;'Esencias(PP)'!A$6:D$500;4;FALSO)-BUSCARV(B          2;'Esencias(PP)'!A$6:D$500;3;FALSO)*'Esencias(PP)'!A$3;0);0)
+
+      // Total Esencia_Extracto
+    cText7:="=SI.ERROR(SI(BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$8:C$1000;3;FALSO)>0;"+;
+            "BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$8:C$1000;3;FALSO);0)"+;
+             "-SI(Hoja5!B$3=BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$8:D$1000;4;FALSO);Hoja5!A$3;0)"+;
+             "-SI(Hoja5!B$4=BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$8:D$1000;4;FALSO);Hoja5!A$4;0)"+;
+             "-SI(Hoja5!B$5=BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$8:D$1000;4;FALSO);Hoja5!A$5;0)"+;
+       ";"+cError+")"
+
+   //=SI.ERROR(SI(BUSCARV(B2;'Esencias(Extracto)'!A$8:C$1000;3;FALSO)>0;"
+  //BUSCARV(B2;'Esencias(Extracto)'!A$8:C$1000;3;FALSO);0)
+   //-SI('Esencias(Extracto)'!B$3=BUSCARV(B2;'Esencias(Extracto)'!A$8:D$1000;4;FALSO);'Esencias(Extracto)'!A$3;0)-
+  //SI('Esencias(Extracto)'!B$4=BUSCARV(B2;'Esencias(Extracto)'!A$8:D$1000;4;FALSO);'Esencias(Extracto)'!A$4;0)-
+  //SI('Esencias(Extracto)'!B$5=BUSCARV(B2;'Esencias(Extracto)'!A$8:D$1000;4;FALSO);'Esencias(Extracto)'!A$5;0);0)
+
+
+    // Total Esencia_APH
+
+   // cText8:="=SI.ERROR(SI(BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$6:D$500;4;FALSO)>0;BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$6:E$500;5;FALSO)"+;
+          "-BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja5!A$6:D$500;4;FALSO)*Hoja5!A$3;"+cError2+");"+cError+")"
+
+    cText8:=""
+
+ // Total Comp. Adicionales
+
+    cText9:="=SI.ERROR(BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja7!B$4:D$4500;3;FALSO);"+cError+")"
+
+
+    // Anterior Total Apothecary
+    // Ahora Total Anforas
+
+    cText10:="=SI.ERROR(SI(BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja9!A$6:D$500;4;FALSO)>0;BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja9!A$6:E$500;5;FALSO)"+;
+          "-BUSCARV(B"+ALLTRIM(STR(I+1))+";Hoja9!A$6:D$500;4;FALSO)*Hoja9!A$3;"+cError2+");"+cError+")"
+
+    cText10:=""
+    cText10:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!L$2:L$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+
+    // Presen 1
+    cText1:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!F$2:F$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+
+        // Presen 2
+     cText2:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!G$2:G$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+    // Presen 3
+     cText3:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!H$2:H$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+ 
+     // Presen 4
+     cText4:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!I$2:I$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+
+    // Presen 5
+  cText5:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!J$2:J$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+     // Presen 6
+  cText6:="=SI.ERROR(SUMAR.SI.CONJUNTO(Hoja3!K$2:K$15000;Hoja3!C$2:C$15000;B"+ALLTRIM(STR(I+1))+");"+cError+")"
+
+    AADD(aData,{oTable:DEP_DESCRI,oTable:INV_CODIGO ,oTable:INV_DESCRI,cTextTot,cText0,cCodVar1,cText1,cCodVar2,cText2,cCodVar3,cText3,cCodVar4,cText4,cCodVar5,cText5,cCodVar6,cText6,cText7,cText8,cText9,cText10})
+    //MsgRun("Hoja Totales "+STR(I)+" de "+str(oTable:RecCount())+"...","Procesando Hoja 2 de 9")
+
+  oTable:DbSkip()
+  NEXT I
+  oTable:End()
+
+ // VIEWARRAY(ADATA)
+
+
+  
+ nIncFor++
+ HOJAS(2,.T.,"Totales")
+ //?"Fin de Hoja2"
+ oGenForPedExc:oMeter:Set(5)
+
+
+
+//------------- INICIO HOJA4 PERFUMES ANFORAS---------------------------
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja4 ")
+
+ 
+
+ aEncab:=ARRAY(7)
+ aEncab[01]:={SPACE(20),"ANFORAS","","","","","","","","","","","",""} 
+ aEncab[02]:={"PESO","NUMERO","","","","","","","","","","","",""} 
+ aEncab[03]:={510,"1","","","","","","","","","","","",""} 
+ aEncab[04]:={425,"2","","","","","","","","","","","",""} 
+ aEncab[05]:={710,"3","","","","","","","","","","","",""} 
+ aEncab[06]:={"","","","","","","","","","","","","",""} 
+ aEncab[07]:={"","PRODUCTO","CODIGO","DESCRIPCION","PESO","NUMERO","","","","","","","",""}   
+
+ 
+  aData:={}
+
+
+   //cWhere:=" AND LEFT(INV_CODIGO,5) IN ('M1001','M1002')"
+
+  aData:=ASQL("SELECT '' AS DEP_DESCRI,INV_CODIGO,LEFT(INV_CODIGO,5) AS CODIGO,LEFT(INV_DESCRI,LENGTH(INV_DESCRI)-6)"+; 
+            " AS DESCRI FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO WHERE INV_GRUPO='0000000009'"+; 
+            " AND LEFT(INV_CODIGO,3)<>'LAB'  AND INV_ESTADO='A' "+cWhere+" GROUP BY CODIGO ORDER BY INV_CODDEP,CODIGO"+cLimit)
+
+
+ nIncFor++
+ HOJAS(4,.T.,"Anforas")
+ oGenForPedExc:oMeter:Set(6)
+/*
+//------------- INICIO HOJA5 ESENCIAS (APH)------------------------------------------------
+  oGenForPedExc:oSayProgress:SetText("Inicio Hoja5 ")
+
+ cNomHoja:="Hoja5"
+ aEncab:=ARRAY(5)
+ aEncab[01]:={SPACE(40),"ESENCIAS APOTHECARY","","","","","","","","","","","",""} 
+ aEncab[02]:={"PESO      ","","","","","","","","","","","","",""} 
+ aEncab[03]:={"30","","","","","","","","","","","","",""} 
+ aEncab[04]:={"","","","","","","","","","","","","",""} 
+ aEncab[05]:={"CODIGO","DESCRIPCION","TAPA","CANT","PESO","","","","","","","","",""} 
+ 
+
+  // Esencias Lab
+  // cWhere:=" AND LEFT(INV_CODIGO,5)='M1001'"
+  aData:=ASQL("SELECT INV_CODIGO,INV_DESCRI,INV_CODLAB FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO WHERE "+;
+                   " INV_GRUPO='0000000002' AND INV_ESTADO='A' "+cWhere+" ORDER BY INV_CODDEP,INV_CODLAB"+cLimit)
+
+ //  AND INV_CODLAB>0. quita filtro para que muestre todas las esencias
+
+ //?"Esencias APH",clpcopy(odp:csql)
+  nIncFor++
+  HOJAS(5,.T.,"Esencias APH")
+  oGenForPedExc:oMeter:Set(7)
+*/
+
+
+//------------- INICIO HOJA6 ESENCIAS (EXTRACTO)------------------------------------------------
+ 
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja5 ")
+
+  // cWhere:=" AND LEFT(INV_CODIGO,5) IN ('M1001','M1002')"
+  // Esencias (Todas)
+  aData:=ASQL("SELECT INV_CODIGO,INV_DESCRI FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO WHERE "+;
+                   " INV_GRUPO='0000000002' AND INV_ESTADO='A' "+cWhere+" ORDER BY INV_CODDEP,INV_CODIGO"+cLimit)
+
+ //?"Esencias Extracto",clpcopy(odp:csql)
+
+ cNomHoja:="Hoja5"
+ aEncab:=ARRAY(7)
+ aEncab[01]:={SPACE(40),"ESENCIAS EXTRACTO","","","","","","","","","","","",""} 
+ aEncab[02]:={"PESO    ","NUMERO      ","","","","","","","","","","","",""} 
+ aEncab[03]:={"81","1","","","","","","","","","","","",""} 
+ aEncab[04]:={"56","2","","","","","","","","","","","",""} 
+ aEncab[05]:={"165","3","","","","","","","","","","","",""} 
+ aEncab[06]:={"","","","","","","","","","","","","",""} 
+ aEncab[07]:={"CODIGO","DESCRIPCION","PESO","NUMERO","","","","","","","","","",""} 
+ 
+  //aData:={}
+
+
+
+  nIncFor++
+  HOJAS(5,.T.,"Esencias Extracto")
+  oGenForPedExc:oMeter:Set(8)
+
+//------------- INICIO HOJA7 ESENCIAS (PP)------------------------------------------------
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja6 ")
+
+ cNomHoja:="Hoja6"
+ aEncab:=ARRAY(5)
+ //aEncab:=ARRAY(6)
+ aEncab[01]:={SPACE(40),"ESENCIAS POTES PLASTICOS","","","","","","","","","","","",""} 
+
+ aEncab[02]:={"PESO      ","","","","","","","","","","","","",""} 
+ aEncab[03]:={"30","","","","","","","","","","","","",""} 
+ aEncab[04]:={"","","","","","","","","","","","","",""} 
+ aEncab[05]:={"CODIGO","DESCRIPCION","CANT","PESO","","","","","","","","","",""} 
+
+
+ 
+  nIncFor++
+  HOJAS(6,.T.,"Esencias PP")
+  oGenForPedExc:oMeter:Set(9)
+
+
+//------------- INICIO HOJA8 COMPONENTES ADICIONALES---------------------------
+ 
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja7 ")
+
+ cNomHoja:="Hoja7"
+ aEncab:=ARRAY(3)
+ aEncab[01]:={SPACE(20),"COMPONENTES ADICIONALES","","","","","","","","","","","",""} 
+ aEncab[02]:={SPACE(20),"","","","","","","","","","","","",""} 
+ //aEncab[03]:={SPACE(20),"PRODUCTO","DESCRIPCION","CANT","","","","","","","","","",""}   
+
+ 
+  aData:={}
+
+
+    // Componentes Adicionales
+
+  // cWhere:=" INNER JOIN DPCOMPONENTES ON INV_CODIGO=CPT_COMPON AND LEFT(CPT_CODIGO,5) IN ('M1001','M1002') "
+
+  // aData:=ASQL("SELECT DISTINCT DEP_DESCRI,INV_CODIGO,INV_DESCRI FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO "+;
+               ""+cWhere+" WHERE ((INV_GRUPO>=3 AND INV_GRUPO<=5) OR INV_GRUPO=8) AND "+;
+               " INV_ESTADO='A' ORDER BY "+;
+               " INV_GRUPO,INV_CODIGO "+cLimit) 
+
+    oTable:=OpenTable("SELECT DISTINCT GRU_DESCRI,INV_CODIGO,INV_DESCRI FROM DPINV INNER JOIN DPGRU ON INV_GRUPO=GRU_CODIGO "+;
+               ""+cWhere+" WHERE ((INV_GRUPO>=3 AND INV_GRUPO<=5) OR INV_GRUPO=8) AND "+;
+               " INV_ESTADO='A' ORDER BY "+;
+               " INV_GRUPO,INV_CODIGO "+cLimit,.T.) 
+
+
+   //?"Comp. Adic.",clpcopy(odp:csql)
+  nIncFor++
+
+  cText0:=""
+  FOR I=1 TO oTable:RecCount()
+   IF cText0<>oTable:GRU_DESCRI
+     AADD(aData,{"","",""})
+     AADD(aData,{oTable:GRU_DESCRI,"",""})
+     AADD(aData,{SPACE(20),"PRODUCTO","DESCRIPCION","CANT"})   
+   ENDIF
+   AADD(aData,{"",oTable:INV_CODIGO ,oTable:INV_DESCRI})
+   cText0:=oTable:GRU_DESCRI
+   oTable:DbSkip()
+  NEXT I
+
+  oTable:End()
+
+ HOJAS(7,.T.,"Componentes Adicionales")
+
+ oGenForPedExc:oMeter:Set(10)
+
+//------------- INICIO HOJA9 APOTHECARY------------------------------------------------
+ /*
+ oGenForPedExc:oSayProgress:SetText("Inicio Hoja9 ")
+
+ cNomHoja:="Hoja9"
+ aEncab:=ARRAY(5)
+ aEncab[01]:={SPACE(40),"APOTHECARY","","","","","","","","","","","",""} 
+ aEncab[02]:={"PESO      ","","","","","","","","","","","","",""} 
+ aEncab[03]:={"175","","","","","","","","","","","","",""} 
+ aEncab[04]:={"","","","","","","","","","","","","",""} 
+ aEncab[05]:={"CODIGO","DESCRIPCION","TAPA","CANT","PESO","","","","","","","","",""} 
+ 
+
+  // Esencias Lab
+  // cWhere:=" AND LEFT(INV_CODIGO,5)='M1001'"
+  aData:=ASQL("SELECT INV_CODIGO,INV_DESCRI,INV_CODLAB FROM DPINV INNER JOIN DPDPTO ON INV_CODDEP=DEP_CODIGO WHERE "+;
+                   " INV_GRUPO='0000000002' AND INV_ESTADO='A' "+cWhere+" ORDER BY INV_CODDEP,INV_CODLAB"+cLimit)
+
+ //  AND INV_CODLAB>0. quita filtro para que muestre todas las esencias
+
+  nIncFor++
+  HOJAS(9,.T.,"Apothecary")
+
+*/
+//--------------------------------------------------------------------------------------
+
+  oGenForPedExc:oMeter:Set(11)
+
+  // Establece la Hoja Activa
+  oExcel:Sheets("Hoja7"):Select() 
+  oHoja := oExcel:ActiveSheet()
+
+  // Mueve Hoja Apothecary  antes de Anforas (Original sheets 9 a sheets 4)
+  //oExcel:Sheets(8):Move(Before:=oExcel:Sheets(4))
+
+  // Mueve Hoja Comp Adi (1) antes de hoja (7) componentes (hoja 3 nombre anterior)
+  oExcel:Worksheets(1):Move(After:=oExcel:Sheets(7)) 
+
+
+  oExcel:Sheets(6):Name:="Componentes Adic." //Hoja7 (nombre anterior)
+  oExcel:Sheets(1):Name:="Esencias(PP)"       //Hoja6
+  oExcel:Sheets(2):Name:="Esencias(Extracto)" //Hoja5
+  oExcel:Sheets(3):Name:="Anforas"   //Hoja4 
+  oExcel:Sheets(4):Name:="Perfumes"  //Hoja1 
+  oExcel:Sheets(5):Name:="Totales"   //Hoja2
+  oExcel:Sheets(7):Name:="Componentes" //Hoja3
+
+
+  //oExcel:Sheets(3):Name:="Esencias(APH)" //Hoja5
+  //oExcel:Sheets(4):Name:="Apothecary" //Hoja9 
+
+  
+
+
+ // Ocultar filas o columas
+  oExcel:Sheets(4):Columns("C"):Hidden:=1
+
+
+  oExcel:Sheets(4):Columns("C"):Hidden:=1
+  oExcel:Sheets(4):Columns("E"):Hidden:=1
+  oExcel:Sheets(4):Columns("G"):Hidden:=1
+  oExcel:Sheets(4):Columns("I"):Hidden:=1
+  oExcel:Sheets(4):Columns("K"):Hidden:=1
+  oExcel:Sheets(4):Columns("M"):Hidden:=1
+
+
+
+  oExcel:Sheets(5):Columns("F"):Hidden:=1
+  oExcel:Sheets(5):Columns("H"):Hidden:=1
+  oExcel:Sheets(5):Columns("J"):Hidden:=1
+  oExcel:Sheets(5):Columns("L"):Hidden:=1
+  oExcel:Sheets(5):Columns("N"):Hidden:=1
+  oExcel:Sheets(5):Columns("P"):Hidden:=1
+  oExcel:Sheets(5):Columns("S"):Hidden:=1
+ // oExcel:Sheets(5):Columns("U"):Hidden:=1
+ 
+
+
+  oHoja:Columns():AutoFit
+
+ IF lDepura 
+   ?"Modo depuración, limitado a algunas filas y hojas no bloqueadas"
+ ELSE
+ // oExcel:Sheets(8):Visible:=0
+
+
+ 
+   //oExcel:Sheets(6):Columns(1).EntireColumn.Hidden =1
+  //Worksheets("Sheet1").Columns("A:I").AutoFit
+
+
+
+/*
+  // Proteger
+
+  // Esencias PP
+  oExcel:Sheets(1):Range("C6:D1000"):Locked:=0
+  oExcel:Sheets(1):Protect("228701")
+
+  // Esencias Extracto
+  oExcel:Sheets(2):Range("C8:D1000"):Locked:=0
+  oExcel:Sheets(2):Protect("228701")
+
+  // Esencias APH
+  oExcel:Sheets(3):Range("D6:E1000"):Locked:=0
+  oExcel:Sheets(3):Protect("228701")
+
+  // Anforas
+  oExcel:Sheets(8):Range("E6:E1000"):Locked:=0
+  oExcel:Sheets(8):Protect("228701")
+
+  // Perfumes
+  oExcel:Sheets(5):Range("D4:D1000"):Locked:=0
+  oExcel:Sheets(5):Range("F4:D1000"):Locked:=0
+  oExcel:Sheets(5):Range("H4:D1000"):Locked:=0
+  oExcel:Sheets(5):Range("J4:D1000"):Locked:=0
+  oExcel:Sheets(5):Range("L4:D1000"):Locked:=0
+  oExcel:Sheets(5):Protect("228701")
+
+
+
+
+   oExcel:Sheets(6):Protect("228701")
+
+  // oExcel:Sheets(7):Range("D4:D15000"):Locked:=0
+  // oExcel:Sheets(7):Protect("228701")
+   oExcel:Sheets(8):Protect("228701")
+
+ // Apotecary
+  oExcel:Sheets(8):Range("D6:E1000"):Locked:=0
+  oExcel:Sheets(8):Protect("228701")
+
+*/
+ ENDIF
+
+  oExcel:Sheets(6):Range("D2:T1000"):FormulaHidden:=1
+
+  oExcel:Visible := .T.
+
+  oHoja:End()
+
+  oExcel:End()
+
+  STORE NIL TO aData,oHoja,oExcel
+
+ // NEXT J
+
+RETURN .T.
+// EOF
+
+
+FUNCTION HOJAS(nNumHoja,lMostrar,cDescriH,nSalto,cDesSalto)
+LOCAL cHoja:="Hoja"+ALLTRIM(STR(nNumHoja))  
+LOCAL aPicture:={}
+
+  DEFAULT lMostrar:=.F.,;
+          cDescriH:="",;
+          nSalto:=0,;
+          cDesSalto:=""
+ 
+ 
+  oExcel:Sheets(cHoja):Select()  
+  oHoja := oExcel:ActiveSheet()
+
+  oHoja:Cells:Font:Name := "Arial"
+  oHoja:Cells:Font:Size := 10
+
+
+ 
+
+  // TITLE
+  //oHoja:Cells( 1, 1 ):Value :=""  // "OLE desde Datapro"
+  //oHoja:Cells( 1, 1 ):Font:Size := 12
+  //oHoja:Cells( 1, 1 ):Font:Bold := .F.
+
+
+  //oText:SETTEXT("Creando Filas")
+
+
+  // Header
+  //-----------------------------------------------------------------------
+   FOR nFila:=1 TO LEN(aEncab)
+
+    
+    FOR nCol:=1 TO LEN(aEncab[nFila])
+  
+     IF nFila>LEN(aEncab)   //.OR. EMPTY(oBrw:aCols[nCol]:cHeader)
+        EXIT FOR
+     ENDIF
+
+      oHoja:Cells( nFila, nCol ):Value :=aEncab[nFila,nCol]
+    
+    // oHoja:Cells( nFila, nCol ):Font:Size := 10
+     //oHoja:Cells( nFila, nCol ):Font:Bold := .T.
+
+    
+    // oHoja:Cells( nFila, nCol ):WrapText=.T. 
+
+    NEXT nCol
+  
+  
+
+  NEXT nFila
+
+  // FIN Header
+  //-----------------------------------------------------------------------
+
+ 
+ // Data
+ //------------------------------------------------------------------------
+
+ //?aData[1,1],aData[2,1],aData[3,1]
+
+  //IF LEN(aData)>0
+  FOR nFila:=1 TO LEN(aData)
+
+    FOR nCol:=1 TO  LEN(aData[nFila])
+
+
+   IF CTOO(aData[nFila,nCol],"N")>0
+        oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=aData[nFila,nCol]
+   ELSE
+
+    // Si empieza por cero agregar '
+    IF (LEFT(aData[nFila,nCol],1)=CHR(48))  //.AND. nNumHoja=2
+       oHoja:Cells(  nFila+LEN(aEncab), nCol ):Value :=CHR(39)+ALLTRIM(aData[nFila,nCol])
+    ELSE
+       //?nnumhoja
+      // ?aData[nFila,nCol]
+       oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=ALLTRIM(aData[nFila,nCol])
+    ENDIF
+    ENDIF
+
+  
+
+  // Precios y Existencia de Productos
+  
+
+     //oHoja:Cells( nFila+LEN(aEncab), nCol ):Value := IIF(LEFT(aData[nFila,nCol],1)=CHR(48),CHR(39),"")+ALLTRIM(aData[nFila,nCol])
+
+      IF ValType(aData[nFila,nCol])$"N" 
+        //oHoja:Cells( nFila+LEN(aEncab), nCol ):Value :=aData[nFila,nCol]
+        //oHoja:Cells( nFila+LEN(aEncab), nCol):NumberFormat :="#.##0,00"
+     ENDIF
+
+    NEXT nCol
+
+   // IF lEnd
+   //    EXIT
+   // ENDIF
+
+  IF lMostrar 
+  // MsgRun("Hoja "+cDescriH+STR(nFila)+" de "+str(oTable:RecCount())+"...","Procesando Hoja "+STR(nNumHoja)+" de 9")
+   oGenForPedExc:oSayProgress:SetText("Hoja "+STR(nIncFor)+" de 9 . "+STR(nFila)+" de "+str(LEN(aData))+"...")
+  ENDIF
+
+   NEXT nFila
+  //ENDIF
+
+ // FIN Data
+ //------------------------------------------------------------------------
+
+   oHoja:Columns():AutoFit
+
+
+
+
+
+ // MsgInfo(  STR(nFiles)+ " Pedido(s) Procesado(s)","Proceso Concluido")
+
+
+RETURN .T.
+
+
+FUNCTION Refrescar()
+  oGenForPedExc:oDir:Refresh(.T.)
+ 
+RETURN .T.
+
+FUNCTION FINDCODVEN(cCod,oGet)
+
+   oGenForPedExc:oInvNombre1:Refresh(.T.) 
+
+   IF !ISMYSQLGET("DPVENDEDOR","VEN_CODIGO",cCod)
+
+      oGet:KEYBOARD(VK_F6)
+
+      RETURN .F.
+
+   ENDIF
+
+RETURN .T.
+
+

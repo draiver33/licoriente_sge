@@ -1,0 +1,15 @@
+TMDICHILD|1|0|0|759|421|15724527|0|1|1|Modificar Cuentas Contables [Grupo]|
+TGROUP|5|2|0|584|46|15724527|0|2|1|Código: [00001 ]|
+TSAY|5|18|12|548|22|13619151|0|3|1|Accesorios, Adaptadores, Cables|
+TFOLDER|5|50|0|744|256|15724527|0|4|1||
+TXBROWSE|105|8|0|736|220|15790320||5|1||
+TXBROWSE|205|0|0|736|224|14612478||6|1||
+TXBROWSE|305|0|0|736|224|14548991||6|1||
+TSBUTTON|5|312|554|92|42|15724527|0|6|1|Grabar|
+TSBUTTON|10|312|650|92|42|15724527|0|6|1|Cancelar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-16,.T.,700,.F.}
+FONT|{"Arial",0,-11,.T.,700,.F.}
+FONT|{"Ms Sans Serif",0,-8,.F.,0,.F.}
+FONT|{"Verdana",0,-10,.T.,700,.F.}

@@ -1,0 +1,525 @@
+// "NAME": "dpmapatab"
+// "DESCRIPTION": "Formulario para DPMAPATAB"
+// "CATEGORY": "Configuracion"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNCTION DPMAPATAB(nOption,cCodigo)
+  LOCAL oBtn,oTable,oGet,oFont,oFontB,oFontG,I
+  LOCAL cTitle,cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  LOCAL cTitle:="Mapa de Tablas",aTablas:={},aLee,oBrw,oCol,oLee,aData:={},nAt
+
+  cExcluye:="MAT_CODIGO,;
+             MAT_DESCRI"
+
+  DEFAULT cCodigo:=SQLGET("DPMAPATAB","MAT_CODIGO"),nOption:=3
+
+  oLee:=OpenTable("SELECT TAB_NOMBRE,TAB_DESCRI,TAB_APLICA,MNU_TITULO,TAB_NUMERO FROM DPTABLAS "+;
+                  " LEFT JOIN DPMENU ON TAB_APLICA=MNU_MODULO AND MNU_VERTIC"+GetWhere("=","A")+;
+                  " WHERE LEFT(TAB_NOMBRE,5)"+GetWhere("<>","VIEW_")+;
+                  " GROUP BY TAB_NOMBRE ",.T.)
+
+  AEVAL(oLee:aDataFill,{|a,I|AADD(aTablas,{a[1],a[2],a[3],a[4],.T.,.T.,.T.,.T.,.T.,.T.,.T.,.T.})})
+  oLee:End()
+
+  IF nOption!=1
+
+     oLee:=OpenTable("SELECT * FROM DPMAPTABCPO WHERE CMT_CODIGO"+;
+                        GetWhere("=",cCodigo),.T.)
+
+     AEVAL(aTablas,{|a,n| aTablas[n,1]:=ALLTRIM(a[1]) })
+
+     oLee:GoTop()
+     WHILE !oLee:Eof()
+
+        nAt:=ASCAN(aTablas,{|a,n|a[1]==ALLTRIM(oLee:CMT_TABLE)})
+
+        IF nAt>0 
+           aTablas[nAt,05]:=oLee:CMT_INCLUY
+           aTablas[nAt,06]:=oLee:CMT_CONSUL
+           aTablas[nAt,07]:=oLee:CMT_MODIFI
+           aTablas[nAt,08]:=oLee:CMT_ELIMIN
+           aTablas[nAt,09]:=oLee:CMT_LISTAR
+           aTablas[nAt,10]:=oLee:CMT_AUDITA
+           aTablas[nAt,11]:=oLee:CMT_QUERY
+           aTablas[nAt,12]:=oLee:CMT_MENU
+        ENDIF
+
+        oLee:DbSkip()
+
+     ENDDO
+
+     oLee:End()
+  ENDIF
+
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont 
+ // BOLD
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0, -11
+
+  nClrText:=10485760 // Color del texto
+
+  IF nOption=1 // Incluir
+    cSql     :=[SELECT * FROM DPMAPATAB WHERE ]+BuildConcat("MAT_CODIGO")+GetWhere("=",cCodigo)+[]
+    cTitle   :=" Incluir {oDp:DPMAPATAB}"
+  ELSE // Modificar o Consultar
+    cSql     :=[SELECT * FROM DPMAPATAB WHERE ]+BuildConcat("MAT_CODIGO")+GetWhere("=",cCodigo)+[]
+    cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" Mapa de Tablas                          "
+    cTitle   :=IIF(nOption=2,"Consultar","Modificar")+" {oDp:DPMAPATAB}"
+  ENDIF
+
+  oTable   :=OpenTable(cSql,"WHERE"$cSql) // nOption!=1)
+
+  IF nOption=1 .AND. oTable:RecCount()=0 // Genera Cursor Vacio
+     oTable:End()
+     cSql     :=[SELECT * FROM DPMAPATAB]
+     oTable   :=OpenTable(cSql,.F.) // nOption!=1)
+  ENDIF
+
+  oTable:cPrimary:="MAT_CODIGO" // Clave de Validación de Registro
+
+  oMAPATAB:=DPEDIT():New(cTitle,"DPMAPATAB.edt","oMAPATAB" , .F. )
+
+  oMAPATAB:nOption  :=nOption
+  oMAPATAB:SetTable( oTable , .F. ) // Asocia la tabla <cTabla> con el formulario oMAPATAB
+  oMAPATAB:SetScript()        // Asigna Funciones DpXbase como Metodos de oMAPATAB
+  oMAPATAB:SetDefault()       // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+
+  IF oMAPATAB:nOption=1 // Incluir en caso de ser Incremental
+     oMAPATAB:MAT_CODIGO:=oMAPATAB:Incremental("MAT_CODIGO",.T.)
+  ENDIF
+
+// Tablas Relacionadas con los Controles del Formulario
+
+  oMAPATAB:CreateWindow()       // Presenta la Ventana
+
+// Opciones del Formulario
+  
+
+  // Campo : MAT_CODIGO
+  // Uso   : Código                                  
+  @ 1.0, 1.0 GET oMAPATAB:oMAT_CODIGO  VAR oMAPATAB:MAT_CODIGO  VALID CERO(oMAPATAB:MAT_CODIGO) .AND.; 
+                 oMAPATAB:ValUnique(oMAPATAB:MAT_CODIGO);
+                    WHEN (AccessField("DPMAPATAB","MAT_CODIGO",oMAPATAB:nOption);
+                    .AND. oMAPATAB:nOption!=0);
+                    FONT oFontG
+
+    oMAPATAB:oMAT_CODIGO:cMsg    :="Código"
+    oMAPATAB:oMAT_CODIGO:cToolTip:="Código"
+
+  @ oMAPATAB:oMAT_CODIGO:nTop-08,oMAPATAB:oMAT_CODIGO:nLeft SAY "Código" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL 
+
+
+  //
+  // Campo : MAT_DESCRI
+  // Uso   : Descripción                             
+  //
+  @ 2.8, 1.0 GET oMAPATAB:oMAT_DESCRI  VAR oMAPATAB:MAT_DESCRI ;
+                    WHEN (AccessField("DPMAPATAB","MAT_DESCRI",oMAPATAB:nOption);
+                    .AND. oMAPATAB:nOption!=0);
+                    FONT oFontG
+
+    oMAPATAB:oMAT_DESCRI:cMsg    :="Descripción"
+    oMAPATAB:oMAT_DESCRI:cToolTip:="Descripción"
+
+  @ oMAPATAB:oMAT_DESCRI:nTop-08,oMAPATAB:oMAT_DESCRI:nLeft SAY "Descripción" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL 
+
+
+  oBrw:=TXBrowse():New( oMAPATAB:oDlg )
+  oMAPATAB:oBrw:=oBrw
+  oBrw:nMarqueeStyle       := MARQSTYLE_HIGHLCELL
+  oBrw:nColDividerStyle    := LINESTYLE_BLACK
+  oBrw:nRowDividerStyle    := LINESTYLE_BLACK
+  oBrw:lColDividerComplete := .t.
+  oBrw:bClrHeader          := {|| { 0,  12632256}}
+
+  oBrw:SetArray( aTablas , .T. )
+  oBrw:lHScroll         := .F.
+  oBrw:oFont            :=oFont
+
+  oCol:=oBrw:aCols[1]
+  oCol:cHeader      := "Tabla"
+  oCol:oHeaderFont  :=oFontB
+  oCol:nWidth       := 140 
+
+  oCol:=oBrw:aCols[2]
+  oCol:cHeader      := "Descripción"
+  oCol:nWidth       := 300 
+  oCol:oHeaderFont  :=oFontB
+
+  oCol:=oBrw:aCols[3]
+  oCol:cHeader      := "Ap"
+  oCol:nWidth       := 30
+  oCol:oHeaderFont  :=oFontB
+
+  oCol:=oBrw:aCols[4]
+  oCol:cHeader      := "Aplicación"
+  oCol:nWidth       := 190
+  oCol:oHeaderFont  :=oFontB
+
+
+  oCol:=oBrw:aCols[5]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Inc"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData   := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,5],1,2) }
+
+  oCol:=oBrw:aCols[6]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Con"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData   := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,6],1,2) }
+
+  oCol:=oBrw:aCols[7]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Mod"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData   := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,7],1,2) }
+
+  oCol:=oBrw:aCols[8]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Eli"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData     :={||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,8],1,2) }
+
+  oCol:=oBrw:aCols[9]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Imp"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData   := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,9],1,2) }
+
+  oCol:=oBrw:aCols[10]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Aud"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData     := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,10],1,2) }
+
+
+  oCol:=oBrw:aCols[11]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Qry"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData     := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,11],1,2) }
+
+  oCol:=oBrw:aCols[12]
+  oCol:aBitmaps:={}
+  oCol:cHeader:="Mnu"
+  oCol:AddBmpFile("BITMAPS\ledverde.bmp")
+  oCol:AddBmpFile("BITMAPS\ledrojo.bmp")
+  oCol:bBmpData     := { ||oBrw:=oMAPATAB:oBrw,IIF(oBrw:aArrayData[oBrw:nArrayAt,12],1,2) }
+
+
+
+  oBrw:bClrStd   := {|oBrw|oBrw:=oMAPATAB:oBrw, {0, iif( oBrw:nArrayAt%2=0, 14737632 ,  16777215  ) } }
+  oBrw:bClrSel   := {|oBrw|oBrw:=oMAPATAB:oBrw, { 65535,  16733011}}
+  oBrw:CreateFromCode()
+  oBrw:lAllowRowSizing  :=.F.
+
+  FOR I=5 TO 12
+    oCol:oHeaderFont:=oFontB
+    oCol:=oBrw:aCols[I]
+    oCol:nDataStyle := oCol:DefStyle( AL_RIGHT, .T.)
+    oCol:nWidth         := 40
+    oCol:bLClickHeader:={|nRow,nCol,nKey,oCol|oMAPATAB:ChangeAllValue(oMAPATAB,nRow,nCol,nKey,oCol,.T.)}
+    oCol:bRClickHeader:={|nRow,nCol,nKey,oCol|oMAPATAB:ChangeAllValue(oMAPATAB,nRow,nCol,nKey,oCol,.F.)}
+    oCol:bStrData:={||""}
+    oCol:bLDClickData:={||oMAPATAB:ChangeValue(oMAPATAB)}
+
+  NEXT
+
+  oMAPATAB:Activate({||oMAPATAB:ViewDatBar(oMAPATAB)})
+
+  STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+
+RETURN .T.
+
+// Barra de Botones
+FUNCTION ViewDatBar(oMAPATAB)
+   LOCAL oCursor,oBar,oBtn
+
+   LOCAL oDlg:=oMAPATAB:oDlg
+
+   oMAPATAB:oBrw:GoBottom(.T.)
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   IF oMAPATAB:nOption!=2
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\XSAVE.BMP";
+            ACTION oMAPATAB:Save()
+
+     oBtn:cToolTip  :="Guardar"
+
+   ENDIF
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XFIND.BMP";  
+          ACTION EJECUTAR("BRWSETFIND",oMAPATAB:oBrw)
+
+   oBtn:cToolTip  :="Buscar"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\FILTRAR.BMP";
+          ACTION EJECUTAR("BRWSETFILTER",oMAPATAB:oBrw)
+
+   oBtn:cToolTip:="Filtrar Registros"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\OPTIONS.BMP",NIL,"BITMAPS\OPTIONSG.BMP";
+          ACTION EJECUTAR("BRWSETOPTIONS",oMAPATAB:oBrw);
+          WHEN LEN(oMAPATAB:oBrw:aArrayData)>1
+
+   oBtn:cToolTip:="Filtrar según Valores Comunes"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xTOP.BMP";
+          ACTION (oMAPATAB:oBrw:GoTop(),oMAPATAB:oBrw:Setfocus())
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xSIG.BMP";
+          ACTION (oMAPATAB:oBrw:PageDown(),oMAPATAB:oBrw:Setfocus())
+
+  DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xANT.BMP";
+          ACTION (oMAPATAB:oBrw:PageUp(),oMAPATAB:oBrw:Setfocus())
+
+  DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\xFIN.BMP";
+          ACTION (oMAPATAB:oBrw:GoBottom(),oMAPATAB:oBrw:Setfocus())
+ 
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oMAPATAB:Cancel()
+
+   oBtn:cToolTip:="Ejecutar Abastecimiento"
+
+
+RETURN NIL
+
+// Carga de Datos, para Incluir
+FUNCTION LOAD()
+
+  IF oMAPATAB:nOption=1 // Incluir en caso de ser Incremental
+    oMAPATAB:MAT_CODIGO:=oMAPATAB:Incremental("MAT_CODIGO",.F.)
+  ENDIF
+
+RETURN .T.
+
+// Ejecuta Cancelar
+FUNCTION CANCEL()
+RETURN .T.
+
+
+// Ejecución PreGrabar
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+  lResp:=oMAPATAB:ValUnique(oMAPATAB:MAT_CODIGO)
+
+  IF !lResp
+      MsgAlert("Registro "+CTOO(oMAPATAB:MAT_CODIGO),"Ya Existe")
+  ENDIF
+
+  IF EMPTY(oMAPATAB:MAT_CODIGO)
+     MensajeErr("Código no Puede estar Vacio")
+     RETURN .F.
+  ENDIF
+
+RETURN lResp
+
+// Ejecución despues de Grabar
+FUNCTION POSTSAVE()
+  // Si es Incluir los Agrega Todos
+  LOCAL cSql:="",I,aMapa,oTabla,aData,nAt
+  LOCAL nOption:=oMAPATAB:nOption,cNumTab
+
+  aMapa:=oMAPATAB:oBrw:aArrayData
+
+  IF nOption=1 
+
+     FOR I:=1 TO LEN(aMapa)
+         //Solo Indica los Excluidos    
+         IF !aMapa[I,5].OR.!aMapa[I,6].OR.!aMapa[I,7].OR.!aMapa[I,8].OR.!aMapa[I,9].OR.!aMapa[I,10].OR.!aMapa[I,11] .OR.!aMapa[I,12]
+           
+           cNumTab:=SQLGET("DPTABLAS","TAB_NUMERO","TAB_NOMBRE"+GetWhere("=",aMapa[I,1]))
+           
+           cSql:=cSql+IIF(EMPTY(cSql),"",",")+"("
+           cSql:=cSql+CTOSQL(oMAPATAB:MAT_CODIGO)+","
+           cSql:=cSql+CTOSQL(cNumTab)+","
+           cSql:=cSql+CTOSQL(aMapa[I,1])+","
+           cSql:=cSql+IIF(aMapa[I,05],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,06],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,07],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,08],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,09],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,10],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,11],"1","0")+","
+           cSql:=cSql+IIF(aMapa[I,12],"1","0")+""
+           cSql:=cSql+")"
+         ENDIF
+     NEXT I
+
+     IF !EMPTY(cSql)
+
+        cSql:="INSERT INTO DPMAPTABCPO (CMT_CODIGO,CMT_NUMTAB,CMT_TABLE,CMT_INCLUY,CMT_MODIFI,"+;
+               "CMT_ELIMIN,CMT_CONSUL,CMT_LISTAR,CMT_AUDITA,CMT_QUERY,CMT_MENU) VALUES "+cSQL
+
+        IF !oMAPATAB:oTable:oOdbc:Execute(cSql)
+           MensajeErr(cSql)
+        ENDIF
+
+     ENDIF
+
+  ENDIF
+
+  IF nOption!=1 
+
+     cSql:="CMT_CODIGO,CMT_INCLUY,CMT_MODIFI,CMT_ELIMIN,CMT_CONSUL,"+;
+           "CMT_LISTAR,CMT_AUDITA,CMT_TABLE"
+
+     oTabla:=OpenTable("SELECT "+cSql+" FROM DPMAPTABCPO WHERE CMT_CODIGO"+;
+                        GetWhere("=",oMAPATAB:MAT_CODIGO),.T.)
+
+     aData :=oTabla:aDataFill
+
+     aEval(aData,{|a,n| aData[n,8]:=ALLTRIM(a[8]) })
+
+     FOR I=1 TO LEN(aMapa)
+
+        nAt:=ASCAN(aData,{|a,n|aData[N,8]=ALLTRIM(aMapa[I,1])})
+
+        IF nAt=0 // Debe Incluir si Alguno es Falso
+
+          IF !aMapa[I,5].OR.!aMapa[I,6].OR.!aMapa[I,7].OR.!aMapa[I,8].OR.!aMapa[I,9].OR.!aMapa[I,10] .OR.!aMapa[I,11] .OR.!aMapa[I,12]
+
+             oTabla:Append()
+             oTabla:Replace("CMT_CODIGO",oMAPATAB:MAT_CODIGO)
+             oTabla:Replace("CMT_TABLE" ,aMapa[I,01])
+             oTabla:Replace("CMT_INCLUY",aMapa[I,05])
+             oTabla:Replace("CMT_CONSUL",aMapa[I,06])
+             oTabla:Replace("CMT_MODIFI",aMapa[I,07])
+             oTabla:Replace("CMT_ELIMIN",aMapa[I,08])
+             oTabla:Replace("CMT_LISTAR",aMapa[I,09])
+             oTabla:Replace("CMT_AUDITA",aMapa[I,10])
+             oTabla:Replace("CMT_QUERY" ,aMapa[I,11])
+             oTabla:Replace("CMT_MENU"  ,aMapa[I,12])
+
+             oTabla:Commit()
+          ENDIF
+
+        ELSE 
+
+            // Debe Modificar
+
+             oTabla:End()
+             oTabla:=OpenTable("SELECT * FROM DPMAPTABCPO WHERE "+;
+                               "CMT_CODIGO"+GetWhere("=",oMAPATAB:MAT_CODIGO)+;
+                               " AND CMT_TABLE"+GetWhere("=",aMapa[I,1])+" LIMIT 1",.T.)
+
+             oTabla:Replace("CMT_TABLE" ,aMapa[I,01])
+             oTabla:Replace("CMT_CODIGO",oMAPATAB:MAT_CODIGO)
+             oTabla:Replace("CMT_INCLUY",aMapa[I,05])
+             oTabla:Replace("CMT_CONSUL",aMapa[I,06])
+             oTabla:Replace("CMT_MODIFI",aMapa[I,07])
+             oTabla:Replace("CMT_ELIMIN",aMapa[I,08])
+             oTabla:Replace("CMT_LISTAR",aMapa[I,09])
+             oTabla:Replace("CMT_AUDITA",aMapa[I,10])
+             oTabla:Replace("CMT_QUERY" ,aMapa[I,11])
+             oTabla:Replace("CMT_MENU"  ,aMapa[I,12])
+
+             oTabla:Commit("CMT_CODIGO"+GetWhere("=",oMAPATAB:MAT_CODIGO)+ " AND "+;
+                           "CMT_TABLE" +GetWhere("=",aMapa[I,1]))
+
+        ENDIF
+
+     NEXT I
+
+     oTabla:End()
+
+  ENDIF
+
+  LEEMAPAS() // Refresca el Mapa
+ 
+RETURN .T.
+
+
+// Cambia el Valor
+FUNCTION ChangeValue(oMAPATAB)
+   LOCAL oBrw:=oMAPATAB:oBrw
+   LOCAL nAt :=oBrw:nArrayAt // Data
+   LOCAL nCol:=oBrw:nColSel
+   LOCAL uValue:=oBrw:aArrayData[nAt,nCol]
+
+   oBrw:aArrayData[nAt,nCol]:=!uValue
+   oBrw:DrawLine(.t.)
+
+RETURN .T.
+
+
+// Cambia todos los Valores de la Columna
+FUNCTION ChangeAllValue(oMAPATAB,nRow,nCol,nKey,oCol,lTodos)
+   LOCAL I,oBrw:=oMAPATAB:oBrw
+   LOCAL uValue
+
+   DEFAULT lTodos:=.F.
+ 
+   uValue:=!oBrw:aArrayData[1,oCol:nPos]
+
+   FOR I=1 TO LEN(oBrw:aArrayData)
+       IF lTodos
+          oBrw:aArrayData[I,oCol:nPos]:=uValue
+       ELSE
+          oBrw:aArrayData[I,oCol:nPos]:=!oBrw:aArrayData[I,oCol:nPos]
+       ENDIF
+   NEXT I
+
+   oBrw:Refresh()
+
+RETURN .T.

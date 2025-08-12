@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|501|545|15724527|0|1|1|Generar Comprimido de Adaptaciones|
+TCHECKBOX|5|50|6|242|20|15724527|0|2|1||
+TXBROWSE|5|80|0|480|216|9240575|0|2|1||
+TMULTIGET|5|302|1|479|186|16777215|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.T.,700,.F.}

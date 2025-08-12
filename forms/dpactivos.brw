@@ -1,0 +1,34 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPACTIVOS}
+TABLE     :=DPACTIVOS
+SELECT    :=ATV_CODIGO,ATV_DESCRI
+WHERE     :=&"ATV_CODSUC"+GetWhere("=",oDp:cSucursal)
+ORDER BY  :=ATV_CODIGO
+GROUP BY  :=
+TOP       :=3
+LEFT      :=20
+WIDTH     :=60
+HEIGHT    :=30
+LIMIT     :=0
+LVSCROLL  := .T.
+LHSCROLL  := .F.
+COLORPANE1:=14155775
+COLORPANE2:=9240575
+COLORTEXT :=0
+STYLE     :=0
+FREEZE    :=0
+
+
+
+[BOTONES]
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Código
+COL01_FIELD :=ATV_CODIGO
+COL02_HEADER:=Descripción
+COL02_FIELD :=ATV_DESCRI
+[JOIN]
+

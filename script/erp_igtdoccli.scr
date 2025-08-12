@@ -1,0 +1,634 @@
+// "NAME": "erp_igtdoccli"
+// "DESCRIPTION": "Aplicar IGTF a los Documentos de Clientes"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI","DPRECIBOSCLI","DPCAJAMOV"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN(cSucCod,cDocTip,cCliCod,cDocNum,lRecPag)
+  LOCAL oFont,oFontB,oFontG,oBtn,oTable:="",cSql:="",aDocCli:={},nNeto,nDocCam,cEstado
+  LOCAL cTipDoc:="DEB",nPorRet:=3,cCodCta:="2.1.06.10",cCodCaj:=oDp:cCodCaja
+
+  DEFAULT cSucCod:=oDp:cSucursal,cDocTip:="FAV",cCliCod:="0000000001",cDocNum:="0000000001",lRecPag:=.F.
+
+/*
+cDocTip:="FAV"
+cCliCod:="0000015440"
+cDocNum:="0000092948"
+
+cDocTip:="FAV"
+cCliCod:="0000607591"
+cDocNum:="0000093600"
+*/
+
+
+  aDocCli:=SQLGET("DPDOCCLI","SUM(DOC_NETO*DOC_CXC),DOC_VALCAM,DOC_ESTADO","DOC_CODSUC"+GetWhere("=",cSucCod)+" AND "+;
+                                                              "DOC_TIPDOC"+GetWhere("=",cDocTip)+" AND "+;
+                                                              "DOC_CODIGO"+GetWhere("=",cCliCod)+" AND "+;
+                                                              "DOC_NUMERO"+GetWhere("=",cDocNum)+" AND "+;
+                                                              "DOC_ACT=1 GROUP BY DOC_VALCAM,DOC_ESTADO")
+
+  IF Empty(aDocCli)
+    MsgAlert("Documento No Disponible","Operacion Negada")
+    RETURN .F.
+  ENDIF
+
+  nNeto  :=oDp:aRow[1]
+  nDocCam:=oDp:aRow[2]
+  cEstado:=oDp:aRow[3]
+
+  IF cEstado<>"AC"
+    MsgAlert("Documento 'Anulado' o 'Pagado'","Operacion Negada")
+    RETURN .F.
+  ENDIF
+
+//Font Para el Browse   
+  DEFINE FONT oFont  NAME "Times New Roman"   SIZE 0, -12
+  DEFINE FONT oFontB NAME "Times New Roman"   SIZE 0, -14 BOLD 
+  DEFINE FONT oFontG NAME "Times New Roman"   SIZE 0, -14
+
+  oIgtf:=DPEDIT():New("Calculo del I.G.T.F. en Facturas de Clientes","ERP_IGTDOCCLI.EDT","oIgtf",.T.)
+
+    oIgtf:cTipDoc:=cTipDoc                                                     //Tipo de Documento Destino
+    oIgtf:nPorRet:=nPorRet                                                     //Porcentaje de IGTF
+    oIgtf:cCodCta:=cCodCta                                                     // Cuenta Contable Asignada
+    oIgtf:cCodAux:=StrTran(oIgtf:cCodCta,".","")                               // Auxiliar Financiero
+    oIgtf:cCodCaj:=cCodCaj
+    oIgtf:cWhere :="DOC_CODSUC"+GetWhere("=",cSucCod)+" AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND DOC_TIPTRA='D' AND DOC_DOCORG='D' "
+    oIgtf:cNumDoc:=SQLINCREMENTAL("DPDOCCLI","DOC_NUMERO",oIgtf:cWhere)        //Numero de Documento Destino
+    oIgtf:cCodMon:=oDp:cMonedaExt                                              //Moneda para Conversion
+    oIgtf:dFchDoc:=oDp:dFecha                                                  //Fecha de Ejecucion del Registro	
+    oIgtf:cSucCod:=cSucCod                                                     //Codigo de Sucursal Origen
+    oIgtf:cDocTip:=cDocTip                                                     //Tipo de Documento Origen
+    oIgtf:cCliCod:=cCliCod                                                     //Codigo del Cliente Origen
+    oIgtf:cDocNum:=cDocNum                                                     //Numero de Documento Origen
+    oIgtf:nNeto  :=nNeto                                                       //Monto del Documento Origen
+    oIgtf:cCliNom:=SQLGET("DPCLIENTES","CLI_NOMBRE","CLI_CODIGO"+GetWhere("=",oIgtf:cCliCod))
+    oIgtf:nValCam:=nValCam:=EJECUTAR("DPGETVALCAM",oIgtf:cCodMon,oIgtf:dFchDoc) //oIgtf:GetValCam()                                           //Valor Cambiario Segun Fecha
+    oIgtf:nDocCam:=nDocCam                                                     //Valor Cambiario Del Documento
+    oIgtf:nMtoUSD:=0
+    oIgtf:nBaseBs:=0
+    oIgtf:nPorcen:=0
+    oIgtf:nAbono :=0
+    oIgtf:nSubTot:=0
+    oIgtf:nRecTot:=0
+    oIgtf:nRecITF:=0
+    oIgtf:nSaldo :=0
+    oIgtf:cRecibo:=""
+    oIgtf:cCodCob:=""
+    oIgtf:nColorA:=rgb(0,0,0)
+    oIgtf:nColorB:=rgb(175,255,200)
+    oIgtf:nColorC:=rgb(255,255,0)
+    oIgtf:nColorD:=rgb(200,200,255)
+    oIgtf:lEdit  :=.F.
+    oIgtf:lRecPag:=lRecPag                                                    //Realizar Recibo de Cobro Automatico 
+
+    @ 00.01,01.00 SAY "Tipo de "+CRLF+"Documento" CENTER;
+                  FONT oFontB SIZE 40,20 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 01.80,00.80 GET oIgtf:oTipDoc VAR oIgtf:cTipDoc CENTER;
+                  WHEN oIgtf:lEdit;
+                  FONT oFontB SIZE 40,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 00.01,09.50 SAY "Numero de "+CRLF+"Documento" CENTER;
+                  FONT oFontB SIZE 50,20 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 01.80,07.20 GET oIgtf:oDocNum VAR oIgtf:cNumDoc CENTER;
+                  WHEN oIgtf:lEdit;
+                  FONT oFontB SIZE 50,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 00.01,21.40 SAY "Fecha de"+CRLF+"Registro" CENTER;
+                  FONT oFontB SIZE 45,20 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 01.80,16.00 BMPGET oIgtf:oFchDoc VAR oIgtf:dFchDoc PICTURE "99/99/9999";
+                  NAME "BITMAPS\Calendar.bmp";
+                  ACTION LbxDate(oIgtf:oFchDoc,oIgtf:dFchDoc);
+                  VALID oIgtf:VALFCHREG(oIgtf:dFchDoc);
+                  FONT oFontB SIZE 45,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 00.01,31.00 SAY "Divisa de"+CRLF+"Cambio" CENTER;
+                  FONT oFontB SIZE 35,20 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 01.80,23.30 BMPGET oIgtf:oCodMon VAR oIgtf:cCodMon;
+                  NAME "BITMAPS\FIND.BMP";
+                  ACTION (oDpLbx:=DpLbx("DPTABMON"),oDpLbx:GetValue("MON_CODIGO",oIgtf:oCodMon),oDpLbx:oBrw:GoTop());
+                  WHEN oIgtf:lEdit;
+                  FONT oFontB SIZE 35,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 00.01,39.50 SAY "Tasa Actual"+CRLF+"de Cambio" CENTER;
+                  FONT oFontB SIZE 50,20 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 01.80,29.70 GET oIgtf:oValCam VAR oIgtf:nValCam;
+                  PICTURE "99,999,999.999999";
+                  VALID oIgtf:GETVALCAM();
+                  FONT oFontB SIZE 50,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 02.50,01.00 SAY "Codigo" CENTER;
+                  FONT oFontB SIZE 45,11 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 04.00,00.80 BMPGET oIgtf:oCliCod VAR oIgtf:cCliCod;
+                  NAME "BITMAPS\FIND.BMP";
+                  ACTION (oDpLbx:=DpLbx("DPCLIENTES"),oDpLbx:GetValue("CLI_CODIGO",oIgtf:oCliCod),oDpLbx:oBrw:GoTop());
+                  WHEN oIgtf:lEdit; 
+                  FONT oFont SIZE 45,10 COLOR NIL,oIgtf:nColorC NOBORDER
+
+    @ 02.50,09.50 SAY "Nombre del Cliente" CENTER;
+                  FONT oFontB SIZE 230,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 03.35,09.50 SAY oIgtf:oCliNom PROMPT oIgtf:cCliNom;
+                  FONT oFont SIZE 230,11.10 COLOR NIL,oIgtf:nColorC BORDER
+
+    @ 05.00,01.00 SAY "Divisas Recibidas:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 05.98,09.00 GET oIgtf:oMtoUSD VAR oIgtf:nMtoUSD;
+                  WHEN .T.;
+                  VALID oIgtf:CALCULAR();
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT NOBORDER
+
+    @ 06.00,01.00 SAY "Base IGTF en Bs.:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 06.00,12.00 SAY oIgtf:oBaseBs PROMPT oIgtf:nBaseBs;
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT 
+
+    @ 07.00,01.00 SAY ALLTRIM(STR(oIgtf:nPorRet))+" % IGTF en Bs.:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 07.00,12.00 SAY oIgtf:oPorcen PROMPT oIgtf:nPorcen;
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT 
+
+    @ 05.00,25.00 SAY "Saldo en Divisa:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 05.00,36.00 SAY oIgtf:oDocCam PROMPT (oIgtf:nNeto/oIgtf:nDocCam);
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT 
+
+    @ 06.00,25.00 SAY "Saldo Facturado:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 06.00,36.00 SAY oIgtf:oMtoDoc PROMPT oIgtf:nNeto;
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT 
+
+    @ 07.00,25.00 SAY "Saldo + IGTF:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 07.00,36.00 SAY oIgtf:oSubTot PROMPT oIgtf:nSubTot;
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontG SIZE 70,10 COLOR NIL,oIgtf:nColorD RIGHT 
+
+    @ 08.00,25.00 SAY "Saldo por Cobrar:" RIGHT;
+                  FONT oFontB SIZE 60,10 COLOR oIgtf:nColorA,oIgtf:nColorB BORDER
+
+    @ 08.00,36.00 SAY oIgtf:oSaldo PROMPT oIgtf:nSaldo;
+                  PICTURE "9,999,999,999,999.99";
+                  FONT oFontB SIZE 70,10 COLOR NIL,oIgtf:nColorC RIGHT BORDER 
+
+//oIgtf:oCliNom:Refresh(.T.)              
+//VALID oIgtf:SeekTable("DPCLIENTES",oIgtf:oCodCli,"CLI_CODIGO",NIL,"CLI_NOMBRE",oIgtf:oCliNom);
+
+    @ 08.00,30.00 BUTTON " Ejecutar " SIZE 50,26 FONT oFontB;
+                  ACTION oIgtf:Procesar() WHEN !Empty(oIgtf:nBaseBs) 
+
+    @ 08.00,10.00 BUTTON " Cerrar " SIZE 50,26 FONT oFontB ;
+                  ACTION oIgtf:Close() 
+  
+    oIgtf:Activate(NIL)
+
+    oIgtf:oMtoUSD:SetFocus()
+
+RETURN NIL
+
+FUNCTION VALFCHREG(dFchReg)
+//oIgtf:dFchDoc
+  IF dFchReg>oDp:dFecha
+    MsgAlert("La Fecha de Registro es Incorrecta... Debe Volver al Futuro!!!","Operacion Negada")
+    oIgtf:oFchDoc:Refresh(.T.)
+    oIgtf:RESETMONTOS()
+  ENDIF
+
+  oIgtf:nValCam:=EJECUTAR("DPGETVALCAM",oIgtf:cCodMon,oIgtf:dFchDoc)
+  oIgtf:oValCam:Refresh(.T.)
+RETURN .T.
+
+FUNCTION GETVALCAM()
+  //oIgtf:nValCam:=EJECUTAR("DPGETVALCAM",oIgtf:cCodMon,oIgtf:dFchDoc)
+  //oIgtf:oValCam:Refresh(.T.)
+RETURN .T. //nValCam
+
+FUNCTION CALCULAR()
+  oIgtf:VALFCHREG(oIgtf:dFchDoc)
+  oIgtf:GETVALCAM()
+  oIgtf:nBaseBs:=ROUND(oIgtf:nMtoUSD*oIgtf:nValCam,2)
+  oIgtf:nAbono :=ROUND(oIgtf:nMtoUSD*oIgtf:nDocCam,2)
+  oIgtf:nPorcen:=ROUND(PORCEN(oIgtf:nBaseBs,oIgtf:nPorRet),2)
+  oIgtf:nSubTot:=ROUND(oIgtf:nNeto+oIgtf:nPorcen,2) 
+  //oIgtf:nSaldo :=ROUND(oIgtf:nSubTot-oIgtf:nBaseBs,2)
+  oIgtf:nSaldo :=ROUND(oIgtf:nSubTot-oIgtf:nAbono,2)
+
+  oIgtf:oBaseBs:Refresh(.T.)
+  oIgtf:oPorcen:Refresh(.T.)
+  oIgtf:oSubTot:Refresh(.T.)
+  oIgtf:oSaldo:Refresh(.T.)
+RETURN .T.
+
+
+FUNCTION PROCESAR()
+  LOCAL lResp:=.T.,oRep,lPrinter:=.T.
+
+    lResp:=oIgtf:VALIDAR()
+
+    IF !lResp .OR. oIgtf:nSaldo=0
+      RETURN .F.
+    ENDIF
+
+    DpSqlBegin()
+
+    IF lResp
+      //Crear Documento de IGTF
+      oIgtf:CREARIGTF()
+
+
+      IF oIgtf:lRecPag
+        //Crear Recibo
+        oIgtf:CREARRECIBO()
+
+        //Crear Movimiento de Caja
+        oIgtf:CREAMOVCAJ()
+
+        //Pagar o Abonar La Factura Con Lo Recibido En Divisas
+        oIgtf:CREARPAGO(oIgtf:cSucCod,oIgtf:cDocTip,oIgtf:cDocNum,oIgtf:cCliCod,oIgtf:nAbono,oIgtf:cRecibo,"","")
+
+        //Pagar o Abonar El IGTF Con Lo Recibido En Divisas
+        IF oIgtf:nRecITF>0
+          oIgtf:CREARPAGO(oIgtf:cSucCod,oIgtf:cTipDoc,oIgtf:cNumDoc,oIgtf:cCliCod,oIgtf:nRecITF,oIgtf:cRecibo,"","")
+        ENDIF
+      ENDIF
+
+      SQLUPDATE("DPDOCCLI","DOC_MTOCOM",oIgtf:nMtoUSD,"DOC_CODSUC"+GetWhere("=",oIgtf:cSucCod)+" AND "+;
+                                                      "DOC_NUMERO"+GetWhere("=",oIgtf:cDocNum)+" AND "+;
+                                                      "DOC_TIPDOC"+GetWhere("=",oIgtf:cDocTip)+" AND "+;
+                                                      "DOC_CODIGO"+GetWhere("=",oIgtf:cCliCod)+" AND "+;
+                                                      "DOC_ACT <> 0 AND DOC_TIPTRA='D'")
+
+      DpSqlCommit()
+
+      IF lPrinter
+        oRep:=REPORTE("DOCIGT")
+        oRep:SetRango(1,oIgtf:cNumDoc,oIgtf:cNumDoc)
+        oRep:SetRango(2,oIgtf:cCliCod,oIgtf:cCliCod)
+        oIgtf:Close()
+      ENDIF
+    ELSE
+      DpSqlRollBack()
+    ENDIF
+
+    oIgtf:Close()
+RETURN .T.
+
+
+FUNCTION VALIDAR()
+  LOCAL oTable,nValor:=0,nDifVal:=0, nDifMax:=0.01
+
+//Verificar que la cuenta de egreso exista / crearla
+    oTable:=OpenTable("SELECT * FROM DPCTAEGRESO WHERE CEG_CODIGO"+GetWhere("=",oIgtf:cCodAux),.T.)
+    IF oTable:RecCount()=0
+      oTable:Append()
+      oTable:Replace("CEG_CODIGO",oIgtf:cCodAux )
+      oTable:Replace("CEG_DESCRI","IGTF Retenido")
+      oTable:Replace("CEG_CUENTA",oIgtf:cCodCta)
+      oTable:Replace("CEG_CODCLA","Indefinida")
+      oTable:Replace("CEG_MEMO"  ,"")
+      oTable:Replace("CEG_INGRES",0)
+      oTable:Replace("CEG_EGRES" ,0)
+      oTable:Replace("CEG_CXC"   ,1)
+      oTable:Replace("CEG_CXP"   ,0)
+      oTable:Replace("CEG_TIPIVA","EX")
+      oTable:Replace("CEG_APLRET",0)
+      oTable:Replace("CEG_CONRET","")
+      oTable:Commit()
+      oTable:End()
+    ENDIF
+    oTable:End()
+
+//Validar registro de IGTF aplicadodo en factura
+    oTable:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_NUMERO,DOC_FECHA FROM DPDOCCLI "+;
+                      "WHERE DOC_CODSUC"+GetWhere("=",oIgtf:cSucCod)+" "+;
+                      "AND DOC_CODIGO"+GetWhere("=",oIgtf:cCliCod)+" "+;
+                      "AND DOC_TIPAFE"+GetWhere("=",oIgtf:cDocTip)+" "+;
+                      "AND DOC_FACAFE"+GetWhere("=",oIgtf:cDocNum)+" "+;
+                      "AND DOC_TIPDOC"+GetWhere("=",oIgtf:cTipDoc)+" AND DOC_ACT=1 LIMIT 1",.T.)
+
+//oTable:Browse()
+    IF oTable:RecCount()=1
+      IF MSgYesNo("IGTF fue aplicado a la factura: "+oIgtf:cDocTip+" - "+oIgtf:cDocNum+CRLF+;
+                 "Cliente: "+oIgtf:cCliCod+" - "+ALLTRIM(oIgtf:cCliNom)+CRLF+CRLF+;
+                 "Con el documento: "+oTable:DOC_TIPDOC+" - "+oTable:DOC_NUMERO+CRLF+;
+                 "De fecha: "+DTOC(oTable:DOC_FECHA),"Continuar y aplicar abono?")
+      ELSE
+        oTable:End()
+        oIgtf:RESETMONTOS()
+        RETURN .F.
+      ENDIF
+    ENDIF
+
+//Validar valor calculado del IGTF
+    IF oIgtf:nPorcen<=1
+      MensajeErr("El valor del [ "+ALLTRIM(STR(oIgtf:nPorRet))+" % IGTF en Bs. ] no puede ser calculado,"+CRLF+;
+                 "debe registrar un monto mas alto en divisas recibidas"+CRLF+;
+                 "[Mayor que: "+ALLTRIM(STR(oIgtf:nMtoUSD))+"]",+;
+                 "Valor Invalido")
+
+      oIgtf:RESETMONTOS()      
+      RETURN .F.
+    ENDIF
+
+//Validar divisa recibida superior al facturado
+    IF oIgtf:nAbono>oIgtf:nNeto
+      nDifVal = oIgtf:nAbono - oIgtf:nNeto
+	  
+	  IF ROUND(nDifVal,2) >= 0.01 .AND. ROUND(nDifVal,2) <= 1.00
+         IF MSgYesNo("Diferencia de "+ALLTRIM(STR(nDifVal))+" Desea Continuar?",+;
+                     "Procesar Diferencia en Cobro (A) ?")
+           RETURN .T.
+         ENDIF 
+      ENDIF
+
+      nValor:=ROUND(oIgtf:nMtoUSD*oIgtf:nDocCam,2)
+      MensajeErr("El monto recibido en divisas [EQUIVALENTE A Bs. "+ALLTRIM(STR(nValor))+"]"+CRLF+;
+                 "con base al valor de cambio [Bs. "+ALLTRIM(STR(oIgtf:nDocCam))+"] del documento original,"+CRLF+;
+                 "supera el monto total1 [FACTURADO Bs. "+ALLTRIM(STR(oIgtf:nNeto))+"]",+CRLF+;
+                 "No Se Puede Procesar La Operacion")
+      
+      oIgtf:RESETMONTOS()
+      RETURN .F.
+    ENDIF
+
+/*
+//Validar monto recibido superior al facturado mas IGTF
+    IF oIgtf:nAbono>(oIgtf:nNeto+oIgtf:nPorcen)
+      nValor:=ROUND(oIgtf:nMtoUSD*oIgtf:nDocCam,2)
+      IF MSgYesNo("El monto recibido en divisas [EQUIVALENTE A Bs. "+ALLTRIM(STR(nValor))+"]"+CRLF+;
+                  "con base al valor de cambio [Bs. "+ALLTRIM(STR(oIgtf:nDocCam))+"] del documento original,"+CRLF+;
+                  "supera el monto total [FACTURADO + IGTF Bs. "+ALLTRIM(STR(oIgtf:nSubTot))+"]"+CRLF+;
+                  "Existe una diferencia [ Devoluci\F3n Bs. "+ALLTRIM(STR(oIgtf:nSaldo*-1))+" ]"+CRLF+;
+                  "Desea Continuar?",+;
+                  "Procesar Diferencia en Cobro (A) ?")
+
+        oIgtf:nRecTot:=oIgtf:nSubTot
+        oIgtf:nAbono :=oIgtf:nNeto
+        oIgtf:nRecITF:=oIgtf:nPorcen
+        //oIgtf:RESETMONTOS()
+        RETURN .T.
+      ELSE
+        oIgtf:RESETMONTOS()
+        RETURN .F.
+      ENDIF
+    ENDIF
+
+? "nMtoUSD",oIgtf:nMtoUSD,"nBaseBs",oIgtf:nBaseBs,"nPorcen",oIgtf:nPorcen,"nSubTot",oIgtf:nSubTot,"nSaldo",oIgtf:nSaldo
+? "nValCam",oIgtf:nValCam,"nAbono",oIgtf:nAbono,"nDocCam",oIgtf:nDocCam,"nPorRet",oIgtf:nPorRet,"nNeto",oIgtf:nNeto
+? oIgtf:nSubTot-oIgtf:nPorcen,oIgtf:nPorcen,oIgtf:nRecTot,oIgtf:nAbono,oIgtf:nRecITF
+*/
+    oIgtf:nRecTot:=oIgtf:nAbono
+
+RETURN .T.
+
+FUNCTION RESETMONTOS()
+  oIgtf:nMtoUSD:=0
+  oIgtf:nBaseBs:=0
+  oIgtf:nPorcen:=0
+  oIgtf:nSubTot:=0
+  oIgtf:nSaldo:=0
+  oIgtf:oMtoUSD:Refresh(.T.)
+  oIgtf:oBaseBs:Refresh(.T.)
+  oIgtf:oPorcen:Refresh(.T.)
+  oIgtf:oSubTot:Refresh(.T.)
+  oIgtf:oSaldo:Refresh(.T.)
+  oIgtf:oMtoUSD:SetFocus()
+RETURN .T.
+
+FUNCTION CREARIGTF()
+  LOCAL cNumFis:="",cWhereFis:=""
+  LOCAL oTable,cValNum:="",cTexto:="IGTF: "+ALLTRIM(STR(oIgtf:nPorRet))+"% | "+;
+                                   "Divisa: "+ALLTRIM(STR(oIgtf:nMtoUSD))+"$ |"+;
+                                   "BCV: "+ALLTRIM(STR(oIgtf:nValCam))+"Bs | "+;
+                                   "Base: "+ALLTRIM(STR(oIgtf:nBaseBs))+"Bs"
+ 
+//Documento Origen para Aplicar IGTF
+    oTable:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+;
+                      "DOC_CODSUC"+GetWhere("=",oIgtf:cSucCod)+" AND "+;
+                      "DOC_TIPDOC"+GetWhere("=",oIgtf:cDocTip)+" AND "+;
+                      "DOC_NUMERO"+GetWhere("=",oIgtf:cDocNum)+" AND "+;
+                      "DOC_TIPTRA='D'",.T.)
+
+    oIgtf:cCodCob:=oTable:DOC_CODVEN
+
+//oTable:Browse()
+//Validar que el numero del documento para IGTF este disponible y asignar de nuevo
+    cValNum:=SQLINCREMENTAL("DPDOCCLI","DOC_NUMERO",oIgtf:cWhere)
+
+
+    cWhereFis:="DOC_CODSUC"+GetWhere("=",oIgtf:cSucCod)+" AND ("+;
+               "DOC_TIPDOC"+GetWhere("=","CRE")+" OR "+;
+               "DOC_TIPDOC"+GetWhere("=","DEB")+") AND "+;
+               "DOC_TIPTRA='D'"
+
+    cNumFis:=SQLGET("DPDOCCLI","MAX(DOC_NUMFIS)",cWhereFis)
+    // ??CLPCOPY(ODP:CSQL)
+    // ??clpcopy(odp:csql)
+   // cNumFis:="00000"+cNumFis
+  cNumFis:=STRZERO(CTOO(cNumFis,"N")+1,10)
+
+    IF cValNum<>oIgtf:cNumDoc
+      IF cValNum>oIgtf:cNumDoc
+        oIgtf:cNumDoc:=cValNum
+      ENDIF
+      MensajeErr("Numero de documento fue seleccionado"+CRLF+;
+                 "en otro proceso"+CRLF+;
+                 "Se asignara el valor mas alto Nro: "+oIgtf:cNumDoc, "Numero Inicial Invalido")
+      oIgtf:oDocNum:Refresh(.T.)
+    ENDIF
+
+   //oTable:=OpenTable("SELECT * FROM DPRECIBOSCLI",.F.)
+    oTable:Append()
+    oTable:Replace("DOC_TIPDOC",oIgtf:cTipDoc)
+    oTable:Replace("DOC_CODIGO",oIgtf:cCliCod)
+    oTable:Replace("DOC_NUMERO",oIgtf:cNumDoc)
+    oTable:Replace("DOC_FECHA" ,oIgtf:dFchDoc)
+    oTable:Replace("DOC_CODSUC",oIgtf:cSucCod)
+    oTable:Replace("DOC_NETO"  ,oIgtf:nPorcen)
+    oTable:Replace("DOC_DCTO"  ,0)
+    oTable:Replace("DOC_RECARG",0)
+    oTable:Replace("DOC_OTROS" ,0)
+    oTable:Replace("DOC_FCHVEN",oIgtf:dFchDoc)
+    oTable:Replace("DOC_HORA"  ,TIME())
+    oTable:Replace("DOC_IMPOTR",0)
+    oTable:Replace("DOC_VALCAM",oIgtf:nValCam)
+    oTable:Replace("DOC_NUMMEM",0)
+    oTable:Replace("DOC_FAVORI",0)
+    oTable:Replace("DOC_ESTADO","AC")
+    oTable:Replace("DOC_TIPTRA","D")
+    oTable:Replace("DOC_RECNUM","")
+    oTable:Replace("DOC_CXC"   ,1)
+    oTable:Replace("DOC_USUARI",oDp:cUsuario)
+    oTable:Replace("DOC_ACT"   ,1)
+
+    //?oDp:cNumFisGra 
+   IF oDp:cNumFisGra  // Numero Fiscal al Grabar
+    oTable:Replace("DOC_SERFIS","N")
+    oTable:Replace("DOC_MODFIS","Notas")
+    oTable:Replace("DOC_NUMFIS",cNumFis)
+   ENDIF
+    oTable:Replace("DOC_FACAFE",oIgtf:cDocNum)
+    oTable:Replace("DOC_FCHREC","000-00-00")
+    oTable:Replace("DOC_MTOCOM",oIgtf:nMtoUSD)
+    oTable:Replace("DOC_DOCORG","D")
+    oTable:Replace("DOC_TIPAFE",oIgtf:cDocTip)
+    oTable:Replace("DOC_IMPRES",0)
+    oTable:Replace("DOC_NUMGTR","")
+    oTable:Replace("DOC_BASNET",oIgtf:nBaseBs)
+    oTable:Replace("DOC_MTOIVA",(oIgtf:nPorcen-oIgtf:nBaseBs))
+    oTable:Replace("DOC_MTOEXE",0)
+    oTable:Commit()
+    oTable:End()
+
+    oTable:=OpenTable("SELECT * FROM DPDOCCLICTA",.F.)
+    oTable:Append()
+    oTable:Replace("CCD_TIPDOC",oIgtf:cTipDoc)
+    oTable:Replace("CCD_NUMERO",oIgtf:cNumDoc)
+    oTable:Replace("CCD_DESCRI",cTexto)
+    oTable:Replace("CCD_MONTO" ,oIgtf:nPorcen)
+    oTable:Replace("CCD_CODSUC",oIgtf:cSucCod)
+    oTable:Replace("CCD_TIPTRA","D")
+    oTable:Replace("CCD_TIPIVA","EX")
+    oTable:Replace("CCD_PORIVA",0)
+    oTable:Replace("CCD_CODCTA",oIgtf:cCodCta)
+    oTable:Replace("CCD_ITEM"  ,"001")
+    oTable:Replace("CCD_CENCOS",oDp:cCenCos)
+    oTable:Replace("CCD_ACT"   ,1)
+    oTable:Replace("CCD_CTAEGR",oIgtf:cCodAux)
+    oTable:Replace("CCD_DOCREF",STR(oIgtf:nMtoUSD))
+    oTable:Replace("CCD_TIPCTA","C")
+    oTable:Replace("CCD_TOTAL",oIgtf:nBaseBs)
+
+    oTable:Commit()
+    oTable:End()
+
+RETURN .T.
+
+FUNCTION CREARRECIBO()
+  LOCAL oTable,cTexto:="IGTF: "+ALLTRIM(STR(oIgtf:nPorRet))+"% | "+;
+                       "Divisa: "+ALLTRIM(STR(oIgtf:nMtoUSD))+"$ "
+  
+    oIgtf:cRecibo:=SQLINCREMENTAL("DPRECIBOSCLI","REC_NUMERO","REC_CODSUC"+GetWhere("=",oIgtf:cSucCod))
+
+    oTable:=OpenTable("SELECT * FROM DPRECIBOSCLI",.F.)
+    oTable:Append()
+    oTable:Replace("REC_NUMERO",oIgtf:cRecibo)
+    oTable:Replace("REC_CODSUC",oIgtf:cSucCod)
+    oTable:Replace("REC_CODIGO",oIgtf:cCliCod)
+    oTable:Replace("REC_CODCOB",oIgtf:cCodCob)
+    oTable:Replace("REC_FECHA" ,oIgtf:dFchDoc)
+    oTable:Replace("REC_TIPPAG","P")
+    oTable:Replace("REC_CODCAJ",oIgtf:cCodCaj)
+    oTable:Replace("REC_VALCAM",oIgtf:nValCam)
+    oTable:Replace("REC_CODMON",oDp:cMoneda)
+    oTable:Replace("REC_HORA"  ,TIME())
+    oTable:Replace("REC_ACT"   ,1)
+    oTable:Replace("REC_COMEN2",cTexto)
+    oTable:Replace("REC_CENCOS",oDp:cCenCos)
+    oTable:Replace("REC_MONTO" ,oIgtf:nRecTot)
+    oTable:Commit()
+    oTable:End()
+
+RETURN .T.
+
+FUNCTION CREAMOVCAJ()
+  LOCAL oTable,cCajTip:="DOL",dHora:=TIME()
+  LOCAL cSerial:=DTOS(oIgtf:dFchDoc)+SUBSTR(dHora,1,2)+SUBSTR(dHora,4,2)+SUBSTR(dHora,7,2)
+
+   oTable:=OpenTable("SELECT * FROM DPCAJAMOV",.F.)
+   oTable:Append()
+   oTable:Replace("CAJ_TIPO"  ,cCajTip)
+   oTable:Replace("CAJ_NUMERO",cSerial)
+   oTable:Replace("CAJ_DESCRI",GetFromVar("{oDp:xDPCLIENTES}")+": "+ALLTRIM(oIgtf:cCliNom))
+   oTable:Replace("CAJ_ORIGEN","REC")
+   oTable:Replace("CAJ_FECHA" ,oIgtf:dFchDoc)
+   oTable:Replace("CAJ_USUARI",oDp:cUsuario)
+   oTable:Replace("CAJ_MONTO" ,oIgtf:nRecTot)
+   oTable:Replace("CAJ_CONTAB","N")
+   oTable:Replace("CAJ_CODMAE",oIgtf:cCliCod)
+   oTable:Replace("CAJ_NUMCAJ",NETNAME())
+   oTable:Replace("CAJ_HORA"  ,dHora)
+   oTable:Replace("CAJ_CODCAJ",oIgtf:cCodCaj)
+   oTable:Replace("CAJ_DOCASO",oIgtf:cRecibo)
+   oTable:Replace("CAJ_DEBCRE",1)
+   oTable:Replace("CAJ_NUMTRA",SQLINCREMENTAL("DPCAJAMOV","CAJ_NUMTRA","CAJ_CODCAJ"+GetWhere("=",oIgtf:cCodCaj)))
+   oTable:Replace("CAJ_ACT"   ,1)
+   oTable:Replace("CAJ_CODSUC",oIgtf:cSucCod)
+   oTable:Replace("CAJ_CENCOS",oDp:cCenCos)
+   oTable:Replace("CAJ_VALCAM",oIgtf:nValCam)
+   oTable:Replace("CAJ_PORIMP",oIgtf:nPorRet)
+   oTable:Replace("CAJ_PORCOM",oIgtf:nMtoUSD)
+   oTable:Replace("CAJ_MTOIMP",oIgtf:nBaseBs)
+   oTable:Commit()
+   oTable:End()
+
+RETURN .T.
+
+FUNCTION CREARPAGO(cCodSuc,cTipDoc,cNumDoc,cCodigo,nMonto,cRecibo,cTipPag,cNumPag)
+  LOCAL oTable,oDoc,cWhere,aFields:={}
+
+   // Busca Documento Original
+   cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_NUMERO"+GetWhere("=",cNumDoc)+" AND "+;
+           "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+           "DOC_ACT=1 AND DOC_TIPTRA='D'"
+
+   oTable:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+cWhere,.T.)
+   oDoc:=OpenTable("SELECT * FROM DPDOCCLI",.F.)
+   oDoc:Append()
+   AEVAL(oTable:aFields,{|a,n|oDoc:Replace(a[1],oTable:FieldGet(a[1]))})
+   oTable:End()
+   oDoc:Replace("DOC_TIPTRA","P")
+   oDoc:Replace("DOC_NETO"  ,nMonto)
+   oDoc:Replace("DOC_OTROS" ,0)
+   oDoc:Replace("DOC_ACT"   ,1)
+   oDoc:Replace("DOC_CXC"   ,oDoc:DOC_CXC*-1)
+   oDoc:Replace("DOC_RECNUM",cRecibo)
+   oDoc:Replace("DOC_FECHA" ,oIgtf:dFchDoc)
+   oDoc:Replace("DOC_HORA"  ,TIME())
+   oDoc:Replace("DOC_MTOCOM",oIgtf:nMtoUSD)
+   oDoc:Commit()
+   oDoc:End()
+
+//Cambiar estado del documento completamente pagado
+   oIgtf:PAGADO(cCodSuc,cTipDoc,cNumDoc,cCodigo,cRecibo)
+
+RETURN .T.
+
+FUNCTION PAGADO(cCodSuc,cTipDoc,cNumDoc,cCodigo,cRecibo)
+   LOCAL nSaldo:=0,cWhere
+
+   cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_NUMERO"+GetWhere("=",cNumDoc)+" AND "+;
+           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+           "DOC_ACT <> 0"
+
+   nSaldo:=MYSQLGET("DPDOCCLI","ROUND(SUM(DOC_NETO*DOC_CXC),2)",cWhere)
+   nSaldo:=CTOO(nSaldo,"N")
+   SQLUPDATE("DPDOCCLI","DOC_ESTADO",IIF(nSaldo=0,"PA","AC"),cWhere+ " AND DOC_TIPTRA='D'")
+   SQLUPDATE("DPDOCCLI",("DOC_MTOCOM","DOC_RECNUM"),(oIgtf:nMtoUSD,cRecibo),cWhere+ " AND DOC_TIPTRA='D'")
+
+RETURN .T.
+//EOF()

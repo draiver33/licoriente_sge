@@ -1,0 +1,132 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPCAMPOS}
+TABLE     :=DPCAMPOS
+SELECT    :=CAM_NAME  ,CAM_DESCRI,CAM_TYPE  ,CAM_LEN   ,CAM_TABLE
+WHERE     :=
+ORDER BY  :=CAM_NAME  
+GROUP BY  :=
+WIDTH     :=545
+HEIGHT    :=450
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=16382457
+FFREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPCAMPOSOPC",2,oCursor:CAM_NAME,oCursor:CAM_TABLE)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+BTN03_BMP    :=XEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPCAMPOSOPC",3,oCursor:CAM_NAME,oCursor:CAM_TABLE)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=EDIT
+
+BTN04_BMP    :=OPTIONS.BMP
+BTN04_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN04_WHEN   :=.T.
+BTN04_TOOLTIP:=Opciones de Contenidos Comunes
+BTN04_MESSAGE:=Opciones de Contenidos Comunes
+BTN04_TYPE   :=OTHER
+
+BTN05_BMP    :=FILTRAR.BMP
+BTN05_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Filtrar Registros
+BTN05_MESSAGE:=Filtrar Registros
+BTN05_TYPE   :=OTHER
+
+
+// Eliminar
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPCAMPOS")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Campo
+COL01_WIDTH :=100
+COL02_HEADER:=Descripción
+COL03_HEADER:=Tipo
+COL03_WIDTH :=065
+COL04_HEADER:=Long.
+COL04_WIDTH :=040

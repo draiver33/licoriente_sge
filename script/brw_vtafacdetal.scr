@@ -1,0 +1,606 @@
+// "NAME": "brw_vtafacdetal"
+// "DESCRIPTION": "Ventas Facturadas por Local"
+// "CATEGORY": "Gerencia"
+// "DEPENDS": ["APLGER"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cWhere,cCodSuc,nPeriodo,dDesde,dHasta,cTitle)
+   LOCAL aData,aFechas,cFileMem:="user\brw_vtafacdetal.mem",V_nPeriodo:=4,cCodPar
+   LOCAL V_dDesde:=CTOD(""),V_dHasta:=CTOD("")
+   LOCAL cServer:=oDp:cRunServer
+   LOCAL lConectar:=.F.
+
+   oDp:cRunServer:=NIL
+
+   IF !Empty(cServer)
+
+     MsgRun("Conectando con Servidor "+cServer+" ["+ALLTRIM(SQLGET("DPSERVERBD","SBD_DOMINI","SBD_CODIGO"+GetWhere("=",cServer)))+"]",;
+            "Por Favor Espere",{||lConectar:=EJECUTAR("DPSERVERDBOPEN",cServer)})
+
+     IF !lConectar
+        RETURN .F.
+     ENDIF
+
+   ENDIF 
+
+   cTitle:="Ventas Facturadas por Mayor y Detal" +IF(Empty(cTitle),"",cTitle)
+
+   oDp:oFrm:=NIL
+
+   IF FILE(cFileMem) .AND. nPeriodo=NIL
+      RESTORE FROM (cFileMem) ADDI
+      nPeriodo:=V_nPeriodo
+   ENDIF
+
+   DEFAULT cCodSuc :=oDp:cSucursal,;
+           nPeriodo:=4 
+
+// Obtiene el Código del Parámetro
+
+   IF !Empty(cWhere)
+ 
+      cCodPar:=ATAIL(_VECTOR(cWhere,"="))
+ 
+      IF TYPE(cCodPar)="C"
+        cCodPar:=SUBS(cCodPar,2,LEN(cCodPar))
+        cCodPar:=LEFT(cCodPar,LEN(cCodPar)-1)
+      ENDIF
+
+   ENDIF
+
+   IF .T. .OR. (!nPeriodo=10 .OR. (Empty(dDesde) .OR. Empty(dhasta)))
+
+       aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+       dDesde :=aFechas[1]
+       dHasta :=aFechas[2]
+
+   ENDIF
+
+   IF .F.
+
+      IF nPeriodo=10
+        dDesde :=V_dDesde
+        dHasta :=V_dHasta
+      ELSE
+        aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+        dDesde :=aFechas[1]
+        dHasta :=aFechas[2]
+      ENDIF
+
+     aData :=LEERDATA(HACERWHERE(dDesde,dHasta,cWhere),NIL,cServer)
+
+
+   ELSEIF (.T.)
+
+     aData :=LEERDATA(HACERWHERE(dDesde,dHasta,cWhere),NIL,cServer)
+
+   ENDIF
+
+   IF Empty(aData)
+      MensajeErr("no hay "+cTitle,"Información no Encontrada")
+      RETURN .F.
+   ENDIF
+
+   ViewData(aData,cTitle,oDp:cWhere)
+
+   oDp:oFrm:=oVtaTPV
+            
+RETURN .T. 
+
+
+FUNCTION ViewData(aData,cTitle,cWhere_)
+   LOCAL oBrw,oCol,aTotal:=ATOTALES(aData)
+   LOCAL oFont,oFontB
+   LOCAL aPeriodos:=ACLONE(oDp:aPeriodos)
+
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont 
+   DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DPEDIT():New(cTitle,"brw_vtafacdetal.edt","oVtaTPV",.F.)
+
+   oVtaTPV:CreateWindow(NIL,NIL,NIL,550,960)
+
+   oVtaTPV:cCodSuc  :=cCodSuc
+   oVtaTPV:lMsgBar  :=.F.
+   oVtaTPV:cPeriodo :=aPeriodos[nPeriodo]
+   oVtaTPV:cCodSuc  :=cCodSuc
+   oVtaTPV:nPeriodo :=nPeriodo
+   oVtaTPV:cNombre  :=""
+   oVtaTPV:dDesde   :=dDesde
+   oVtaTPV:cServer  :=cServer
+   oVtaTPV:dHasta   :=dHasta
+   oVtaTPV:cWhere   :=cWhere
+   oVtaTPV:cWhere_  :=cWhere_
+   oVtaTPV:cWhereQry:=""
+   oVtaTPV:cSql     :=oDp:cSql
+   oVtaTPV:oWhere   :=TWHERE():New(oVtaTPV)
+   oVtaTPV:cCodPar  :=cCodPar // Código del Parámetro
+   oDocEnt:lWhen    :=.T.
+   oDocEnt:cTextTit :="" // Texto del Titulo Heredado
+    oDocEnt:oDb     :=oDp:oDb
+   oDocEnt:cBrwCod  :="brw_vtafacdetal"
+   oDocEnt:lTmdi    :=.F.
+
+   oVtaTPV:oBrw:=TXBrowse():New( oVtaTPV:oDlg )
+   oVtaTPV:oBrw:SetArray( aData, .F. )
+   oVtaTPV:oBrw:SetFont(oFont)
+
+   oVtaTPV:oBrw:lFooter     := .T.
+   oVtaTPV:oBrw:lHScroll    := .T.
+   oVtaTPV:oBrw:nHeaderLines:= 1
+   oVtaTPV:oBrw:nDataLines  := 1
+   oVtaTPV:oBrw:nFooterLines:= 1
+
+   oVtaTPV:aData            :=ACLONE(aData)
+
+   AEVAL(oVtaTPV:oBrw:aCols,{|oCol|oCol:oHeaderFont:=oFontB})
+
+  oCol:=oVtaTPV:oBrw:aCols[1]
+  oCol:cHeader      :='Código'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 120
+
+  oCol:=oVtaTPV:oBrw:aCols[2]
+  oCol:cHeader      :='Descripción'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 355
+
+  oCol:=oVtaTPV:oBrw:aCols[3]
+  oCol:cHeader      :='Cajas'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oVtaTPV:oBrw:aArrayData[oVtaTPV:oBrw:nArrayAt,3],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[3],'999,999,999.99')
+
+
+  oCol:=oVtaTPV:oBrw:aCols[4]
+  oCol:cHeader      :='Botellas'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oVtaTPV:oBrw:aArrayData[oVtaTPV:oBrw:nArrayAt,4],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[4],'999,999,999.99')
+
+
+  oCol:=oVtaTPV:oBrw:aCols[5]
+  oCol:cHeader      :='Unidades'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 80
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oVtaTPV:oBrw:aArrayData[oVtaTPV:oBrw:nArrayAt,5],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[5],'999,999,999.99')
+
+  oCol:=oVtaTPV:oBrw:aCols[6]
+  oCol:cHeader      :='TotalUSD'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 90
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oVtaTPV:oBrw:aArrayData[oVtaTPV:oBrw:nArrayAt,6],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[6],'999,999,999.99')
+
+  oCol:=oVtaTPV:oBrw:aCols[7]
+  oCol:cHeader      :='TotalBs'
+  oCol:bLClickHeader := {|r,c,f,o| SortArray( o, oVtaTPV:oBrw:aArrayData ) } 
+  oCol:nWidth       := 90
+  oCol:nDataStrAlign:= AL_RIGHT 
+  oCol:nHeadStrAlign:= AL_RIGHT 
+  oCol:nFootStrAlign:= AL_RIGHT 
+  oCol:bStrData:={|nMonto|nMonto:= oVtaTPV:oBrw:aArrayData[oVtaTPV:oBrw:nArrayAt,7],FDP(nMonto,'999,999,999.99')}
+   oCol:cFooter      :=FDP(aTotal[7],'999,999,999.99')
+
+
+   oVtaTPV:oBrw:aCols[1]:cFooter:=" #"+LSTR(LEN(aData))
+
+   oVtaTPV:oBrw:bClrStd               := {|oBrw,nClrText,aData|oBrw:=oVtaTPV:oBrw,aData:=oBrw:aArrayData[oBrw:nArrayAt],;
+                                           nClrText:=0,;
+                                          {nClrText,iif( oBrw:nArrayAt%2=0, 15790320, 14671839 ) } }
+
+   oVtaTPV:oBrw:bClrHeader            := {|| {0,14671839 }}
+   oVtaTPV:oBrw:bClrFooter            := {|| {0,14671839 }}
+
+
+   oVtaTPV:oBrw:bLDblClick:={|oBrw|oVtaTPV:oRep:=oVtaTPV:RUNCLICK() }
+
+   oVtaTPV:oBrw:bChange:={||oVtaTPV:BRWCHANGE()}
+   oVtaTPV:oBrw:CreateFromCode()
+
+   oVtaTPV:Activate({||oVtaTPV:ViewDatBar(oVtaTPV)})
+
+RETURN .T.
+
+
+// Barra de Botones
+
+FUNCTION ViewDatBar(oVtaTPV)
+   LOCAL oCursor,oBar,oBtn,oFont,oCol
+   LOCAL oDlg:=oVtaTPV:oDlg
+   LOCAL nLin:=0
+
+   oVtaTPV:oBrw:GoBottom(.T.)
+   oVtaTPV:oBrw:Refresh(.T.)
+
+   IF !File("FORMS\BRLIC_VTAFACLOC.EDT")
+     oVtaTPV:oBrw:Move(44,0,950,460)
+   ENDIF
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XFIND.BMP";
+          ACTION EJECUTAR("BRWSETFIND",oVtaTPV:oBrw)
+
+   oBtn:cToolTip:="Buscar"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\FILTRAR.BMP";
+          ACTION EJECUTAR("BRWSETFILTER",oVtaTPV:oBrw)
+
+   oBtn:cToolTip:="Filtrar Registros"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\OPTIONS.BMP",NIL,"BITMAPS\OPTIONSG.BMP";
+          ACTION EJECUTAR("BRWSETOPTIONS",oVtaTPV:oBrw);
+          WHEN LEN(oVtaTPV:oBrw:aArrayData)>1
+
+   oBtn:cToolTip:="Filtrar según Valores Comunes"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\REFRESH.BMP";
+          ACTION oVtaTPV:BRWREFRESCAR()
+
+   oBtn:cToolTip:="Refrescar"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\EXCEL.BMP";
+          ACTION (EJECUTAR("BRWTOEXCEL",oVtaTPV:oBrw,oVtaTPV:cTitle,oVtaTPV:cNombre))
+
+   oBtn:cToolTip:="Exportar hacia Excel"
+
+   oVtaTPV:oBtnXls:=oBtn
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\html.BMP";
+          ACTION (EJECUTAR("BRWTOHTML",oVtaTPV:oBrw))
+
+   oBtn:cToolTip:="Generar Archivo html"
+
+   oVtaTPV:oBtnHtml:=oBtn
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\QUERY.BMP";
+          ACTION oVtaTPV:BRWQUERY()
+
+   oBtn:cToolTip:="Imprimir"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oVtaTPV:Close()
+
+  oVtaTPV:oBrw:SetColor(0,15790320)
+
+  EVAL(oVtaTPV:oBrw:bChange)
+ 
+  oBar:SetColor(CLR_BLACK,15724527)
+
+  AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+  oVtaTPV:oBar:=oBar
+
+    nLin:=460
+
+  // Campo : Periodo
+  @ 10, nLin COMBOBOX oVtaTPV:oPeriodo  VAR oVtaTPV:cPeriodo ITEMS aPeriodos;
+                SIZE 100,NIL;
+                PIXEL;
+                OF oBar;
+                FONT oFont;
+                ON CHANGE oVtaTPV:LEEFECHAS()
+  ComboIni(oVtaTPV:oPeriodo )
+
+  @ 10, nLin+103 BUTTON oVtaTPV:oBtn PROMPT " < " SIZE 27,24;
+                 FONT oFont;
+                 PIXEL;
+                 OF oBar;
+                 ACTION (EJECUTAR("PERIODOMAS",oVtaTPV:oPeriodo:nAt,oVtaTPV:oDesde,oVtaTPV:oHasta,-1),;
+                         EVAL(oVtaTPV:oBtn:bAction))
+
+
+
+  @ 10, nLin+130 BUTTON oVtaTPV:oBtn PROMPT " > " SIZE 27,24;
+                 FONT oFont;
+                 PIXEL;
+                 OF oBar;
+                 ACTION (EJECUTAR("PERIODOMAS",oVtaTPV:oPeriodo:nAt,oVtaTPV:oDesde,oVtaTPV:oHasta,+1),;
+                         EVAL(oVtaTPV:oBtn:bAction))
+
+
+  @ 10, nLin+170 BMPGET oVtaTPV:oDesde  VAR oVtaTPV:dDesde;
+                PICTURE "99/99/9999";
+                PIXEL;
+                NAME "BITMAPS\Calendar.bmp";
+                ACTION LbxDate(oVtaTPV:oDesde ,oVtaTPV:dDesde);
+                SIZE 76,24;
+                OF   oBar;
+                WHEN oVtaTPV:oPeriodo:nAt=LEN(oVtaTPV:oPeriodo:aItems);
+                FONT oFont
+
+   oVtaTPV:oDesde:cToolTip:="F6: Calendario"
+
+  @ 10, nLin+252 BMPGET oVtaTPV:oHasta  VAR oVtaTPV:dHasta;
+                PICTURE "99/99/9999";
+                PIXEL;
+                NAME "BITMAPS\Calendar.bmp";
+                ACTION LbxDate(oVtaTPV:oHasta,oVtaTPV:dHasta);
+                SIZE 80,23;
+                WHEN oVtaTPV:oPeriodo:nAt=LEN(oVtaTPV:oPeriodo:aItems);
+                OF oBar;
+                FONT oFont
+
+   oVtaTPV:oHasta:cToolTip:="F6: Calendario"
+
+   @ 10, nLin+335 BUTTON oVtaTPV:oBtn PROMPT " > " SIZE 27,24;
+               FONT oFont;
+               OF oBar;
+               PIXEL;
+               WHEN oVtaTPV:oPeriodo:nAt=LEN(oVtaTPV:oPeriodo:aItems);
+               ACTION oVtaTPV:HACERWHERE(oVtaTPV:dDesde,oVtaTPV:dHasta,oVtaTPV:cWhere,.T.)
+
+
+
+
+RETURN .T.
+
+
+// Evento para presionar CLICK
+
+FUNCTION RUNCLICK()
+RETURN .T.
+
+
+// Imprimir
+
+FUNCTION IMPRIMIR()
+  LOCAL oRep,cWhere
+
+  oRep:=REPORTE("BRLIC_VTAFACLOC",cWhere)
+  oRep:cSql  :=oVtaTPV:cSql
+  oRep:cTitle:=oVtaTPV:cTitle
+
+RETURN .T.
+
+FUNCTION LEEFECHAS()
+  LOCAL nPeriodo:=oVtaTPV:oPeriodo:nAt,cWhere
+
+  oVtaTPV:nPeriodo:=nPeriodo
+
+  IF oVtaTPV:oPeriodo:nAt=LEN(oVtaTPV:oPeriodo:aItems)
+
+     oVtaTPV:oDesde:ForWhen(.T.)
+     oVtaTPV:oHasta:ForWhen(.T.)
+     oVtaTPV:oBtn  :ForWhen(.T.)
+
+     DPFOCUS(oVtaTPV:oDesde)
+
+  ELSE
+
+     oVtaTPV:aFechas:=EJECUTAR("DPDIARIOGET",nPeriodo)
+
+     oVtaTPV:oDesde:VarPut(oVtaTPV:aFechas[1] , .T. )
+     oVtaTPV:oHasta:VarPut(oVtaTPV:aFechas[2] , .T. )
+
+     oVtaTPV:dDesde:=oVtaTPV:aFechas[1]
+     oVtaTPV:dHasta:=oVtaTPV:aFechas[2]
+
+     cWhere:=oVtaTPV:HACERWHERE(oVtaTPV:dDesde,oVtaTPV:dHasta,oVtaTPV:cWhere,.T.)
+
+     oVtaTPV:LEERDATA(cWhere,oVtaTPV:oBrw,oVtaTPV:cServer)
+
+  ENDIF
+
+  oVtaTPV:SAVEPERIODO()
+
+RETURN .T.
+
+
+FUNCTION HACERWHERE(dDesde,dHasta,cWhere_,lRun)
+   LOCAL cWhere:=""
+
+   DEFAULT lRun:=.F.
+
+   IF !Empty(dDesde)
+       cWhere:=GetWhereAnd('DPDOCCLI.DOC_FECHA',dDesde,dHasta)
+   ELSE
+     IF !Empty(dHasta)
+       cWhere:=GetWhereAnd('DPDOCCLI.DOC_FECHA',dDesde,dHasta)
+     ENDIF
+   ENDIF
+
+
+   IF !Empty(cWhere_)
+      cWhere:=cWhere + IIF( Empty(cWhere),""," AND ") +cWhere_
+   ENDIF
+
+   IF lRun
+
+     IF !Empty(oVtaTPV:cWhereQry)
+       cWhere:=cWhere + oVtaTPV:cWhereQry
+     ENDIF
+
+     oVtaTPV:LEERDATA(cWhere,oVtaTPV:oBrw,oVtaTPV:cServer)
+
+   ENDIF
+
+
+RETURN cWhere
+
+
+FUNCTION LEERDATA(cWhere,oBrw,cServer)
+   LOCAL aData:={},aTotal:={},oCol,cSql,aLines:={}
+   LOCAL oDb
+
+   DEFAULT cWhere:=""
+
+   IF !Empty(cServer)
+
+     IF !EJECUTAR("DPSERVERDBOPEN",cServer)
+        RETURN .F.
+     ENDIF
+
+     oDb:=oDp:oDb
+
+   ENDIF
+
+   cSql:="SELECT INV_CODIGO,INV_DESCRI,"+;
+         "TRUNCATE(((SUM(MOV_CANTID*MOV_CXUND*MOV_FISICO))/IME_CANTID),0)*-1 AS CAJAS,"+;
+         "MOD((SUM(MOV_CANTID*MOV_CXUND*MOV_FISICO)),IME_CANTID)*-1 AS BOTELLAS,"+;
+         "ROUND(SUM(MOV_CANTID*MOV_FISICO*MOV_CXUND)*-1/IME_CANTID,2) AS UNIDADES,"+;
+         "SUM(MOV_CANTID*MOV_PRECIO)/DOC_VALCAM AS TOTALUSD,"+;
+         "SUM(MOV_CANTID*MOV_PRECIO) AS TOTALMOV "+;
+         "FROM DPDOCCLI "+;
+         "INNER JOIN DPMOVINV   ON MOV_DOCUME=DOC_NUMERO AND MOV_CODCTA=DOC_CODIGO AND MOV_TIPDOC=DOC_TIPDOC  "+;
+         "INNER JOIN DPINV      ON INV_CODIGO=MOV_CODIGO "+;
+         "INNER JOIN DPINVMED   ON MOV_CODIGO=IME_CODIGO AND IME_UNDMED='CAJ' "+;
+         "WHERE "+cWhere+IIF(Empty(cWhere),""," AND ")+" DOC_TIPTRA='D' AND DOC_CXC<>0 AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') "+;
+         "AND DOC_ACT=1 AND DOC_CODSUC "+GetWhere("=",oDp:cSucursal)+" "+;
+         "GROUP BY MOV_CODIGO  "+;
+         "ORDER BY CAJAS DESC"+;
+         ""
+
+   IF Empty(cWhere)
+     cSql:=STRTRAN(cSql,"<WHERE>","")
+   ELSE
+     cSql:=STRTRAN(cSql,"<WHERE>"," WHERE "+cWhere)
+   ENDIF
+
+   cSql:=EJECUTAR("WHERE_VAR",cSql)
+
+//? clpcopy(cSql)
+
+   aData:=ASQL(cSql,oDb)
+
+   oDp:cWhere:=cWhere
+
+
+   IF EMPTY(aData)
+      aData:=EJECUTAR("SQLARRAYEMPTY",cSql)
+//    AADD(aData,{'','',0,0,0})
+   ENDIF
+
+   IF ValType(oBrw)="O"
+
+      oVtaTPV:cSql   :=cSql
+      oVtaTPV:cWhere_:=cWhere
+
+      aTotal:=ATOTALES(aData)
+
+      oBrw:aArrayData:=ACLONE(aData)
+      oBrw:nArrayAt  :=1
+      oBrw:nRowSel   :=1
+
+      
+      oCol:=oVtaTPV:oBrw:aCols[3]
+         oCol:cFooter      :=FDP(aTotal[3],'999,999,999.99')
+      oCol:=oVtaTPV:oBrw:aCols[4]
+         oCol:cFooter      :=FDP(aTotal[4],'999,999,999.99')
+      oCol:=oVtaTPV:oBrw:aCols[5]
+         oCol:cFooter      :=FDP(aTotal[5],'999,999,999.99')
+
+      oVtaTPV:oBrw:aCols[1]:cFooter:=" #"+LSTR(LEN(aData))
+   
+      oBrw:Refresh(.T.)
+      AEVAL(oVtaTPV:oBar:aControls,{|o,n| o:ForWhen(.T.)})
+
+      oVtaTPV:SAVEPERIODO()
+
+   ENDIF
+
+RETURN aData
+
+
+FUNCTION SAVEPERIODO()
+  LOCAL cFileMem:="USER\brw_vtafacdetal",V_nPeriodo:=oVtaTPV:nPeriodo
+  LOCAL V_dDesde:=oVtaTPV:dDesde
+  LOCAL V_dHasta:=oVtaTPV:dHasta
+
+  SAVE TO (cFileMem) ALL LIKE "V_*"
+
+RETURN .T.
+
+
+// Permite Crear Filtros para las Búquedas
+
+FUNCTION BRWQUERY()
+     EJECUTAR("BRWQUERY",oVtaTPV)
+RETURN .T.
+
+
+// Ejecución Cambio de Linea 
+
+FUNCTION BRWCHANGE()
+RETURN NIL
+
+
+// Refrescar Browse
+
+FUNCTION BRWREFRESCAR()
+    LOCAL cWhere
+
+
+    IF Type("oVtaTPV")="O" .AND. oVtaTPV:oWnd:hWnd>0
+
+      cWhere:=" "+IIF(!Empty("oVtaTPV":cWhere_),"oVtaTPV":cWhere_,"oVtaTPV":cWhere)
+      cWhere:=STRTRAN(cWhere," WHERE ","")
+
+
+      oVtaTPV:LEERDATA(oVtaTPV:cWhere_,oVtaTPV:oBrw,oVtaTPV:cServer)
+      oVtaTPV:oWnd:Show()
+      oVtaTPV:oWnd:Maximize()
+
+    ENDIF
+
+RETURN NIL
+//EOF
+

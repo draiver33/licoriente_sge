@@ -1,0 +1,11 @@
+TMDICHILD|1|0|0|775|447|15724527|0|1|1|Reversal Asientos Contables Actualizados|
+TXBROWSE|5|44|0|765|164|15790320|0|2|1||
+TGROUP|5|208|4|760|168|15724527|0|3|1|Proceso de Reversión|
+TMETER|5|240|12|744|20|16777215|0|1|1||
+TSAY|5|224|12|284|15|15724527|0|3|1|Comprobante: 00000004 13/03/2006|
+TSAY|10|261|10|288|15|15724527|255|3|1|Reporte del Proceso|
+TMULTIGET|5|278|8|748|95|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Verdana",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier New",0,-12,.F.,400,.F.}

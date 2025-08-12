@@ -1,0 +1,145 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPPROVEEDORCERO}
+TABLE     :=DPPROVEEDORCERO
+SELECT    :=CCG_RIF   ,CCG_NOMBRE,CCG_RIFVAL,COUNT(*) AS Compras
+WHERE     :=
+ORDER BY  :=CCG_RIF   
+GROUP BY  :=CCG_RIF   ,CCG_NOMBRE
+WIDTH :=712
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORTEXT :=0
+COLORPANE1:=14155775
+COLORPANE2:=9240575
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+
+// Consultar
+BTN01_BMP    :=SENIAT.BMP
+BTN01_ACTION :=SCRRUN("DPPROVEEDORCERO",4,IIF(oCursor:Eof(),NIL,oCursor:CCG_RIF))
+BTN01_WHEN   :=!oCursor:Eof()
+BTN01_TOOLTIP:=Consultar
+BTN01_MESSAGE:=Consultar
+BTN01
+_TYPE   :=VIEW
+
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPPROVEEDORCERO",2,IIF(oCursor:Eof(),NIL,oCursor:CCG_RIF))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xBROWSE.BMP
+BTN03_ACTION :=SCRRUN("DPPROVEEDORCERO",3,oCursor:CCG_RIF)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+//filtro
+BTN5_BMP    :=FILTRAR.BMP
+BTN5_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN5_WHEN   :=!oCursor:Eof()
+BTN5_TOOLTIP:=Filtrar Registros
+BTN5_MESSAGE:=Filtrar Registros
+BTN5_TYPE   :=OTHER
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPPROVEEDORCERO")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+BTN01_ACTION:=SCRRUN("DPPROVEEDORCERO",1,IIF(oCursor:Eof(),NIL,oCursor:CCG_RIF))
+COL02_WIDTH :=400
+COL01_HEADER:=Rif
+COL02_HEADER:=Nombre
+COL03_HEADER:=Rif/Chk
+COL03_VIEW:=2
+COL04_HEADER:=Compras
+COL04_WIDTH :=70

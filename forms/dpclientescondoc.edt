@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|630|449|15724527|0|1|1|Explorar Clientes por Tipos de Documentos |
+TSAY|5|46|2|606|20|8355711|16777215|2|1|Tipos de Documentos Encontrados|
+TSAY|10|152|0|608|20|8355711|16777215|2|1|Tipos de Documentos No Encontrados|
+TXBROWSE|5|170|0|610|83|15856100|0|3|1||
+TXBROWSE|10|67|0|610|83|8454143|0|3|1||
+TXBROWSE|15|251|0|608|152|16773345|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

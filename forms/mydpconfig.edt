@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|679|407|15724527|0|1|1|Configuración Personalizada de Empresa|
+TFOLDER|5|52|4|652|308|15724527|0|2|1||
+TSAY|105|34|12|60|30|15724527|0|3|1|Mi Dato:|
+TGET|105|34|104|120|24|16777215|0|1|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

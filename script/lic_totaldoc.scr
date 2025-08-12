@@ -1,0 +1,640 @@
+// "NAME": "lic_totaldoc"
+// "DESCRIPTION": "Totalizar Factura de Compra Licores"
+// "CATEGORY": "Licores"
+// "DEPENDS": ["APLCOM","LIC_FACLICOR","LIC_GRIDPOSSAV"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.02.16"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "SAYREF.CH"
+
+FUNC MAIN(oFrm,lCliente,lGet,cNomDoc,lVenta,lEdit,lSave)
+  LOCAL cCodSuc:=oDp:cSucursal,cTipDoc:="FAV",cCodCli:=STRZERO(1,10),cNumero:=STRZERO(1,10),lCliente:=.T.
+  LOCAL oTotal,bIni,lRet:=.F.,cWhere:=""
+  LOCAL nBruto,nDesc,nRecarg,nMontoOt:=0,aImpuestos:={},oTable,cSql,aData:={},aDataGrid:={}
+  LOCAL oFontB,oFont,oFontBrw,oFontTexto,oFontHead,oFontNeto,oBrw,oCol,aLine:={},oBtnDesc
+  LOCAL nMontoOt:=0,cPicture:="",cPictOtro
+  LOCAL nBase:=0,nIva:=0,nCol:=100,nIcs:=0,nDocOtros:=0,nNeto:=0,nGridOpc:=0
+  LOCAL nDesc_Max:=100,nBruto:=0,nSayDesc:=0,nMontoEx:=0,nMontoRd:=0,nMontoVg:=0,nMontoCs:=0,nRata:=0
+  LOCAL nSaySinIva:=0,nSayRecarg:=0,nMovBasNet,nMovIvaNet
+  LOCAL cWhere    :=""
+  LOCAL nMaxDesc  :=0,I,cTable:="DPDOCCLI"
+  LOCAL oSayDesc  , cDesc:="",aObj:={} // Descuento Texto
+  LOCAL oBrush,oDlg,oBrw,oDesc,oRecarg,oTexto
+  LOCAL nTop:=140,nLeft:=100,nWidth:=635,nHeight:=370-40
+  LOCAL lCancel   :=.T.,lSalir:=.F.,oObj
+  LOCAL oNeto,oSayRecarg,oSayDesc,oSayBase,oTexto
+  LOCAL nSayDesc  :=0
+  LOCAL nSayRecarg:=0
+  LOCAL nRecarg   :=nRecarg
+  LOCAL nDocOtros :=nDocOtros
+  LOCAL nSaySinIva:=0
+  LOCAL nMontoEx  :=0
+  LOCAL nMontoRd  :=0
+  LOCAL nMontoVg  :=0
+  LOCAL nMontoCs  :=0
+  LOCAL nMontoOt  :=0
+  LOCAL nNeto     :=oDp:nNeto
+  LOCAL nBruto    :=0
+  LOCAL nMovImpOtr:=0,nMovImpPro:=0,nMovExpend:=0,nMovBanda:=0
+  LOCAL cOrigen   :="" // Nacional o Importado
+  LOCAL nMov_Iva  :=0  // Posicion del Campo MOV_IVA
+  LOCAL nMov_Total:=0  // Posicion del Campo MOV_TOTAL
+  LOCAL nMovCantid:=0
+
+  // Obtiene Valores
+  DEFAULT lGet:=.F.,cNomDoc:="COTIZACION",lVenta:=.F.,lEdit:=.T.,lSave:=.F.
+
+  SET DECI TO 2
+
+    cTable:=IIF(lVenta,"DPDOCCLI","DPDOCPRO")
+
+    IF ValType(oFrm)="O"
+      cCodSuc   :=oFrm:DOC_CODSUC
+      cTipDoc   :=oFrm:DOC_TIPDOC
+      cCodCli   :=oFrm:DOC_CODIGO
+      cNumero   :=oFrm:DOC_NUMERO
+      cNomDoc   :=oFrm:cNomDoc
+      oWnd      :=oFrm:oWnd
+      nDesc     :=oFrm:DOC_DCTO
+      nRecarg   :=oFrm:DOC_RECARG
+      nDocOtros :=oFrm:DOC_OTROS
+      cDesc     :=oFrm:DOC_DESCCO // Descuento en Cascada
+      oDp:nBruto:=oFrm:aGrids[1]:GetTotal("MOV_TOTAL")
+      cOrigen   :=IIF(lVenta,oFrm:DOC_DESTIN,oFrm:DOC_ORIGEN)
+      nGridOpc  :=oFrm:aGrids[1]:nOption
+
+      IF lGet .AND. lEdit
+        aData:=oFrm:aGrids[1]:aDataQuery
+
+        nMovImpOtr:=oFrm:aGrids[1]:Fieldpos("MOV_IMPOTR")
+        nMovImpPro:=oFrm:aGrids[1]:Fieldpos("MOV_IMPPRO")
+        nMovExpend:=oFrm:aGrids[1]:Fieldpos("MOV_EXPEND")
+        nMovBanda :=oFrm:aGrids[1]:Fieldpos("MOV_BANDA" )
+        nMov_Iva  :=oFrm:aGrids[1]:Fieldpos("MOV_IVA")
+        nMov_Total:=oFrm:aGrids[1]:Fieldpos("MOV_TOTAL")
+        nMovCantid:=oFrm:aGrids[1]:Fieldpos("MOV_CANTID")
+
+        nGridOpc  :=oFrm:aGrids[1]:nOption
+
+        oDp:nDesc     :=oFrm:DOC_DCTO
+        oDp:nRecarg   :=oFrm:DOC_RECARG
+        oDp:nDocOtros :=oFrm:DOC_OTROS
+        oDp:dDocFecha :=oFrm:DOC_FECHA
+        oDp:nMtoDesc  :=Porcen(oDp:nBruto,oDp:nDesc  )
+
+        oDp:nMtoRecarg:=Porcen(oDp:nBruto,oDp:nRecarg)
+        oDp:nNeto     :=oDp:nBruto+oDp:nMtoRecarg-oDp:nMtoDesc+oDp:nDocOtros
+        oDp:nMtoVar   :=oDp:nBruto-oDp:nNeto
+        oDp:nPorVar   :=(100-RATA(oDp:nNeto,oDp:nBruto))*-1
+        oDp:nBaseNet  :=0
+        oDp:nImpOtr   :=0 // Otros Impuestos
+        oDp:nIva      :=0
+        oDp:nMontoEx  :=0
+
+        nMovBasNet  :=0
+        nMovIvaNet  :=0
+
+        FOR I=1 TO LEN(aData)
+
+          nMovBasNet  :=aData[I,nMov_Total]-PORCEN(aData[I,nMov_Total],oDp:nPorVar*-1)
+          oDp:nBaseNet:=oDp:nBaseNet+nMovBasNet
+
+          nMovIvaNet  :=aData[I,nMov_Total]*(aData[I,nMov_Iva]/100)
+          nMovIvaNet  :=nMovIvaNet-PORCEN(nMovIvaNet,oDp:nPorVar*-1)
+
+          oDp:nIva    :=oDp:nIva    +nMovIvaNet
+
+// Impuesto al Licor en Compras/Ventas
+          IF lVenta=.f.
+            oDp:nImpOtr:=oDp:nImpOtr +(aData[I,nMovImpOtr]*aData[I,nMovCantid])+(aData[I,nMovImpPro]*aData[I,nMovCantid])+(aData[I,nMovExpend]*aData[I,nMovCantid])+(aData[I,nMovBanda]*aData[I,nMovCantid])
+          ELSE
+            oDp:nImpOtr:=oDp:nImpOtr +aData[I,nMovImpOtr]+aData[I,nMovImpPro]+aData[I,nMovExpend]+aData[I,nMovBanda]
+          ENDIF
+
+          IF aData[I,nMov_Iva]=0
+            oDp:nMontoEx:=oDp:nMontoEx+nMovBasNet
+          ELSE
+            oDp:nBaseNet:=oDp:nBaseNet+nMovBasNet
+          ENDIF
+
+        NEXT I
+
+        oDp:nBase     :=ROUND(oDp:nNeto,2)
+        oDp:nNeto     :=ROUND(oDp:nNeto+oDp:nIva+oDp:nImpOtr,2)
+        oDp:nIva      :=ROUND(oDp:nIva,2)   //Se agrego ROUND al IVA
+        oDp:nImpOtr   :=ROUND(oDp:nImpOtr,2)
+        oDp:nMontoEx  :=ROUND(oDp:nMontoEx,2)
+
+// Solo Realiza Calculo de Impuesto IMPOTR y se Separa el MTOEXE - EYNG 01052017
+        oFrm:DOC_NETO  :=ROUND(oDp:nNeto,2)
+        oFrm:DOC_DCTO  :=ROUND(nDesc    ,2)
+        oFrm:DOC_RECARG:=ROUND(nRecarg  ,2)
+        oFrm:DOC_IMPOTR:=ROUND(oDp:nImpOtr,2)
+        oFrm:DOC_BASNET:=ROUND(oDp:nNeto-(oDp:nIva+oDp:nImpOtr+oDp:nMontoEx),2)
+        oFrm:DOC_MTOIVA:=ROUND(oDp:nIva ,2)
+        oFrm:DOC_MTOEXE:=ROUND(oDp:nMontoEx ,2)
+
+//? oDp:nNeto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx,oDp:nDocOtros,"oDp:nNeto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx,oDp:nDocOtros"
+
+        oFrm:cWhere    :=EJECUTAR("WHEREUNIQUE",oFrm:cWhere)
+
+        nNeto :=oFrm:DOC_NETO
+
+        cWhere:=oFrm:GetWhere()  // Para todos los casos, jn: 29/9/09
+
+        IF !nGridOpc=1 .OR. lSave
+          DOCGRABAR()
+        ENDIF
+
+        oFrm:oNeto:Refresh(.T.)
+        oFrm:oIva:Refresh(.T.)
+        oFrm:oImpOtr:Refresh(.T.)
+
+        RETURN oDp:nNeto
+      ENDIF
+
+    ELSE
+
+       DEFAULT oFrm:={"FAV",oDp:cSucursal,STRZERO(1,10),STRZERO(1,10),"COTIZACION"}
+
+    ENDIF
+
+// ENVIO DATOS DEL DOCUMENTO ORIGINAL PARA MOSTRAR EN PANTALLA Y NO LA VARIABLES DEL SISTEMA - EYNG*18072017
+    oDp:nNeto   :=oFrm:DOC_NETO
+    oDp:nImpOtr :=oFrm:DOC_IMPOTR
+    //oDp:nBase   :=oFrm:DOC_BASNET
+    //oDp:nIva    :=oFrm:DOC_MTOIVA
+    //oDp:nMontoEx:=oFrm:DOC_MTOEXE
+
+//? oDp:nNeto,oDp:nBruto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx,"oDp:nNeto,oDp:nBruto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx"
+
+    IF ValType(oFrm)="A"
+      cTipDoc:=oFrm[1]
+      cCodSuc:=oFrm[2]
+      cNumero:=oFrm[3]
+      cCodCli:=oFrm[4]
+      cNomDoc:=oFrm[5]
+    ENDIF
+
+    cWhere:="WHERE DOC_CODSUC "+GetWhere("=",cCodSuc)+;
+            "  AND DOC_TIPDOC "+GetWhere("=",cTipDoc)+;
+            "  AND DOC_NUMERO "+GetWhere("=",cNumero)+;
+            "  AND DOC_CODIGO "+GetWhere("=",cCodCli)+;
+            "  AND DOC_TIPTRA='D' "
+
+
+    IF nDesc=NIL
+      oTable:=OpenTable("SELECT DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_DESCCO, "+IF(lVenta,"DOC_DESTIN","DOC_ORIGEN")+;
+                        " AS DOC_ORIGEN "+;
+                        "FROM "+cTable+" "+cWhere, .T. )
+
+      nDesc    :=oTable:DOC_DCTO
+      nRecarg  :=oTable:DOC_RECARG
+      nDocOtros:=oTable:DOC_OTROS
+      cDesc    :=oTable:DOC_DESCCO
+      cOrigen  :=oTable:DOC_ORIGEN
+      oTable:End()
+    ENDIF
+
+// NO EJECUTAR (DPDOCCLIIMP) PARA EVITAR PROBLEMAS EN LOS IMPUESTOS DE LICOR  EYNG*18072017
+    EJECUTAR("LIC_DOCIMPLIC",cCodSuc,cTipDoc,cCodCli,cNumero,.T.,nDesc,nRecarg,nDocOtros,IIF(lVenta,"V","C"))
+
+    aData:={}
+
+    FOR I=1 TO LEN(oDp:aArrayIva)
+      AADD(aData,{oDp:aArrayIva[I,1],;
+                  oDp:aArrayIva[I,2],;
+                  oDp:aArrayIva[I,4],;
+                  oDp:aArrayIva[I,6],;
+                  ROUND(oDp:aArrayIva[I,8],2),;
+                  oDp:aArrayIva[I,3],;
+                  oDp:aArrayIva[I,7]})
+    NEXT I
+
+//VIEWARRAY(aData)
+
+
+    IF lGet
+//  Solo Actualiza
+      oTable:=OpenTable(" SELECT DOC_NETO,DOC_DCTO,DOC_RECARG "+;
+                        " FROM "+cTable+" "+cWhere,.T.)
+
+      oTable:Replace("DOC_NETO"  ,oDp:nNeto    )
+      oTable:Replace("DOC_DCTO"  ,nDesc        )
+      oTable:Replace("DOC_RECARG",nRecarg      )
+      oTable:Replace("DOC_MTOIVA",oDp:nIva     )
+      oTable:Replace("DOC_BASNET",oDp:nBaseNet )
+
+      IF oTable:RecCount()>0
+        oTable:Commit(cWhere)
+      ENDIF
+
+      oTable:End()
+
+      IF ValType(oFrm)="O"
+        oFrm:DOC_NETO  :=oDp:nNeto
+        oFrm:DOC_DCTO  :=nDesc
+        oFrm:DOC_RECARG:=nRecarg
+        oFrm:DOC_MTOIVA:=oDp:nIva
+      ENDIF
+
+      RETURN oDp:nNeto
+    ENDIF
+
+
+    oDp:nDesc_Max:=oDp:Get(cTipDoc+"NDESC")
+    oDp:nDesc_Max:=IIF(ValType(oDp:nDesc_Max)<>"N",100,oDp:nDesc_Max)
+    oDp:nDesc    :=nDesc
+    oDp:nRecarg  :=nRecarg
+    oDp:lEdit    :=lEdit
+    oDp:nDocOtros:=nDocOtros
+
+    DEFAULT nDesc_Max:=100,oDp:cPictDocOtros:=FIELDPICTURE(cTable,"DOC_OTROS",.T.)
+
+    cPicture :=oDp:cPictTotRen
+    cPictOtro:=ALLTRIM(oDp:cPictDocOtros)
+
+    nCol     :=115
+
+    DEFINE FONT oFontBrw   NAME oDp:cFont SIZE 0,oDp:nFont
+    DEFINE FONT oFontHead  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontB     NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontNeto  NAME oDp:cFont SIZE 0,oDp:nFontG BOLD
+    DEFINE FONT oFontTexto NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+    IF EMPTY(aData)
+    // MensajeErr("Cuerpo Vacio")
+      aData:={}
+      AADD(aData,{1,2,3,4,5,6,7})
+    ENDIF
+
+
+    DEFINE BRUSH oBrush FILE "BITMAPS\TOTALIZAR.BMP"
+
+    DEFINE DIALOG oDlg TITLE "" STYLE nOr(WS_POPUP,WS_VISIBLE) BRUSH oBrush
+
+    lAutoInclude:=.F.
+    lCancel     :=.T.
+    nBruto      :=oDp:nBruto
+    nSayDesc    :=0
+    nSayRecarg  :=0
+    nRecarg     :=nRecarg
+    //nDocOtros   :=nDocOtros
+    nSaySinIva  :=0
+    nMontoEx    :=0
+    nMontoRd    :=0
+    nMontoVg    :=0
+    nMontoCs    :=0
+    nNeto       :=oDp:nNeto
+    nMontoOt    :=0
+
+    @ 2.5,37.5 STSAY cNomDoc COLORS CLR_GREEN SIZE 80,12 FONT oFontB
+
+    @ 3.3,37.5 STSAY cNumero COLORS CLR_GREEN SIZE 80,12 FONT oFontB
+
+    @ 4.1,37.5 STSAY cCodCli COLORS CLR_GREEN SIZE 80,12 FONT oFontB
+
+  @ 0.8,10.8 STSAY oSayBruto PROMPT TRAN(oDp:nBruto,cPictOtro);
+                            COLORS CLR_BLUE SIZE 90,12;
+                            FONT oFontB RIGHT
+
+  @ 1.6,10.8 STSAY oSayDesc PROMPT TRAN(oDp:nMtoDesc,cPictOtro);
+                           COLORS CLR_HRED SIZE 90,12;
+                           FONT oFontB RIGHT
+
+  @ 2.4,10.8 STSAY oSayRecarg PROMPT TRAN(oDp:nMtoRecarg,cPictOtro);
+                             COLORS CLR_BLUE SIZE 90,12;
+                             FONT oFontB RIGHT
+
+  @ 4.0,10.8 STSAY oSayBase PROMPT TRAN(oDp:nBase,cPictOtro);
+                           COLORS CLR_BLACK SIZE 90,12;
+                           FONT oFontB RIGHT
+
+  // Impuestos
+  @ 4.8,10.8 STSAY oMontoOt PROMPT TRAN(oDp:nImpOtr,cPictOtro);
+                           COLORS CLR_BLACK SIZE 90,12;
+                           FONT oFontB RIGHT
+
+  // Neto
+  @ 4.8,30 SAY oNeto PROMPT TRAN(nNeto,cPictOtro);
+                      COLOR CLR_HGREEN,CLR_BLACK;
+                      SIZE 120,9.7;
+                      FONT oFontNeto RIGHT
+
+  @ 14,2 STSAY oTexto PROMPT LOWER(ENLETRAS(nNeto));
+                      COLORS CLR_GREEN SIZE 170,10;
+                      FONT oFontTexto
+
+  @ 1.95,08.1 GET oDesc VAR oDp:nDesc PICT "999.99" SIZE 22,9.0 RIGHT;
+              VALID oDp:nDesc >=0 .AND. MensajeErr("Descuento no Permitido",NIL,{||oDp:nDesc <=oDp:nDesc_Max});
+                    .AND. DOCTOTALIZAR(oTotal,.T.);
+              WHEN oDp:nDesc_Max>0 .AND. Empty(cDesc) .AND. oDp:lEdit .AND. .F.
+
+  @ 2.80,8.1 GET oRecarg VAR oDp:nRecarg PICT "999.99" SIZE 22,9.0 RIGHT;
+              VALID oDp:nRecarg>=0 .AND. DOCTOTALIZAR(oTotal,.T.);
+              WHEN oDp:lEdit .AND. .F.
+
+  @ 3.61,11.38 GET oDp:nDocOtros PICT cPictOtro SIZE 68,10.07 RIGHT;
+               VALID DOCOTROS() .AND. DOCTOTALIZAR(oTotal,.T.);
+               FONT oFontB;
+               WHEN oDp:lEdit
+
+  @ 9.2,39 SBUTTON oBtn SIZE 46, 18 FONT oFontHead;
+           FILE "BITMAPS\XSAVE.BMP","BITMAPS\XSAVE.BMP","BITMAPS\OK2G.BMP";
+           LEFT PROMPT "Grabar" NOBORDER;
+           COLORS CLR_BLACK,{CLR_WHITE,8578301,1};
+           ACTION (lRet:=.T.,lCancel:=.F.,oDlg:End()) CANCEL;
+           WHEN oDp:lEdit
+
+  @ 9.2,48 SBUTTON oBtn SIZE 46, 18 FONT oFontHead;
+           FILE "BITMAPS\XCANCEL.BMP" ;
+           LEFT PROMPT "Cancelar" NOBORDER;
+           COLORS CLR_BLACK,{CLR_WHITE,8578301,1};
+           ACTION (lRet:=.F.,lCancel:=.F.,oDlg:End()) CANCEL
+
+  @ 1.7,2.4 SBUTTON oBtnDesc SIZE 50,12 FONT oFontHead;
+            FILE "BITMAPS\btndescuento.bmp" BITMAP BORDER;
+            ACTION (oDesc:VarPut(EJECUTAR("DPDOCDESC",NIL,nBruto,cDesc,lEdit,oDp:nDesc),.T.),;
+                   DOCTOTALIZAR(oTotal,.T.),;
+                   cDesc:=oDp:cDesc,;
+                   oDesc:Refresh(.T.),oRecarg:Refresh(.T.),IIF(Empty(cDesc),DPFOCUS(oDesc),DPFOCUS(oRecarg)))
+
+  oBrw:=TXBrowse():New(oDlg)
+  oBrw:=oBrw
+  oBrw:SetArray(aData)
+
+  oBrw:SetFont(oFontBrw)
+  oBrw:lFastEdit:=.F.
+  oBrw:lHScroll :=.F.
+  oBrw:lFooter  :=.T.
+
+  oBrw:SetColor(0,16777215)
+
+  AEVAL(oBrw:aCols,{|oCol|oCol:oHeaderFont:=oFontHead})
+
+  oBrw:bClrStd   := {||{0,IIF( oBrw:nArrayAt%2=0,14737632,16777215)}}
+  oBrw:bClrHeader:= {||{CLR_BLACK,14671839 }}
+
+  // Renglon Tipo
+  oCol:=oBrw:aCols[1]
+  oCol:cHeader   := "Tp"
+  oCol:nWidth    :=25
+
+  // Renglon Descripcion
+  oCol:=oBrw:aCols[2]
+  oCol:cHeader   := "Descripción"
+  oCol:nWidth    :=110
+
+  // Renglon Base Bruta
+  oCol:=oBrw:aCols[3]
+  oCol:cHeader      := "Base Bruta"
+  oCol:nWidth       := nCol
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:bStrData     := {||TRAN(oBrw:aArrayData[oBrw:nArrayAt,3],cPicture)}
+  oCol:cFooter      := TRAN(oDp:nBruto,cPicture)
+  oCol:nFootStrAlign:= AL_RIGHT
+
+  // Renglon % Var
+  oCol:=oBrw:aCols[4]
+  oCol:cHeader      := "%Var."
+  oCol:nWidth       := 40
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:bStrData     := {||TRAN(oBrw:aArrayData[oBrw:nArrayAt,4],"999.99")}
+  oCol:nFootStrAlign:= AL_RIGHT
+
+  // Renglon Base Imponible
+  oCol:=oBrw:aCols[5]
+  oCol:cHeader      := "Base Imponible"
+  oCol:nWidth       := nCol
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:cFooter      := TRAN(oDp:nBaseNet,cPicture)
+  oCol:bStrData     := {||TRAN(oBrw:aArrayData[oBrw:nArrayAt,7],cPicture)}
+  oCol:nFootStrAlign:= AL_RIGHT
+
+  // Renglon % IVA
+  oCol:=oBrw:aCols[6]
+  oCol:cHeader      := "% IVA"
+  oCol:nWidth       := 40
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:bStrData     := {||TRAN(oBrw:aArrayData[oBrw:nArrayAt,6],"999.99")}
+  oCol:nFootStrAlign:= AL_RIGHT
+
+  // Renglon Monto IVA
+  oCol:=oBrw:aCols[7]
+  oCol:cHeader      := "Monto I.V.A."
+  oCol:nWidth       := nCol
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:bStrData     := {||TRAN(oBrw:aArrayData[oBrw:nArrayAt,5],cPicture)}
+  oCol:cFooter      := TRAN(oDp:nIva,cPicture)
+  oCol:nFootStrAlign:= AL_RIGHT
+
+  oBrw:bClrHeader   := {||{CLR_BLUE,9302500}}
+  oBrw:bClrFooter   := {||{CLR_BLUE,CLR_YELLOW}}
+  oBrw:nRecSelColor := 9302500
+
+  oBrw:bClrStd      := {||{0,IIF(oBrw:nArrayAt%2=0,16774636,16771022)}}
+
+  oBrw:CreateFromCode()
+
+  ACTIVATE DIALOG oDlg ON INIT (oDlg:Move(nTop,nLeft,nWidth,nHeight,.T.),;
+                                oBrw:Move(170,09,nWidth-22,100,.T.),;
+                                oBrw:SetColor(CLR_BLACK,16774636),;
+                                DOCTOTALIZAR(oTotal,.F.))
+
+  DESTROY(oDlg)
+  //oDesc:End()
+  //oDesc:=NIL
+
+  IF lRet .AND. oFrm!=NIL
+    // oDp:nDesc  :=nDesc
+    // oDp:nRecarg:=nRecarg
+
+    IF ValType(oFrm)="O"
+      oFrm:SetValue("DOC_DCTO"  ,oDp:nDesc    )
+      oFrm:SetValue("DOC_NETO"  ,nNeto        )
+      oFrm:SetValue("DOC_OTROS" ,oDp:nDocOtros)
+      oFrm:SetValue("DOC_RECARG",oDp:nRecarg  )
+      oFrm:SetValue("DOC_MTOIVA",oDp:nIva     )
+
+      oFrm:DOC_DESCCO:=cDesc
+      oFrm:nIva      :=oDp:nIva
+
+      // oFrm:oDocPro:Refresh(.T.)
+      oFrm:oNeto:Refresh(.T.)
+      oFrm:oIva:Refresh(.T.)
+      oFrm:oImpOtr:Refresh(.T.)
+
+
+      // oFrm:oDOC_DESC:ForWhen()
+      oFrm:oDOC_DCTO:ForWhen()
+    ENDIF
+
+    oTable:=OpenTable("SELECT DOC_NETO,DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_DESCCO,DOC_BASNET "+;
+                      " FROM "+cTable+" "+cWhere,.T.)
+
+    oTable:Replace("DOC_NETO"  ,nNeto      )
+//    oTable:Replace("DOC_BRUTO" ,oDp:nBruto )
+    oTable:Replace("DOC_DCTO"  ,oDp:nDesc  )
+    oTable:Replace("DOC_RECARG",oDp:nRecarg)
+    oTable:Replace("DOC_DESCCO",cDesc      )
+    oTable:Replace("DOC_BASNET",oDp:nBase  )
+    oTable:Replace("DOC_MTOIVA",oDp:nIVA   )
+
+//    oTable:Replace("DOC_IVA"   ,nMontoVg )
+//    oTable:Replace("DOC_IVARD" ,nMontoRd )
+//    oTable:Replace("DOC_IMPOTR",nMontoRd )
+//    oTable:Replace("DOC_EXONER",nMontoEX )
+//    oTable:Replace("DOC_IMPOTR",oDp:nImpOtr )
+    oTable:Replace("DOC_OTROS" ,oDp:nDocOtros)
+
+    IF !Empty(cWhere)
+      oTable:Commit(cWhere)
+    ENDIF
+
+    oTable:End()
+  ENDIF
+
+  IIF(ValType(oBrush)="O",oBrush:End(),NIL)
+
+  SysRefresh(.T.)
+RETURN .T.
+
+// Calcula los Totales
+FUNCTION DOCTOTALIZAR(oTotal,lValid)
+  LOCAL I,aData
+
+  DEFAULT lValid:=.T.
+
+  IF !TYPE("oDlg")="O"
+    RETURN .T.
+  ENDIF
+
+
+// NO EJECUTA (DPDOCCLIIMP) PARA EVITAR PROBLEMAS EN LOS IMPUESTOS DE LICOR
+
+  IF lValid
+
+    EJECUTAR("LIC_DOCIMPLIC",cCodSuc,cTipDoc,cCodCli,cNumero,.F.,oDp:nDesc,oDp:nRecarg,;
+                           oDp:nDocOtros,;
+                           IIF(lVenta,"V","C"))
+
+    IF nNeto=nNeto
+      aData:={}
+
+      FOR I=1 TO LEN(oDp:aArrayIva)
+        AADD(aData,{oDp:aArrayIva[I,1],;
+                    oDp:aArrayIva[I,2],;
+                    oDp:aArrayIva[I,4],;
+                    oDp:aArrayIva[I,6],;
+                    oDp:aArrayIva[I,8],;
+                    oDp:aArrayIva[I,3],;
+                    oDp:aArrayIva[I,7]})
+      NEXT I
+
+      oBrw:aArrayData:=ACLONE(aData)
+      oBrw:Refresh(.T.)
+
+      oBrw:aCols[5]:cFooter:=TRAN(oDp:nBaseNet,cPicture)
+      oBrw:aCols[7]:cFooter:=TRAN(oDp:nIva    ,cPicture)
+    ENDIF
+
+  ELSE
+//    oDlg:Move(100,100,NIL,NIL,.T.)
+  ENDIF
+
+  nSayDesc:=oDp:nMtoDesc
+  nNeto   :=oDp:nNeto
+
+//  oMontoEx:Refresh(.T.)
+  oSayRecarg:Hide()
+  oSayDesc:Hide()
+
+  oSayRecarg:Refresh(.T.)
+  oSayDesc:Refresh(.T.)
+//  oSayBase:Refresh(.T.)
+//  oNeto:Refresh(.T.)
+
+  oSayRecarg:Show()
+  oSayDesc:Show()
+
+  SysRefresh(.T.)
+
+//  Aeval(aObj,{|o|o:Hide(),o:Show()})
+
+  oTexto:Hide()
+  oTexto:Show()
+
+  oNeto:Refresh(.T.)
+
+RETURN oDp:nNeto>=0
+
+FUNCTION DOCOTROS()
+  LOCAL lResp:=.T.
+  LOCAL nNeto:=0,nRata:=0
+
+  IF !TYPE(oDlg)="O"
+    RETURN .T.
+  ENDIF
+
+  DOCTOTALIZAR(oTotal)
+  nNeto:=oDp:nNeto
+
+//  nNeto:=(nSayDesc*-1)+nSayRecarg+nDocOtros
+
+  IF nNeto<0
+    nRata:=RATA(nNeto*-1,nBruto)
+
+    IF nRata>nDesc_Max
+      MensajeErr("Descuento "+LSTR(nRata)+"% Supera el Límite ["+LSTR(nDesc_Max)+"%] Permitido")
+      RETURN .F.
+    ENDIF
+  ENDIF
+
+  IF oDp:nDocOtros<0 .AND. oDp:nDesc_Max=0
+    MensajeErr("Descuento no Permitido")
+    RETURN .F.
+  ENDIF
+
+  IF nNeto<=0
+    MensajeErr("Monto Neto debe ser Positivo")
+    RETURN .F.
+  ENDIF
+RETURN .T.
+
+// Guardar Documento
+FUNCTION DOCGRABAR()
+
+    oTable:=OpenTable("SELECT DOC_NETO,DOC_DCTO,DOC_RECARG,DOC_OTROS,DOC_DESCCO,DOC_BASNET,DOC_MTOIVA,DOC_IMPOTR,DOC_MTOEXE "+;
+                      " FROM "+cTable+" "+cWhere,.T.)
+
+//? oDp:nNeto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx,"oDp:nNeto,oDp:nImpOtr,oDp:nBase,oDp:nIva,oDp:nMontoEx"
+
+
+    oTable:Replace("DOC_NETO"  ,nNeto      )
+    oTable:Replace("DOC_DCTO"  ,oDp:nDesc  )
+    oTable:Replace("DOC_RECARG",oDp:nRecarg)
+    oTable:Replace("DOC_OTROS" ,oDp:nDocOtros)
+    oTable:Replace("DOC_DESCCO",cDesc      )
+    oTable:Replace("DOC_BASNET",oDp:nBase  )
+    oTable:Replace("DOC_MTOIVA",oDp:nIVA   )
+    oTable:Replace("DOC_IMPOTR",oDp:nImpOtr)
+    //oTable:Replace("DOC_MTOEXE",oDp:nMontoEx)
+
+    IF !Empty(cWhere)
+      oTable:Commit(cWhere)
+    ENDIF
+
+    oFrm:DOC_NETO:=nNeto
+
+    oFrm:oNeto:Refresh(.T.)
+    oFrm:oIva:Refresh(.T.)
+    oFrm:oImpOtr:Refresh(.T.)
+
+RETURN NIL
+//EOF

@@ -1,0 +1,71 @@
+[HEAD]
+TITLE =Productos
+TABLA =DPINV
+ORDER =1
+TOP   =5
+LEFT  =10
+HEIGHT=10
+WIDTH =10
+FIELDS=INV_CODIGO,INV_DESCRI
+KEY   =INV_CODIGO
+
+[INV_CODIGO]
+HEAD=Código
+CLRPANE=33333344
+CLRTEXT=2225554
+
+[INV_DESCRI]
+HEAD=Descripción
+CLRTEXT=33333344
+CLRPANE=2225554
+
+[BTN_01]
+BITMAP =NEW.BMP
+ACTION =EJECUTAR("DPGRU",1,oTabla:GRU_CODIGO)
+TOOLTIP=Incluir Grupo
+MESSAGE=Incluir un Nuevo Registro
+WHEN   =
+OPTION =1
+
+[BTN_02]
+BITMAP =VIEW.BMP
+ACTION =MsgAlert("Consultar")
+TOOLTIP=Consultar
+MESSAGE=Consultar Registro
+WHEN   =
+OPTION =2
+
+[BTN_03]
+BITMAP =OPEN.BMP
+ACTION =MsgAlert("Modificar")
+TOOLTIP=Modificar Registro
+MESSAGE=Modificar Registro
+WHEN   =
+OPTION =3
+
+[BTN_16]
+BITMAP =TOP.BMP
+ACTION =oBrwDbf:Top()
+TOOLTIP=Inicio del Archivo
+MESSAGE=Ir al Inicio del Archivo
+WHEN   =
+OPTION =0
+
+[BTN_19]
+BITMAP =BOTTOM.BMP
+ACTION =oBrwDbf:Bottom()
+TOOLTIP=Fín del Archivo
+MESSAGE=Ir al Final del Archivo
+WHEN   =
+OPTION =0
+
+[BTN_20]
+BITMAP =EXIT.BMP
+ACTION =oBrwDbf:Close()
+TOOLTIP=Cerrar Grupo
+MESSAGE=Cerrar
+WHEN   =
+OPTION =0
+
+//EOF
+

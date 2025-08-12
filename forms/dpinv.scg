@@ -1,0 +1,17 @@
+INV_ESTADO	Estado	COMBOBOX	C					T						F	F	F		"Activo"	T	
+INV_UTILIZ	Utilización	COMBOBOX	C					T						F	F	F		"Venta"	T	
+INV_APLICA	Aplicación	COMBOBOX	C					T						T	F	F		"T"	T	
+INV_PROCED	Procedencia	COMBOBOX	C					T						T	F	F		"Nacional"	T	
+INV_CODDEP	Código del Departamento	GETBUTTON	C		SeekTable("DPDPTO","DEP_CODIGO",INV_CODDEP,"DPDPTOINV.LBX",oGet)	SeekField("DPDPTO","DEP_CODIGO",INV_CODDEP,"DEP_DESCRI")	LbxTable("DPDPTO","DEP_CODIGO",INV_CODDEP,"DPDPTOINV.LBX")	T						F	F	F			F	
+INV_GRUPO	Grupo	GETBUTTON	C		SeekTable("DPGRU","GRU_CODIGO",INV_GRUPO,"DPGRU.LBX",oGet)	SeekField("DPGRU","GRU_CODIGO",INV_GRUPO,"GRU_DESCRI")	LbxTable("DPGRU","GRU_CODIGO",INV_GRUPO,"DPGRU.LBX")	T						F	F	F			F	
+INV_CODMAR	Marca	GETBUTTON	C		SeekTable("DPMARCAS","MAR_CODIGO",INV_CODMAR,"DPMARCAS.LBX",oGet)	SeekField("DPMARCAS","MAR_CODIGO",INV_CODMAR,"MAR_DESCRI")	LbxTable("DPMARCAS","MAR_CODIGO",INV_CODMAR,"DPMARCAS.LBX")	T						F	F	F			F	
+INV_FCHACT	Fecha de Vencimiento	GETBUTTON	D			SayDate("INV_FCHACT")	XCalendar(oGet)	T	99/99/9999					F	F	F			T	
+INV_EXIMAX	Existencia Maxima en Unidades	GET	N					T	99999999.99					F	F	F			T	
+INV_EXIMIN	Existencia Minima en Unidades	GET	N					T	99999999.99					F	F	F			T	
+INV_METCOS	Método de Costo	COMBOBOX	C					T						T	F	F		"Promedio"	T	
+INV_COSMER	Costo de Compra	GET	N					T	99999999999.99					F	F	F			T	
+INV_COSFOB	Costo en Otra Moneda F.O.B.	GET	N					T	99999999999.99					F	F	F			T	
+INV_OBS1	SKU Origen	GET	C					T						F	F	F			T	
+INV_EDITAR	Descripción Editable	COMBOBOX	C					T						F	F	F		"No"	T	
+INV_MEDMUL	Multiples Unidades de Medida	COMBOBOX	C					T						F	F	F			T	
+INV_FILBMP	Foto Bmp	GET	C					T						F	F	F			T		

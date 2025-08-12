@@ -1,0 +1,100 @@
+
+
+function tpuy( cXBScript, p1, p2, p3, p4, p5 )
+  local cExeFile, cResFile
+  local cTpyBin := "c:\tpuy\bin\tpuy_win_x86_hb32.exe"
+  Local cRespFile := "DP\"+cProgram+".resp"
+  local cRespTxt
+
+  default cXBScript := "begin"
+
+  if oDp:tpyExe = NIL
+     if file(cTpyBin)
+        oDp:tpyExe := cTpyBin
+     else
+        oDp:tpyExe := "tpuy.bat"
+     endif
+  endif
+
+  if VALTYPE(oDp:TpyExe) = "C"
+     cExeFile := oDp:TpyExe
+  else
+     cExeFile := "tpuy.bat"
+  endif
+
+  TPY_BRIDGE()
+
+  if oDp:tpyWait = NIl ; oDp:tpyWait := .t. ; endif
+
+  IF oDp:TpyWait
+     waitrun(oDP:tpyExe + " " + cXBScript + " " + buildparams( p1, p2, p3, p4, p5 ) )
+     if file(cRespFile)
+        cResptxt := memoread(cRespFile)
+        return &cResptxt
+     else
+        return NIL
+     endif
+  ELSE
+     winexec(oDP:tpyExe + " " + cXBScript + " " + buildparams( p1, p2, p3, p4, p5 ) )
+  ENDIF
+
+return .t.
+
+
+PROCEDURE TPY_BRIDGE()
+
+  LOCAL aData,aFile,I,nData,cVar,uValue,xValue,cText:=''
+
+  aData:= aOData( oDP ) 
+  nData:=LEN(aData)
+  aFile := ARRAY( nData,3 )
+
+  FOR I:=1 TO nData
+
+      cVar  :=aData[I]
+      uValue:=oSend(oDP,cVar)
+      xValue:=uValue
+      uValue:=VALTOCHAR_( uValue )
+      uValue:=CTOO(uValue,"C")
+
+      cText:= cText + VALTYPE(xValue)+":="+cVar+":="+uValue+CRLF
+
+  NEXT I    
+
+  MEMOWRIT("DP\bridge.txt",cText)
+
+  //waitrun("tpuy111")
+RETURN .T.
+
+FUNCTION VALTOCHAR_( uValue )
+  LOCAL cResult := "NIL",  cType := VALTYPE( uValue )
+
+     DO CASE
+        CASE cType == "A"
+             cResult := "{ ... }"
+
+        CASE cType == "C"
+             cResult := uValue
+
+        CASE cType == "D"
+             cResult := DTOC( uValue )
+
+        CASE cType == "L"
+             cResult := IIF( uValue, ".T.", ".F." )
+
+        CASE cType == "N"
+             cResult := LTRIM( STR( uValue))
+
+        CASE cType == "O"
+             cResult := "Object"
+
+        CASE cType == "B"
+             cResult := "{ || ... }"
+
+     ENDCASE
+
+RETURN cResult
+
+
+
+  

@@ -1,0 +1,86 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE    :=Configuración del Sistema               
+TABLE    :=DPCONFIG            
+SELECT   :=CON_EMPRES,CON_CLIZER,CON_INVDEL,CON_SERLLA,CON_GAVETA,CON_FECHAI,CON_FECHAF,CON_NUMLIC,CON_SERIAL
+ORDER BY :=
+GROUP BY :=
+WIDTH    :=550
+HEIGHT   :=320
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=NEW.BMP
+BTN01_ACTION :=SCRRUN("DPCONFIG",1,oCursor:CON_EMPRES)
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=
+BTN02_WHEN   :=.F.
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+
+// Modificar
+BTN03_BMP    :=OPEN.BMP
+BTN03_ACTION :=SCRRUN("DPCONFIG",3,oCursor:CON_EMPRES)
+BTN03_WHEN   :=.T.
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+
+// Eliminar
+BTN05_BMP    :=DEL.BMP
+BTN05_ACTION :=
+BTN05_WHEN   :=.T.
+BTN05_TOOLTIP:=Eliminar
+
+// Eliminar
+BTN06_BMP    :=LISTBOX.BMP
+BTN06_ACTION :=SCRRUN("LBXCREATE")
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Crear Browse/ListBox de Navegación
+
+// Ir Final final del Archivo
+BTN11_BMP    :=TOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=.T.
+BTN11_TOOLTIP:=Primer Registro
+
+// Avance de Pagina
+BTN12_BMP    :=FORWARD.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=.T.
+BTN12_TOOLTIP:=Avance de Página
+
+// Pagina Previa
+BTN13_BMP    :=REWIND.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=.T.
+BTN13_TOOLTIP:=Avance de Página
+
+// Ir Final final del Archivo
+BTN14_BMP    :=BOTTOM.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=.T.
+BTN14_TOOLTIP:=Ultimo Registro
+//
+BTN15_BMP    :=EXIT.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=
+COL02_HEADER:=
+COL03_HEADER:=
+COL04_HEADER:=
+COL05_HEADER:=
+COL06_HEADER:=
+COL07_HEADER:=
+COL08_HEADER:=
+COL09_HEADER:=

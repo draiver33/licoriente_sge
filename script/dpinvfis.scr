@@ -1,0 +1,409 @@
+// Programa   : DPINVFIS
+// Fecha/Hora : 22/11/2004 23:10:42
+// Propósito  : Editar los Documentos de Movimiento de Inventario
+// Creado Por : Oscar Londoño
+// Llamado por: Menu de Aplicaciones
+// Aplicación : Inventario
+// Tabla      : DPINVFIS
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+  LOCAL I,aData:={},oFontG,oGrid,oCol,cSql,oFontB,oFont,cScope:=""
+  LOCAL cTitle:="Inventario Fisico",cExcluye:="",cSql,oTable
+
+  // Font Para el Browse
+  DEFINE FONT oFont  NAME "Times New Roman"   SIZE 0, -12
+  DEFINE FONT oFontB NAME "Times New Roman"   SIZE 0, -12 BOLD
+  
+  cScope:="INF_CODSUC"+GetWhere("=",oDp:cSucursal)
+
+  oDpInvFis:=DOCENC(cTitle, "oDpInvFis", "DPINVFIS.EDT")
+  oDpInvFis:cList:="DPINVFIS.BRW"
+
+  oDpInvFis:lBar:=.T.
+  oDpInvFis:nBtnStyle:=1
+  oDpInvFis:SetScope(cScope)
+  oDpInvFis:SetTable("DPINVFIS","INF_NUMERO")
+  oDpInvFis:lFind:=.T.
+
+  oDpInvFis:cPrimary:="INF_CODSUC,INF_NUMERO"
+  oDpInvFis:SetIncremental("INF_NUMERO", cScope)
+  oDpInvFis:cView    :="CONSULTAR"
+  oDpInvFis:cPreSave :="PRESAVE"
+  oDpInvFis:cPostSave:="POSTGRABAR"
+
+  oDpInvFis:AddBtn("xexpediente.bmp",;
+                  "Aprobar Ajuste de Inventario Fisico",;
+                   "(oDpInvFis:nOption=0)",;
+                   "(EJECUTAR('INVAJUINVFIS', oDpInvFis:INF_NUMERO, oDpInvFis:INF_CODSUC, oDpInvFis:INF_CODALM), oDpInvFis:LoadData(0))",;
+                   NIL)
+
+
+
+  oDpInvFis:Windows(0,0,430,790)
+
+  @ 1.35, 0 FOLDER oDpInvFis:oFolder ITEMS "Documento","Otros Valores";
+             OF oDpInvFis:oDlg SIZE 390,61
+
+  SetFolder( 1)
+ 
+  @ 2,20 SAY "Comentarios:" RIGHT
+
+  @ 4,30 GET oDpInvFis:oINF_COMEN1 VAR oDpInvFis:INF_COMEN1;
+          WHEN (AccessField("DPINVFIS","INF_COMEN1",oDpInvFis:nOption).AND.oDpInvFis:nOption!=0);
+          SIZE NIL,22 PIXEL
+ 
+  @ 6,50 GET oDpInvFis:oINF_COMEN2 VAR oDpInvFis:INF_COMEN2;
+          WHEN (AccessField("DPINVFIS","INF_COMEN2",oDpInvFis:nOption).AND.oDpInvFis:nOption!=0);
+          SIZE NIL,22 PIXEL
+
+  @ 1,1 SAY "Número:" RIGHT
+
+  @ 2,1 GET oDpInvFis:oINF_NUMERO VAR oDpInvFis:INF_NUMERO;
+         VALID CERO(oDpInvFis:INF_NUMERO);
+         WHEN .F.;
+         SIZE 45,NIL
+
+  @ 2,20 SAY "Fecha:" RIGHT
+
+  @ 3,1.0 BMPGET oDpInvFis:oINF_FECHA  VAR oDpInvFis:INF_FECHA  PICTURE "99/99/9999";
+           NAME "BITMAPS\Calendar.bmp";
+           ACTION LbxDate(oDpInvFis:oINF_FECHA ,oDpInvFis:INF_FECHA);
+           WHEN .F.;
+           SIZE 40,NIL
+
+  @ 2,20 SAY "Almacen:" RIGHT
+
+  @ 3,1.0 BMPGET oDpInvFis:oINF_CODALM VAR oDpInvFis:INF_CODALM;
+           NAME "BITMAPS\FIND.BMP";
+           VALID oDpInvFis:ValidLbx("DPALMACEN", "ALM_CODIGO", oDpInvFis:oINF_CODALM);
+           ACTION (oDpLbx:=DpLbx("DPALMACEN"), oDpLbx:GetValue("ALM_CODIGO",oDpInvFis:oINF_CODALM), oDpLbx:oBrw:GoTop());
+           WHEN (AccessField("DPINVFIS","INF_CODALM",oDpInvFis:nOption).AND.oDpInvFis:nOption!=0);
+           SIZE 24,NIL
+
+  SETFOLDER(2)
+
+// oDpInvFis:oScroll:=oDpInvFis:SCROLLGET("DPINVFIS","DPINVFIS.SCG",cExcluye)
+
+// IF oDpInvFis:IsDef("oScroll")
+//    oDpInvFis:oScroll:SetEdit(.F.)
+// ENDIF
+
+// oDpInvFis:oScroll:SetColSize(200,250,282)
+// oDpInvFis:oScroll:SetColorHead(CLR_BLACK,14671839,oFont) 
+// oDpInvFis:oScroll:SetColor(15790320,0,1,16382457 ,oFont) 
+
+// oDpInvFis:oScroll:SetColor(CLR_WHITE,CLR_BLACK,3,NIL,oFontB) 
+// oDpInvFis:oScroll:SetColor(CLR_WHITE,CLR_BLACK,2,NIL,oFont) 
+
+  SetFolder(0)
+  
+  cSql :="SELECT "+SELECTFROM("DPMOVFIS",.F.)+",DPINV.INV_DESCRI,DPINV.INV_CAPACI "+;
+         "FROM DPMOVFIS "+;
+         "INNER JOIN DPINV ON MIF_CODIGO=INV_CODIGO"
+
+  oGrid:=oDpInvFis:GridEdit("DPMOVFIS", "INF_CODSUC,INF_NUMERO", "MIF_CODSUC,MIF_NUMERO", cSql)
+
+  oGrid:cScript    :="DPINVFIS"
+  oGrid:aSize      :={135,0,780,190}
+  oGrid:oFont      :=oFont
+  oGrid:oFontH     :=oFontB
+  oGrid:bWhen      :="!EMPTY(oDpInvFis:INF_CODALM)"
+  oGrid:bValid     :="!EMPTY(oDpInvFis:INF_CODALM)"
+  oGrid:cItem      :="MIF_ITEM"
+  oGrid:cLoad      :="GRIDLOAD"
+  oGrid:cPresave   :="GRIDPRESAVE"
+  oGrid:cPostSave  :="GRIDPOSTSAVE"
+  oGrid:cPreDelete :="GRIDPREDELETE"
+  oGrid:cPostDelete:="GRIDPOSTDELETE"
+  oGrid:nClrPane1   :=16775408
+  oGrid:nClrPane2   :=16770764
+  oGrid:nClrPaneH   :=16763025
+  oGrid:nClrTextH   :=0
+  oGrid:nRecSelColor:=16763025
+
+  // Codigo del Producto
+  oCol:=oGrid:AddCol("MIF_CODIGO")
+  oCol:cTitle   :="Codigo"
+  oCol:bValid   :={||oGrid:VMIF_CODIGO(oGrid:MIF_CODIGO)}
+  oCol:bPostEdit:={||oGrid:ColCalc("INV_DESCRI"),oGrid:ColCalc("INV_CAPACI")} 
+  oCol:cMsgValid:="Producto no Existe"
+  oCol:nWidth   :=125
+  oCol:lPrimary :=.T. // No puede Repetirse
+  oCol:cListBox :="DPINV.LBX"
+  oCol:nEditType:=EDIT_GET_BUTTON
+
+  // Descripcion del Producto
+  oCol:=oGrid:AddCol("INV_DESCRI")
+  oCol:cTitle:="Descripcion"
+  oCol:bCalc :={||SqlGet("DPINV","INV_DESCRI","INV_CODIGO"+GetWhere("=",oGrid:MIF_CODIGO))}
+  oCol:bWhen :=".F."
+  oCol:nWidth:=345
+
+  // Capacidad del Producto
+  oCol:=oGrid:AddCol("INV_CAPACI")
+  oCol:cTitle  :="Capacidad"
+  oCol:bCalc :={||SqlGet("DPINV","INV_CAPACI","INV_CODIGO"+GetWhere("=",oGrid:MIF_CODIGO))}
+  oCol:bWhen   :=".F."
+  oCol:cPicture:="9999.999"
+  oCol:nWidth  :=60
+
+  // Cajas
+  oCol:=oGrid:AddCol("MIF_CAJAS")
+  oCol:cTitle:="Cajas"
+  oCol:cPicture:="9999"
+  oCol:nWidth:=100
+
+  // Botellas
+  oCol:=oGrid:AddCol("MIF_BOTEL")
+  oCol:cTitle:="Unidades"
+  oCol:cPicture:="9999"
+  oCol:nWidth:=100
+
+  oDpInvFis:oDlg:nWidth:=200
+
+  oDpInvFis:Activate()
+
+RETURN .T.
+
+/*
+// Ejecución Al Cargar el Documento
+*/
+FUNCTION LOAD()
+
+  IF oDpInvFis:nOption=1
+   oDpInvFis:oINF_FECHA :VarPut(oDp:dFecha,.T.)
+   oDpInvFis:SetValue("INF_CODSUC",oDp:cSucursal)
+  ENDIF
+
+RETURN .T.
+
+/*
+// Ejecución Antes de Grabar el Documento
+*/
+FUNCTION PRESAVE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Grabar el Documento
+*/
+FUNCTION POSTGRABAR()
+RETURN .T.
+
+/*
+// Ejecución Antes de Eliminar el Documento
+*/
+FUNCTION PREDELETE()
+
+  IF !MsgNoYes("Número: "+oDpInvFis:INF_NUMERO,"Desea Borrar Inventario Fisico")
+   RETURN .F.
+  ENDIF
+
+  SqlDelete("DPMOVFIS","MIF_CODSUC"+GetWhere("=",oDpInvFis:INF_CODSUC)+" AND "+;
+                       "MIF_NUMERO"+GetWhere("=",oDpInvFis:INF_NUMERO))
+
+
+RETURN .F.
+
+/*
+// Ejecución Despues de Eliminar el Documento
+*/
+FUNCTION POSTDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Eliminar el Documento
+*/
+FUNCTION CONSULTAR()
+  LOCAL nInvLog:=0,nUndCaj:=0,nInvFis:=0,nInvAju:=0,nAfeInv:=0,nCosPro:=0
+  LOCAL oDpMovFis,oDpMovInv
+  LOCAL cTransac
+
+  IF oDpInvFis:INF_ACTUAL
+   MsgInfo("El inventario fisico número: "+oDpInvFis:INF_NUMERO+" ya fue procesado...","Inventario Fisico")
+   RETURN .F.
+  ENDIF
+
+  IF !MsgNoYes("Número: "+oDpInvFis:INF_NUMERO,"Desea Ajustar el Inventario Fisico?")
+   RETURN .F.
+  ENDIF
+
+  oDpMovFis:=OpenTable("SELECT MIF_CODIGO,MIF_CAJAS,MIF_BOTEL,MIF_ITEM FROM DPMOVFIS WHERE MIF_NUMERO"+GetWhere("=", oDpInvFis:INF_NUMERO)+" AND MIF_CODSUC"+GetWhere("=", oDpInvFis:INF_CODSUC)+" ORDER BY MIF_ITEM", .T.)
+  WHILE !oDpMovFis:Eof()
+   nInvLog :=EJECUTAR("INVGETEXI",oDpMovFis:MIF_CODIGO,oDp:cUndMed,oDpInvFis:INF_CODALM,oDpInvFis:INF_CODSUC,oDpInvFis:INF_FECHA)
+   nUndCaj:=SqlGet("DPINVMED","IME_CANTID","IME_CODIGO"+GetWhere("=",oDpMovFis:MIF_CODIGO)+" ORDER BY IME_CANTID DESC")
+   nInvFis :=(oDpMovFis:MIF_CAJAS*nUndCaj)+oDpMovFis:MIF_BOTEL
+   IF nInvLog>nInvFis
+    nInvAju:=nInvLog-nInvFis
+    nAfeInv:=-1
+    cTransac:=SqlGet("DPALMACEN","ALM_A_S","ALM_CODIGO"+GetWhere("=",oDpInvFis:INF_CODALM)+" AND ALM_CODSUC"+GetWhere("=",oDpInvFis:INF_CODSUC))
+   ELSE
+    nInvAju:=nInvFis-nInvLog
+    nAfeInv:=1
+    cTransac:=SqlGet("DPALMACEN","ALM_A_E","ALM_CODIGO"+GetWhere("=",oDpInvFis:INF_CODALM)+" AND ALM_CODSUC"+GetWhere("=",oDpInvFis:INF_CODSUC))
+   ENDIF
+   nCosPro:=EJECUTAR("INVCOSPRO",oDpMovFis:MIF_CODIGO,oDp:cUndMed,oDpInvFis:INF_CODSUC,oDpInvFis:INF_FECHA)
+
+   // Realizamos El Ajuste de Inventario Fisico
+   oDpMovInv:=OpenTable("SELECT * FROM DPMOVINV",.F.)
+   oDpMovInv:Append
+   oDpMovInv:Replace("MOV_CODIGO",oDpMovFis:MIF_CODIGO)
+   oDpMovInv:Replace("MOV_CODCOM",                  "")
+   oDpMovInv:Replace("MOV_CODCTA",                  "")
+   oDpMovInv:Replace("MOV_DOCUME",oDpInvFis:INF_NUMERO)
+   oDpMovInv:Replace("MOV_FECHA" , oDpInvFis:INF_FECHA)
+   oDpMovInv:Replace("MOV_CODTRA",            cTransac)
+   oDpMovInv:Replace("MOV_UNDMED",         oDp:cUndMed)
+   oDpMovInv:Replace("MOV_CANTID",             nInvAju)
+   oDpMovInv:Replace("MOV_COSTO" ,             nCosPro)
+   oDpMovInv:Replace("MOV_USUARI",        oDp:cUsuario)
+   oDpMovInv:Replace("MOV_TOTAL" ,                   0)
+   oDpMovInv:Replace("MOV_DESCUE",                   0)
+   oDpMovInv:Replace("MOV_PRECIO",                   0)
+   oDpMovInv:Replace("MOV_EXPORT",                   0)
+   oDpMovInv:Replace("MOV_ITEM_A",                  "")
+   oDpMovInv:Replace("MOV_IVA"   ,                   0)
+   oDpMovInv:Replace("MOV_IMPOTR",                   0)
+   oDpMovInv:Replace("MOV_NUMMEM",                   0)
+   oDpMovInv:Replace("MOV_ASOTIP",                  "")
+   oDpMovInv:Replace("MOV_ASODOC",                  "")
+   oDpMovInv:Replace("MOV_TIPO"  ,                 "I")
+   oDpMovInv:Replace("MOV_ITEM"  ,  oDpMovFis:MIF_ITEM)
+   oDpMovInv:Replace("MOV_LISTA" ,         oDp:cPrecio)
+   oDpMovInv:Replace("MOV_TIPDOC",               "AIF")
+   oDpMovInv:Replace("MOV_HORA"  ,          "23:59:59")
+   oDpMovInv:Replace("MOV_INVACT",                   1)
+   oDpMovInv:Replace("MOV_CXUND" ,                   1)
+   oDpMovInv:Replace("MOV_CODSUC",oDpInvFis:INF_CODSUC)
+   oDpMovInv:Replace("MOV_CODALM",oDpInvFis:INF_CODALM)
+   oDpMovInv:Replace("MOV_TIPIVA",                "EX")
+   oDpMovInv:Replace("MOV_FISICO",             nAfeInv)
+   oDpMovInv:Replace("MOV_LOGICO",             nAfeInv)
+   oDpMovInv:Replace("MOV_CONTAB",             nAfeInv)
+   oDpMovInv:Replace("MOV_CODVEN",                  "")
+   oDpMovInv:Replace("MOV_APLORG",                 "I")
+   oDpMovInv:Replace("MOV_CENCOS",                  "")
+   oDpMovInv:Replace("MOV_MTOCOM",                   0)
+   oDpMovInv:Replace("MOV_IMPORT",                   0)
+   oDpMovInv:Replace("MOV_CDESC" ,                  "")
+   oDpMovInv:Replace("MOV_IMPPRO",                   0)
+   oDpMovInv:Replace("MOV_EXPEND",                   0)
+   oDpMovInv:Replace("MOV_BANDA" ,                   0)
+   oDpMovInv:Replace("MOV_LOTE"  ,                  "")
+   oDpMovInv:Replace("MOV_TALL01",                   0)
+   oDpMovInv:Replace("MOV_TALL02",                   0)
+   oDpMovInv:Replace("MOV_TALL03",                   0)
+   oDpMovInv:Replace("MOV_TALL04",                   0)
+   oDpMovInv:Replace("MOV_TALL05",                   0)
+   oDpMovInv:Replace("MOV_TALL06",                   0)
+   oDpMovInv:Replace("MOV_TALL07",                   0)
+   oDpMovInv:Replace("MOV_TALL08",                   0)
+   oDpMovInv:Replace("MOV_TALL09",                   0)
+   oDpMovInv:Replace("MOV_TALL10",                   0)
+   oDpMovInv:Replace("MOV_FCHVEN",            CTOD(""))
+   oDpMovInv:Replace("MOV_ITEM_C",                  "")
+   oDpMovInv:Replace("MOV_IMPPVP",                   0)
+   oDpMovInv:Replace("MOV_LITROS",                   0)
+   oDpMovInv:Replace("MOV_PESO"  ,                   0)
+   oDpMovInv:Replace("MOV_PUNTOS",                   0)
+   oDpMovInv:Commit()
+
+   oDpMovFis:DbSkip()
+  ENDDO
+
+  SqlUpdate("DPINVFIS", "INF_ACTUAL", 1, "INF_NUMERO"+GetWhere("=", oDpInvFis:INF_NUMERO)+" AND INF_CODSUC"+GetWhere("=", oDpInvFis:INF_CODSUC))
+  
+  MensajeErr("Ajuste de Inventario Realizado Satisfactoriamente", "Ajuste de Inventario")
+
+  oDpMovFis:End()
+
+  oDpInvFis:LoadData(0)
+
+RETURN .T.
+
+/*
+// Ejecución Despues de Presionar el Boton Imprimir
+*/
+FUNCTION PRINTER()
+   LOCAL oRep
+
+   oRep:=REPORTE("DPINVFIS")
+   oRep:SetCriterio(1,oDpInvFis:INF_NUMERO)
+
+RETURN .T.
+
+/*
+// Ejecución al Cargar los Items
+*/
+FUNCTION GRIDLOAD()
+RETURN .T.
+
+/*
+// Ejecución Antes de Grabar el Item
+*/
+FUNCTION GRIDPRESAVE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Grabar el Item
+*/
+FUNCTION GRIDPOSTSAVE()
+RETURN .T.
+
+/*
+// Ejecución Antes de Eliminar el Item
+*/
+FUNCTION GRIDPREDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Eliminar el Item
+*/
+FUNCTION GRIDPOSTDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Eliminar el Item
+*/
+FUNCTION VMIF_CODIGO(cCodInv)
+   LOCAL cEquiva:=""
+
+   IF Empty(cCodInv)
+    RETURN .F.
+   ENDIF
+
+   IF !IsMySqlGet("DPINV","INV_CODIGO",cCodInv)
+    // Busca el Equivalente
+    cEquiva:=SQLGET("DPEQUIV","EQUI_CODIG","EQUI_BARRA"+GetWhere("=",cCodInv))
+
+    IF Empty(cEquiva)
+     RETURN .F.
+    ENDIF
+
+    oGrid:GetCol("MOV_CODIGO"):VarPut(cEquiva)
+   ENDIF
+
+RETURN .T.
+
+/*
+// Validar Lbx
+*/
+FUNCTION ValidLbx(cTable,cCampo,oGet,oSay)
+
+  IF Empty(oGet:VarGet())
+   RETURN .F.
+  ENDIF
+
+  IF !ISSQLGET(cTable,cCampo,oGet:VarGet())
+   oGet:KeyBoard(VK_F6)
+   RETURN .T.
+  ENDIF
+
+  IF oSay<>NIL
+   oSay:Refresh(.T.)
+  ENDIF
+
+RETURN .T.
+// EOF
+

@@ -1,0 +1,169 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPCAJAINST}
+TABLE     :=DPCAJAINST
+SELECT    :=ICJ_CODIGO,ICJ_NOMBRE,ICJ_CUENTA,ICJ_MONEDA,ICJ_CODMON,ICJ_ACTIVO
+WHERE     :=
+ORDER BY  :=ICJ_CODIGO
+GROUP BY  :=
+WIDTH :=755
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15856100
+COLORPANE2:=15263952
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPCAJAINST",1,IIF(oCursor:Eof(),NIL,oCursor:ICJ_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPCAJAINST",2,IIF(oCursor:Eof(),NIL,oCursor:ICJ_CODIGO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPCAJAINST",3,oCursor:ICJ_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+
+// Comisiones
+//BTN05_BMP    :=RETISLR.bmp
+//BTN05_ACTION :=EJECUTAR("DPBANCOPORDIR",oCursor:ICJ_CODIGO)
+//BTN05_WHEN   :=!oCursor:Eof()
+//BTN05_TOOLTIP:=% por Banco
+//BTN05_MESSAGE:=% por Banco
+//BTN05_TYPE   :=OTHER
+
+
+// Comisiones
+//BTN06_BMP    :=MARCASFN.bmp
+//BTN06_ACTION :=EJECUTAR("DPCAJAINSTXMAR",oCursor:ICJ_CODIGO,oCursor:ICJ_NOMBRE)
+//BTN06_WHEN   :=!oCursor:Eof()
+//BTN06_TOOLTIP:=Marcas Financieras Asociadas
+//BTN06_MESSAGE:=Marcas Financieras Asociadas
+//BTN06_TYPE   :=OTHER
+
+// Menú
+BTN06_BMP    :=MENU.bmp
+BTN06_ACTION :=EJECUTAR("DPCAJAINSTMNU",oCursor:ICJ_CODIGO,oCursor:ICJ_NOMBRE)
+BTN06_WHEN   :=!oCursor:Eof()
+BTN06_TOOLTIP:=Menú
+BTN06_MESSAGE:=Menú
+BTN06_TYPE   :=MENU
+
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+// Modelo de Implantacion
+//BTN08_BMP    :=variacion.bmp
+//BTN08_ACTION :=scrrun("MODIMPINTCAJ",oCursor:ICJ_CODIGO)
+//BTN08_WHEN   :=.T.
+//BTN08_TOOLTIP:=Modelo de Implantación
+//BTN08_MESSAGE:=Modelo de Implantación
+//BTN08_TYPE   :=MODIMP
+
+// Ejecutar Query
+BTN09_BMP    :=xPRINT.BMP
+BTN09_ACTION :=REPORTE("DPCAJAINST")
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Ejecutar de Reporte
+BTN09_MESSAGE:=Ejecutar de Reporte
+BTN09_TYPE   :=QUERY
+
+
+//BTN10_BMP    :=xunlock.BMP
+//BTN10_ACTION :=EJECUTAR("DPTABXUSU",oCursor:ICJ_CODIGO,oCursor:ICJ_NOMBRE,"DPCAJAINST","Usuarios por "+GetFromVar("DPCAJAINST"))
+//BTN10_WHEN   :=oDp:lPermisos
+//BTN10_TOOLTIP:=Usuarios Autorizados
+//BTN10_MESSAGE:=Usuarios Autorizados
+//BTN10_TYPE   :=OTHER  
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL04_VIEW:=2
+COL01_HEADER:=Código
+COL02_HEADER:=Nombre
+COL03_HEADER:=Cuenta Contable (Activo)
+COL04_HEADER:=Moneda
+COL05_HEADER:=Signo
+COL06_HEADER:=Activo
+COL06_VIEW  :=2
+

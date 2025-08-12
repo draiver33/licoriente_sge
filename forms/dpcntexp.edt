@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|375|170|15724527|0|1|1|Exportar Contenidos|
+TGROUP|5|8|6|338|56|15724527|0|2|1|Origen|
+TBMPGET|5|26|16|288|24|16777215|0|3|1||
+TBUTTON|5|72|148|98|28|15724527|0|4|1|Iniciar|
+TBUTTON|10|72|248|98|28|15724527|0|4|1|Cerrar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-12,.T.,700,.F.}

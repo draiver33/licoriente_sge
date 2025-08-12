@@ -1,0 +1,161 @@
+// Programa   : ACTUALIZADOR
+// Fecha/Hora : 05/12/2006 09:46:14
+// Propósito  : Actualizar los Archivos Dinamicos
+// Creado Por : 
+// Llamado por: DPMENU
+// Aplicación : Programacion
+// Tabla      : Ninguna
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+  LOCAL cDirOrg:="X:/APWINLIC/", cDirDes:=CURDRIVE()+":/"+CURDIR()+"/"
+  LOCAL lActDpx:=.F., lActRep:=.F., lActCry:=.F., lActFor:=.F., lActBiM:=.F.
+  LOCAL cFileOrg:="", cFileDes:=""
+  LOCAL aFiles, nFiles
+  LOCAL oData
+  LOCAL I
+
+   FERASE(cDirDes+"bitmaps/dppresenta.bmp")
+
+  IF ((CURDRIVE()<>"C").OR.(oDp:cIpLocal=="192.168.10.11"))
+   RETURN .F.
+  ENDIF
+
+  IF !FILE(cDirOrg+"apwin.exe")
+   MensajeErr("La Unidad de Red X:\ al Parecer no se Encuentra Conectada, el Sistema no sera Actualizado!!!")
+   RETURN .T.
+  ENDIF
+  
+  oData:=DATACONFIG("EMPRESA", "PC")
+  lActDpx:=oData:Get("lActDpx", .F.)  // Actualizar DpxBase
+  lActRep:=oData:Get("lActRep", .F.)  // Actualizar Reportes
+  lActCry:=oData:Get("lActCry", .F.)  // Actualizar Crystal
+  lActFor:=oData:Get("lActFor", .F.)  // Actualizar Forms
+  lActBiM:=oData:Get("lActBiM", .F.)  // Actualizar Bitmpas
+  oData:End(.F.)
+
+
+   FERASE(cDirDes+"bitmaps/dppresenta.bmp")
+
+
+  IF !MsgYesNo("Desea Actualizar?")
+    RETURN .T.
+  ENDIF
+
+  // Actualiza los Archivos de Programas
+  IF !lActDpx
+   nFiles:=ADIR(cDirOrg+"dpxbase/*.*")
+   aFiles:=ARRAY(nFiles)
+   ADIR(cDirOrg+"dpxbase/*.*", aFiles)
+
+   FOR I=1 TO LEN(aFiles)
+    cFileOrg:=cDirOrg+"dpxbase/"+aFiles[I]
+    cFileDes:=cDirDes+"dpxbase/"+aFiles[I]
+    FERASE(cFileDes)
+    __COPYFILE(cFileOrg,cFileDes)
+    SysRefresh()
+   NEXT I
+
+/*
+   // Actualiza el Archivo HRB
+   cFileOrg:=cDirOrg+"LICORES.HRB"
+   cFileDes:=cDirDes+"LICORES.HRB"
+   FERASE(cFileDes)
+   __COPYFILE(cFileOrg,cFileDes)
+   SysRefresh()
+*/
+
+   oData:=DATACONFIG("EMPRESA", "PC")
+   oData:Set("lActDpx", .T.)
+   oData:Save()
+   oData:End(.F.)
+  ENDIF
+
+  // Actualiza los Archivos de Reportes
+  IF !lActRep
+   nFiles:=ADIR(cDirOrg+"report/*.*")
+   aFiles:=ARRAY(nFiles)
+   ADIR(cDirOrg+"report/*.*", aFiles)
+
+   FOR I=1 TO LEN(aFiles)
+    cFileOrg:=cDirOrg+"report/"+aFiles[I]
+    cFileDes:=cDirDes+"report/"+aFiles[I]
+    FERASE(cFileDes)
+    __COPYFILE(cFileOrg,cFileDes)
+    SysRefresh()
+   NEXT I
+
+   oData:=DATACONFIG("EMPRESA", "PC")
+   oData:Set("lActRep", .T.)
+   oData:Save()
+   oData:End(.F.)
+  ENDIF
+
+  // Actualiza los Archivos Crystal
+  IF !lActCry
+   nFiles:=ADIR(cDirOrg+"crystal/*.*")
+   aFiles:=ARRAY(nFiles)
+   ADIR(cDirOrg+"crystal/*.*", aFiles)
+
+
+   FOR I=1 TO LEN(aFiles)
+    cFileOrg:=cDirOrg+"crystal/"+aFiles[I]
+    cFileDes:=cDirDes+"crystal/"+aFiles[I]
+     FERASE(cFileDes)
+    __COPYFILE(cFileOrg,cFileDes)
+    SysRefresh()
+   NEXT I
+
+   oData:=DATACONFIG("EMPRESA", "PC")
+   oData:Set("lActCry", .T.)
+   oData:Save()
+   oData:End(.F.)
+  ENDIF
+
+  // Actualiza los Archivos de Formularios
+  IF !lActFor
+   nFiles:=ADIR(cDirOrg+"forms/*.*")
+   aFiles:=ARRAY(nFiles)
+   ADIR(cDirOrg+"forms/*.*", aFiles)
+
+   FOR I=1 TO LEN(aFiles)
+    cFileOrg:=cDirOrg+"forms/"+aFiles[I]
+    cFileDes:=cDirDes+"forms/"+aFiles[I]
+    FERASE(cFileDes)
+    __COPYFILE(cFileOrg,cFileDes)
+    SysRefresh()
+   NEXT I
+
+   oData:=DATACONFIG("EMPRESA", "PC")
+   oData:Set("lActFor", .T.)
+   oData:Save()
+   oData:End(.F.)
+  ENDIF
+
+
+
+ // Actualiza los Archivos Bitmpas
+  IF !lActBiM
+   nFiles:=ADIR(cDirOrg+"bitmaps/*.*")
+   aFiles:=ARRAY(nFiles)
+   ADIR(cDirOrg+"bitmaps/*.*", aFiles)
+
+   FOR I=1 TO LEN(aFiles)
+    cFileOrg:=cDirOrg+"bitmaps/"+aFiles[I]
+    cFileDes:=cDirDes+"bitmaps/"+aFiles[I]
+    FERASE(cFileDes)
+    __COPYFILE(cFileOrg,cFileDes)
+    SysRefresh()
+   NEXT I
+
+
+   oData:=DATACONFIG("EMPRESA", "PC")
+   oData:Set("lActBiM", .T.)
+   oData:Save()
+   oData:End(.F.)
+  ENDIF
+
+RETURN .T.
+// EOF
+

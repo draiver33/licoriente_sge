@@ -1,0 +1,127 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPBRW}
+TABLE     :=DPBRW
+SELECT    :=BRW_TITULO,BRW_CODIGO,BRW_TABLE,BRW_FECHA,BRW_NUMPOS 
+WHERE     :=BRW_MENU=1 AND BRW_EMANAG=0
+ORDER BY  :=BRW_NUMPOS
+GROUP BY  :=
+WIDTH     :=900
+HEIGHT    :=430
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+BTNDBLCLIC:=01
+
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+STYLE     :=0
+FREEZE    :=0
+ 
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+// Ejecutar Query
+BTN01_BMP    :=RUN.BMP
+BTN01_ACTION :=EJECUTAR("BRWRUN",oCursor:BRW_CODIGO)
+BTN01_WHEN   :=!oCursor:Eof()
+BTN01_TOOLTIP:=Ejecutar Browse
+BTN01_MESSAGE:=Ejecutar Browse
+BTN01_TYPE   :=QUERY
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("BRWMAKER",3,oCursor:BRW_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("BRWMAKER") 
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPBRW")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Título
+COL01_WIDTH :=480
+COL02_HEADER:=Código
+COL02_WIDTH :=100
+COL03_HEADER:=Tabla
+COL03_WIDTH :=100
+COL04_HEADER:=Fecha
+COL03_WIDTH :=100
+COL05_HEADER:=Posición

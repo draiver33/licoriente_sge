@@ -1,0 +1,53 @@
+PROCEDURE TPY_BRIDGE()
+
+  LOCAL aData,aFile,I,nData,cVar,uValue,xValue,cText:=''
+
+  aData:= aOData( oDP ) 
+  nData:=LEN(aData)
+  aFile := ARRAY( nData,3 )
+
+  FOR I:=1 TO nData
+
+      cVar  :=aData[I]
+      uValue:=oSend(oDP,cVar)
+      xValue:=uValue
+      uValue:=VALTOCHAR_( uValue )
+      uValue:=CTOO(uValue,"C")
+
+      cText:= cText + VALTYPE(xValue)+":="+cVar+":="+uValue+CRLF
+
+  NEXT I    
+
+  MEMOWRIT("DP\bridge.txt",cText)
+
+  //waitrun("tpuy111")
+RETURN .T.
+
+FUNCTION VALTOCHAR_( uValue )
+  LOCAL cResult := "NIL",  cType := VALTYPE( uValue )
+
+     DO CASE
+        CASE cType == "A"
+             cResult := "{ ... }"
+
+        CASE cType == "C"
+             cResult := uValue
+
+        CASE cType == "D"
+             cResult := DTOC( uValue )
+
+        CASE cType == "L"
+             cResult := IIF( uValue, ".T.", ".F." )
+
+        CASE cType == "N"
+             cResult := LTRIM( STR( uValue))
+
+        CASE cType == "O"
+             cResult := "Object"
+
+        CASE cType == "B"
+             cResult := "{ || ... }"
+
+     ENDCASE
+
+RETURN cResult

@@ -1,0 +1,165 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPTIPPROVEEDOR}
+TABLE     :=DPTIPPROVEEDOR
+SELECT    :=TIP_CODIGO,IF(PRO_TIPO<>'',COUNT(*),0) AS CUANTOS,PTP_CUANTOS,TIP_ACTIVO
+INNER     :=LEFT JOIN DPPROVEEDOR ON TIP_CODIGO=PRO_TIPO OR PRO_TIPO IS NULL LEFT JOIN VIEW_DPTIPPROCONPLA ON TIP_CODIGO=PTP_TIPO               
+WHERE     :=
+ORDER BY  :=TIP_CODIGO
+GROUP BY  :=TIP_CODIGO
+WIDTH :=600
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+BTNDBLCLIC:=7
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=14671839
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+//BTN01_BMP    :=xNEW.BMP
+//BTN01_ACTION :=SCRRUN("DPTIPPROVEEDOR",1,IIF(oCursor:Eof(),NIL,oCursor:TIP_CODIGO))
+//BTN01_WHEN   :=ISDPXBASE()
+//BTN01_TOOLTIP:=Incluir
+//BTN01_MESSAGE:=Incluir
+//BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPTIPPROVEEDORCON",oCursor:TIP_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=RUN.BMP
+BTN03_ACTION :=SCRRUN("BRTODOSPROVED")
+BTN03_WHEN   :=.T.
+BTN03_TOOLTIP:=Visualizar a Todos los Proveedores
+BTN03_MESSAGE:=Visualizar a Todos los Proveedores
+BTN03_TYPE   :=OPEN
+
+
+// Visualizar Planificación
+BTN04_BMP    :=PROVEEDORPROG.BMP
+BTN04_ACTION :=EJECUTAR("BRPROVCONPLA","PRO_TIPO"+GetWhere("=",oCursor:TIP_CODIGO),NIL,NIL,NIL,NIL,ALLTRIM(oCursor:TIP_CODIGO))
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Visualizar Detalle de Planificación
+BTN04_MESSAGE:=Visualizar Detalle de Planificación
+BTN04_TYPE   :=OTHER
+
+// Menu
+BTN05_BMP    :=MENU.BMP
+BTN05_ACTION :=EJECUTAR("DPTIPPROVEEDORMNU",oCursor:TIP_CODIGO)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Menú de Opciones
+BTN05_MESSAGE:=Menú de Opciones
+BTN05_TYPE   :=MENU
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+//BTN07_BMP    :=QUERY.BMP
+//BTN07_ACTION :=oDpLbx:Query()
+//BTN07_WHEN   :=.T.
+//BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+//BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+//BTN07_TYPE   :=QUERY
+
+// Ejecutar Print
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=oDpLbx:PRINT()
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+BTN09_BMP    :=PROVEEDORES.BMP
+BTN09_ACTION :=EJECUTAR("LBXTIPPROVEEDOR",oCursor:TIP_CODIGO,.T.)
+BTN09_WHEN   :=.T.
+BTN09_TOOLTIP:=Proveedores
+BTN09_MESSAGE:=Proveedores
+BTN09_TYPE   :=OTHER
+
+// Options
+BTN10_BMP    :=OPTIONS.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN10_WHEN   :=.T.
+BTN10_TOOLTIP:=Opciones de Contenidos Comunes
+BTN10_MESSAGE:=Opciones de Contenidos Comunes
+BTN10_TYPE   :=OTHER
+
+// Filtros
+BTN11_BMP    :=FILTRAR.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Filtrar Registros
+BTN11_MESSAGE:=Filtrar Registros
+BTN11_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xTOP.BMP
+BTN16_ACTION :=oBrw:GoTop()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Primer Registro
+BTN16_TYPE   :=TOP
+
+// Avance de Pagina
+BTN17_BMP    :=xSIG.BMP
+BTN17_ACTION :=oBrw:PageDown()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Avance de Página
+BTN17_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN18_BMP    :=xANT.BMP
+BTN18_ACTION :=oBrw:PageUp()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Avance de Página
+BTN18_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN19_BMP    :=xFIN.BMP
+BTN19_ACTION :=oBrw:GoBottom()
+BTN19_WHEN   :=!oCursor:Eof()
+BTN19_TOOLTIP:=Ultimo Registro
+BTN19_TYPE   :=BOTTOM
+
+//
+BTN20_BMP    :=xSALIR.BMP
+BTN20_ACTION :=oWnd:End()
+BTN20_WHEN   :=.T.
+BTN20_TOOLTIP:=Cerrar
+BTN20_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL01_WIDTH :=370
+COL02_HEADER:=Cant.
+COL02_WIDTH :=60
+COL03_HEADER:=Planifi;cación
+COL03_WIDTH :=60
+COL04_HEADER:=Activo
+COL04_VIEW  :=2

@@ -1,0 +1,13 @@
+TMDICHILD|1|0|0|631|425|15724527|0|1|1|Productos  Por Ubicación Física|
+TGROUP|5|45|1|613|74|15724527|0|2|1|Ubicación Sucursal [000001 Indefinida                              ]|
+TSAY|5|59|12|76|18|9408399|16777215|2|1|Almacén:|
+TSAY|10|78|12|76|18|9408399|16777215|2|1|Pasillo:|
+TSAY|15|97|12|76|18|9408399|16777215|2|1|Anaquel:|
+TSAY|20|59|96|512|18|16419355|16777215|3|1|001 Indefinido|
+TSAY|25|97|96|120|18|16419355|16777215|2|1|Indefinido|
+TSAY|30|78|96|120|18|16419355|16777215|2|1|Indefinido|
+TXBROWSE|5|120|0|616|264|16773862|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

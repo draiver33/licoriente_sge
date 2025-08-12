@@ -1,0 +1,136 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPREPORTES}
+TABLE     :=DPREPORTES
+SELECT    :=REP_DESCRI,REP_CODIGO,REP_FECHA
+INNER     :=
+WHERE     :=
+ORDER BY  :=REP_CODIGO
+GROUP BY  :=
+TOP       :=03
+LEFT      :=00
+WIDTH     :=700
+HEIGHT    :=485
+DELETEREF :=.T.
+COLORTEXT :=0
+COLORPANE1:=15790320
+COLORPANE2:=16382457
+STYLE     :=0
+FREEZE    :=2
+
+//LIMIT     :=0
+//CENTERED  :=0
+//HEADERLINE:=0
+//APLICACION:=
+//TOPIC     :=
+//FILECHM   :=
+//LFULLSIZE :=.T.
+//GOBOTTOM  :=.T.
+//LVSCROLL  := .T.
+//LHSCROLL  :=.T. 
+//DELETEREF :=.T.
+//COLFIND   :=0      // Indica el Numero de Columna de Búsqueda,
+//TYPEFIND  :=FILTER // Indica el boton de busqueda o FIND
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+
+[BOTONES]
+
+// Ejecutar
+BTN01_BMP    :=RUN.BMP
+BTN01_ACTION :=Ejecutar("DPREPORTES",0,ALLTRIM(oCursor:REP_CODIGO))
+BTN01_WHEN   :=.T.
+BTN01_TOOLTIP:=Ejecutar Reporte
+BTN01_MESSAGE:=Ejecutar Reporte
+BTN01_TYPE   :=OPEN
+
+// Editar
+BTN04_BMP    :=xEDIT.BMP
+BTN04_ACTION :=SCRRUN("DPREPORTES",3,oCursor:REP_CODIGO)
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Modificar
+BTN04_MESSAGE:=Modificar
+BTN04_TYPE   :=OTHER
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+//Filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ir al Inicio
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Siguiente
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Anterior
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir al Final
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+// Salir
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+
+COL01_HEADER:=Descripción
+COL01_WIDTH :=420
+
+COL02_HEADER:=Código
+COL02_WIDTH :=120
+
+COL02_HEADER:=Fecha
+COL02_WIDTH :=90

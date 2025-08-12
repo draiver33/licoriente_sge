@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|839|555|15724527|0|1|1|Correo Pendientes por Enviar para: Clientes |
+TXBROWSE|5|45|0|824|163|16773862|0|2|1||
+TSAY|5|500|8|480|16|15724527|0|3|1|Proceso Detenido|
+TMETER|5|476|8|808|20|65535|0|1|1||
+TSAY|10|214|12|208|14|15724527|0|3|1|Enviados: 1 , Errores: 0|
+TMULTIGET|5|230|4|820|242|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.F.,400,.F.}

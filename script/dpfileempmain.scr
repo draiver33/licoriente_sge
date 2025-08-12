@@ -1,0 +1,492 @@
+// Programa   : DPFILEEMPMAIN
+// Fecha/Hora : 09/03/2011 01:34:40
+// Propósito  : Solicitar Diversos Archivos
+// Creado Por : Juan Navas
+// Llamado por:
+// Aplicación :
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+
+
+
+FUNC MAIN(nNumMain,cTitle,cTabla,lRun,lView,lAutoSca,cDpFileEmp)
+LOCAL cFile:=SPACE(200),oFontG,oFile,oFontB,oBtn,nOption:=1,oFont,I
+LOCAL oBrw,aData:={},oCol,cDescri:=SPACE(200),nSize:=0,aFile,oDescri,oBtnRun
+LOCAL cTable,cFileG,oRegistro,cDpFiles
+
+  nNumMain  := If(nNumMain  == nil, 0,nNumMain )
+  cTabla    := If(cTabla    == nil, "DPEXPEDIENTE",cTabla )
+  cTitle    := If(cTitle    == nil, "Archivos Adjuntos ",cTitle )
+  lRun      := If(lRun      == nil, .F.,lRun )
+  lView     := If(lView     == nil, .F.,lView )
+  lAutoSca  := If(lAutoSca  == nil, .F.,lAutoSca )
+
+  cDpFileEmp:= If(cDpFileEmp== nil,"DPFILEEMPMAIN",cDpFileEmp )
+  cTable    := IF(cDpFileEmp ="DPFILEEMPMAIN","DPFILEEMP","DPFILES")
+
+  oDp:lRun  :=lRun
+
+  IF lAutoSca .AND. !MsgYesNo("Introduzca el Documento en el Scanner"+Chr(13)+Chr(10)+ "Seleccione [Si] cuando este Listo","Selecciones Opción")
+    RETURN .F.
+  ENDIF 
+
+  
+  IF !Empty(nNumMain)
+   cTitle :="Archivos Adjuntos : "+cTitle
+  ENDIF 
+
+  DEFINE FONT oFontB NAME "Atial"  SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFont
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont
+
+  aData:=ASQL(" SELECT FIL_MAIN,FIL_DESCRI,FIL_NUMERO,0 AS CUATRO,0 AS CINCO,0 AS SEIS FROM "+cTable+;
+              " INNER JOIN "+cDpFileEmp+" ON FIL_NUMMAI=FIM_NUMERO "+;
+              " WHERE FIL_NUMMAI"+GetWhere("=",nNumMain)+;
+              " GROUP BY FIL_MAIN,FIL_DESCRI,FIL_NUMERO "+;
+              " ORDER BY FIL_NUMERO  ")
+
+  FOR I=1 TO LEN(aData)
+     aFile:=DIRECTORY(aData[I,1])
+     nSize:=IF(Empty(aFile),0,aFile[1,2])
+     nSize:=IF(Empty(aFile),0,aFile[1,2])
+     aData[I,1]:=STRTRAN(aData[I,1],"/","\")
+     aData[I,4]:=FILE(aData[I,1])
+     aData[I,5]:=nSize
+     aData[I,6]:=IF(Empty(aFile),"",DTOC(aFile[1,3])+","+aFile[1,4])
+  NEXT I
+
+  AADD(aData,{"","",0,.T.,0,""})
+
+  DEFINE DIALOG oDp:oDlgD TITLE cTitle;
+         FROM 0,0 TO 24.3+2,72+24+10
+
+  oDp:oDlgD:lHelpIcon:=.F.
+
+  //
+  // Campo : cFile  
+  // Uso   : Dirección del Archivo                   
+  //
+
+  @ 1.8,1 SAY "Nombre del Archivo ";
+          FONT oFontB SIZE 200,10
+
+  @ 3,1 SAY "Descripción" ;
+        FONT oFontB SIZE 200,10
+
+
+  @ 2.8,.5 BMPGET oFile    VAR cFile;
+                  NAME "BITMAPS\FIND.BMP";
+                  ACTION (cFileG:=cGetFile32("Fichero(*.*) |*.*|Ficheros (*.*) |*.*",;
+                         "Seleccionar Archivo (*.*)",1,cFilePath(cFile),.f.,.t.),;
+                         cFileG:=STRTRAN(cFileG,"/","/"),;
+                         IIF( !Empty( cFileG) , (oFile:VarPut(cFileG,.T.),oFile:KeyBoard(13))),NIL);
+                         SIZE 280,10;
+                         FONT oFontG;
+                  WHEN !oDp:lRun
+
+  @ 4.2,.5 GET oDescri  VAR cDescri;
+               VALID (oBtn:ForWhen(.T.),!Empty(cDescri));
+               SIZE 280,10;
+               FONT oFontG;
+               WHEN !oDp:lRun
+
+
+  @ 2.0,50 BUTTON oBtn PROMPT "Agregar ";
+           FONT oFontB SIZE 60,12;
+           WHEN FILE(ALLTRIM(cFile)) .AND. !Empty(cDescri);
+                .AND. !oDp:lRun ;
+           ACTION DPFILEADD(cFile) UPDATE
+
+  oBrw := TXBrowse():New( oDp:oDlgD )
+
+  oBrw:SetArray( aData , .f. )
+
+  oCol:=oBrw:aCols[1]
+  oCol:cHeader := "Archivo"
+  oCol:nWidth  :=330
+
+  oCol:=oBrw:aCols[2]
+  oCol:cHeader := "Descripción"
+  oCol:nWidth  :=180
+
+  oCol:=oBrw:aCols[3]
+  oCol:cHeader := "Registro"
+  oCol:nWidth  :=50
+
+  oCol:=oBrw:aCols[4]
+  oCol:cHeader := "Ok"
+  oCol:nWidth       := 25
+  oCol:AddBmpFile("BITMAPS\xCheckOn.bmp")
+  oCol:AddBmpFile("BITMAPS\xCheckOff.bmp")
+  oCol:bBmpData    := {||IIF(oBrw:aArrayData[oBrw:nArrayAt,4],1,2) }
+  oCol:nDataStyle  := oCol:DefStyle( AL_LEFT, .F.)
+
+  oCol:=oBrw:aCols[5]
+  oCol:cHeader := "Tamaño"
+  oCol:nWidth  :=80
+  oCol:nDataStrAlign:= AL_RIGHT
+  oCol:nHeadStrAlign:= AL_RIGHT
+  oCol:nFootStrAlign:= AL_RIGHT
+  oCol:bStrData     :={|nMonto|nMonto:=oBrw:aArrayData[oBrw:nArrayAt,5],;
+                               TRAN(nMonto,"99999999")}
+
+  oCol:=oBrw:aCols[6]
+  oCol:cHeader := "Revisión"
+  oCol:nWidth  :=110
+
+  oBrw:lRecordSelector := .f.
+
+  oBrw:bClrStd   := {|nAt|nAt:=oBrw:nArrayAt, { iif( oBrw:aArrayData[nAt,4], CLR_BLACK,  CLR_GRAY ),;
+                                                iif( oBrw:nArrayAt%2=0, 14737632 ,  16777215  ) } }
+
+  oBrw:bChange   := {||SETFILEEMP()}
+
+
+  oBrw:CreateFromCode()
+
+  ACTIVATE DIALOG oDp:oDlgD ON INIT ViewDatBar() CENTERED
+
+  STORE NIL TO oFile,oBtn,oBtnRun,oDescri
+
+RETURN nNumMain
+
+/*
+// Barra de Botones
+*/
+FUNCTION ViewDatBar()
+   LOCAL oCursor,oBar,oBtn
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDp:oDlgD 3D CURSOR oCursor
+
+   oBrw:Move(140,10,810,200,.T.)
+   oBrw:GoBottom(.T.)
+
+   IF !oDp:lRun
+
+      DEFINE BUTTON oBtnRun;
+             OF oBar;
+             FONT oFont;
+             NOBORDER;
+             FILENAME "BITMAPS\XNEW.BMP",NIL,"BITMAPS\XNEWG.BMP";
+             ACTION DIGINEW();
+             WHEN .T.
+
+     oBtnRun:cToolTip:="Nuevo"
+
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            FONT oFont;
+            NOBORDER;
+            FILENAME "BITMAPS\SCANNER.BMP";
+            ACTION LEESCANNER()
+
+     oBtn:cToolTip:="Leer Scanner"
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            FONT oFont;
+            NOBORDER;
+            FILENAME "BITMAPS\XDELETE.BMP",NIL,"BITMAPS\XDELETEG.BMP";
+            ACTION DELDPFILEMP();
+            WHEN !Empty(cFile) .AND. ISTABELI(cTable)
+
+     oBtn:cToolTip:="Borrar Archivo"
+
+   ENDIF
+
+   IF oDp:nVersion>=5
+  
+
+      DEFINE BUTTON oBtnRun;
+             OF oBar;
+             FONT oFont;
+             NOBORDER;
+             FILENAME "BITMAPS\XFIND.BMP",NIL,"BITMAPS\XFINDG.BMP";
+             ACTION EJECUTAR("BRWSETFIND",oBrw);
+             WHEN !Empty(cFile)
+
+     oBtnRun:cToolTip:="Realizar Búsqueda"
+
+   ENDIF
+
+
+   DEFINE BUTTON oBtnRun;
+          OF oBar;
+          FONT oFont;
+          NOBORDER;
+          FILENAME "BITMAPS\RUN.BMP",NIL,"BITMAPS\RUNG.BMP";
+          ACTION RUNFILEEMP();
+          WHEN !Empty(cFile)
+
+   oBtnRun:cToolTip:="Ejecutar Archivo"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          FONT oFont;
+          NOBORDER;
+          FILENAME "BITMAPS\PASTE.BMP",NIL,"BITMAPS\PASTEG.BMP";
+          ACTION GETFILEPASTE();
+          WHEN oDp:nVersion>=5 
+
+   oBtn:cToolTip:="Crear Archivo desde Pegar del ClipBoard"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          FONT oFont;
+          NOBORDER;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION (oDp:oDlgD:End()) CANCEL
+
+   oBtn:cToolTip:="Salir"
+
+   @ .1,88+05 SAY oRegistro PROMPT " Registro: "+CRLF+;
+                  " "+IF( Empty(nNumMain),"Nuevo",STRZERO(nNumMain,8));
+                  OF oBar BORDER SIZE 105,22+13 UPDATE
+
+   oBar:SetColor(CLR_BLACK,15724527)
+   AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+   IF lAutoSca
+     LEESCANNER()
+   ENDIF
+
+RETURN .T.
+
+FUNCTION DIGINEW()
+
+   oBrw:GoBottom(.T.)
+   oBrw:Refresh(.T.)
+   
+   DPFOCUS(oFile)
+
+RETURN NIL
+
+FUNCTION DPFILEADD(cFile)
+   LOCAL NIL,cCodSuc,lZip,lText,nSize:=0,cRev:=0
+   LOCAL nNumFil:=0,nAt
+   LOCAL oTable,aLine:={},nSize:=0,aFile:={}
+   LOCAL cWhere:=IIF(Empty(oDp:cIdMemo),"","FIM_ID"+GetWhere("=",oDp:cIdMemo))
+
+   IF !FILE(cFile)
+      MensajeErr("Archivo "+cFile+" no Existe")
+      RETURN .F.
+   ENDIF
+
+   IF Empty(nNumMain)
+
+      nNumMain:=SQLINCREMENTAL(cDpFileEmp,"FIM_NUMERO",cWhere)
+      cWhere  :=STRTRAN(cWhere,"FIM_ID","FIL_CODSUC")
+
+      IF SQLGET(cTable,"FIL_NUMMAI","FIL_NUMMAI"+GetWhere("=",nNumMain)+IF( Empty(cWhere),""," AND "+cWhere))>0
+
+        nNumMain:=SQLINCREMENTAL(cTable,"FIL_NUMMAI",cWhere)
+
+      ENDIF
+
+      oTable:=OpenTable("SELECT * FROM "+cDpFileEmp,.F.)
+      oTable:Replace("FIM_NUMERO",nNumMain)
+      oTable:Replace("FIM_IP"    ,oDp:cIpLocal)
+      oTable:Replace("FIM_ID"    ,oDp:cIdMemo )
+      oTable:Commit()
+
+   ELSE
+
+      cWhere:=STRTRAN(cWhere,"FIM_ID","FIL_CODSUC")
+
+      IF SQLGET(cDpFileEmp,"FIM_NUMERO","FIM_NUMERO"+GetWhere("=",nNumMain)+IF( Empty(cWhere),""," AND "+cWhere))=0
+ 
+         oTable:=OpenTable("SELECT * FROM "+cDpFileEmp,.F.)
+
+         oTable:AppendBlank()
+         oTable:Replace("FIM_NUMERO",nNumMain    )
+         oTable:Replace("FIM_IP"    ,oDp:cIpLocal)
+         oTable:Replace("FIM_ID"    ,oDp:cIdMemo )
+
+         oTable:Commit(NIL)
+
+      ENDIF
+
+   ENDIF
+
+   oRegistro:Refresh(.T.)
+
+   MsgRun("Almacenando "+cFile,"Por Favor espere", {||  nNumFil:=EJECUTAR("DPFILEEMPSAV",cFile,cTabla,NIL,cDescri,cTable,cCodSuc,lZip,lText,nNumMain)})
+
+   IF Empty(nNumFil)
+      RETURN .F.
+   ENDIF
+
+   AADD(aLine,{cFile,cDescri,nNumFil,.T.})
+
+   IF nOption=1
+     nAt  :=LEN(oBrw:aArrayData)
+   ELSE
+     nAt  :=oBrw:nArrayAt
+   ENDIF
+
+   aLine:=ACLONE(oBrw:aArrayData[nAt])
+   aLine[1]:=cFile
+   aLine[2]:=cDescri
+   aLine[3]:=nNumFil
+   aLine[4]:=.T.
+
+   aFile:=DIRECTORY(cFile)
+   nSize:=IF(Empty(aFile),0,aFile[1,2])
+   aLine[5]:=nSize
+   aLine[6]:=IF(Empty(aFile),"",DTOC(aFile[1,3])+","+aFile[1,4])
+  
+
+   IF nOption=1
+
+      oBrw:aArrayData[nAt]:=ACLONE(aLine)
+      AEVAL(aLine,{|a,n| aLine[n]:=CTOEMPTY(a) })
+      AADD(oBrw:aArrayData,aLine)
+      oBrw:GoBottom(.T.)
+//      oBrw:Refresh(.T.)
+
+   ENDIF
+
+   cFile:=CTOEMPTY(cFile)
+   oFile:VarPut(cFile,.T.)
+
+   cDescri:=CTOEMPTY(cDescri)
+   oDescri:VarPut(cDescri,.T.)
+   
+// ? nNumMain,"nNumMain",cWhere,nNumFil,LEN(aLine)
+
+RETURN .T.
+
+/*
+// Lectura del SCANNER
+*/
+FUNCTION LEESCANNER()
+  LOCAL cBin    :=Lower(cFilePath(GetModuleFileName( GetInstance() )))
+  LOCAL cFileS  :=LOWER(cBin+"FILESCAN\FILE"+STRTRAN(TIME(),":","")+".JPG")
+  LOCAL nType, nRes, lHide, nPaper, lClipBoard , lView 
+
+  lmkDir("filescan")
+
+
+  MsgRun("Leyendo Scanner","Por Favor espere... ",;
+          {||EJECUTAR("SCANNERGET",cFileS, nType, nRes, lHide, nPaper, lClipBoard , lView )})
+
+
+  IF FILE(cFileS) .OR. .T.
+     cFile:=PADR(cFileS,LEN(cFile))
+     oFile:VarPut(cFileS,.T.)
+  ENDIF
+
+
+RETURN NIL
+
+/*
+// Ejecutar Archivo
+*/
+FUNCTION RUNFILEEMP()
+   LOCAL cFile:=oBrw:aArrayData[oBrw:nArrayAt,1]
+   LOCAL cFileRun:=ALLTRIM(cFile),aFile:={},nSize
+
+   IF !FILE(cFileRun)
+
+      MsgRun("Recuperando Archivo "+cFileRun,"Por Favor espere... ",;
+             {|| EJECUTAR("DPFILEEMPRES",NIL,cFileRun,.T., cDpFiles) })
+
+      IF FILE(cFileRun)
+
+        aFile:=DIRECTORY(cFileRun)
+        nSize:=IF(Empty(aFile),0,aFile[1,2])
+        nSize:=IF(Empty(aFile),0,aFile[1,2])
+
+        oBrw:aArrayData[oBrw:nArrayAt,4]:=FILE(cFileRun)
+        oBrw:aArrayData[oBrw:nArrayAt,5]:=nSize
+        oBrw:aArrayData[oBrw:nArrayAt,6]:=IF(Empty(aFile),"",DTOC(aFile[1,3])+","+aFile[1,4])
+        oBrw:Refresh(.T.)
+
+      ELSE
+       
+        RETURN .F.
+
+      ENDIF
+
+   ENDIF
+
+   IF (".TXT"$UPPE(cFileRun))
+
+      WinExec(  GetWinDir()+ "\NOTEPAD.EXE "+cFileRun)
+
+   ELSE
+
+     ShellExecute( 0, "open", cFileRun)
+
+   ENDIF
+
+
+RETURN .T.
+
+FUNCTION SETFILEEMP()
+
+   cFile:=PADR(oBrw:aArrayData[oBrw:nArrayAt,1],LEN(cFile))
+   oFile:VarPut(cFile,.T.)
+
+   cDescri:=PADR(oBrw:aArrayData[oBrw:nArrayAt,2],LEN(cDescri))
+   oDescri:VarPut(cDescri,.T.)
+
+   IF ValType(oBtn)="O"
+     oBtn:ForWhen(.T.)
+   ENDIF
+
+   IF ValType(oBtnRun)="O"
+     oBtnRun:ForWhen(.T.)
+   ENDIF
+
+RETURN .T.
+
+/*
+// Borrar Archivo
+*/
+FUNCTION DELDPFILEMP()
+  LOCAL nRecord:=oBrw:aArrayData[oBrw:nArrayAt,3]
+  LOCAL lFin:=(oBrw:nArrayAt=LEN(oBrw:aArrayData))
+
+  IF !MsgNoYes("Desea Eliminar el Registro "+LSTR(nRecord),oDp:cMsgNoYes)
+    RETURN .F.
+  ENDIF
+
+  EJECUTAR("AUDITORIA","DELI",.F.,cTable,"R:"+LSTR(nRecord)+" "+oBrw:aArrayData[oBrw:nArrayAt,1])
+
+  SQLDELETE(cTable,"FIL_NUMERO"+GetWhere("=",nRecord))
+
+  ARREDUCE(oBrw:aArrayData,oBrw:nArrayAt)
+
+  oBrw:GoBottom(.T.)
+  oBrw:Refresh(.F.)
+
+RETURN .T.
+
+FUNCTION GETFILEPASTE()
+  LOCAL cFileText:=EJECUTAR("DPFILESAVTXT")
+
+  SysRefresh(.T.)
+
+  IF !Empty(cFileText)
+
+     cFile:=cFileText
+     oFile:VarPut(cFileText,.T.)
+     oFile:KeyBoard(13)
+
+//   EVAL(oFile:bValid)
+
+     oBtn:ForWhen(.T.)
+
+     SysRefresh(.T.)
+   
+  ENDIF
+
+RETURN NIL
+
+// EOF

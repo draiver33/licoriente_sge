@@ -1,0 +1,31 @@
+PRO_SITUAC	Situación	COMBOBOX	C					T						F	F	F		"Activo"	T	
+PRO_CUENTA	Cuenta por Pagar	GETBUTTON	C		EJECUTAR("DPPROVALCTA",PRO_CUENTA,oGet)	SQLGET("DPCTA","CTA_DESCRI","CTA_CODIGO"+GETWHERE("=",PRO_CUENTA))	LbxTable("DPCTA","CTA_CODIGO",PRO_CUENTA,"DPCTA.LBX")	T						F	F	F			T	
+PRO_PAIS	{oDP:XDPPAISES}	GETBUTTON	C		EJECUTAR("DPPAISSEEK",PRO_PAIS)	SeekField("DPPAISES","PAIS",PRO_PAIS,"PAIS")	ejecutar("DPPAISSEL",oForm:PRO_PAIS,oScrollGet)	T						F	F	F		oDp:cPais	T	
+PRO_ESTADO	{oDP:XDPESTADOS}	GETBUTTON	C		EJECUTAR("DPEDOSEEK",oForm:PRO_PAIS,oForm:PRO_ESTADO,oScrollGet)	SeekField("DPESTADOS","ESTADO",PRO_ESTADO,"ESTADO")	EJECUTAR("DPESTADOSEL",oForm:PRO_ESTADO,oScrollGet)	T						F	F	F		oDp:cEstado	T	
+PRO_MUNICI	{oDp:xDPMUNICIPIOS}	GETBUTTON	C		EJECUTAR("DPMUNSEEK",oForm:PRO_PAIS,oForm:PRO_ESTADO,oForm:PRO_MUNICI,oScrollGet)	SeekField("DPMUNICIPIOS","MUNICIPIO",PRO_MUNICI,"MUNICIPIO")	EJECUTAR("DPMUNICIPIOSEL",oForm:PRO_MUNICI,oScrollGet)	T						F	F	F		oDp:cMunicipio	T	
+PRO_PARROQ	{oDp:xDPPARROQUIAS}	GETBUTTON	C		EJECUTAR("DPPARSEEK",oForm:PRO_PAIS,oForm:PRO_ESTADO,oForm:PRO_MUNICI,oForm:PRO_PARROQ,oScrollGet)	SeekField("DPPARROQUIAS","PARROQUIA",PRO_PARROQ,"PARROQUIA")	EJECUTAR("DPPARROQUIASEL",oForm:PRO_PARROQ,oScrollGet)	T						F	F	F		oDp:cParroquia	T	
+PRO_DIR1	Avenida/Calle/Esquina/Carrera	GET	C					T						F	F	F			F	
+PRO_DIR2	Edificio/Residencia/Quinta/Local	GET	C					T						F	F	F			F	
+PRO_DIR3	Piso/Nivel/Apartamento/Oficina	GET	C					T						F	F	F			F	
+PRO_AREA	Código de Area (teléfonico)	GET	C					T						F	F	F			F	
+PRO_TEL1	Teléfono 1	GET	C					T	9999999					F	F	F			F	
+PRO_TEL2	Teléfono 2	GET	C					T	9999999					F	F	F			T	
+PRO_TEL3	Teléfono 3	GET	C					T	9999999					F	F	F			T	
+PRO_TEL4	Teléfono 4	GET	C					T	9999999					F	F	F			T	
+PRO_TEL5	Teléfono 5	GET	C					T	9999999					F	F	F			T	
+PRO_TEL6	Teléfono 6 (Fax)	GET	C					T	9999999					F	F	F			T	
+PRO_CELUL1	Celular 1	GET	C					T	9999-999.9999					F	F	F			T	
+PRO_CELUL2	Celular 2	GET	C					T	9999-999.9999					F	F	F			T	
+PRO_EMAIL	Correo Electrónico E-Mail	GET	C					T						F	F	F			T	
+PRO_WEB	Página Web	GET	C					T						F	F	F			T	
+PRO_CLAVE	Clave de Acceso	GET	C					T						F	F	F			T	
+PRO_CODCLA	Clasificación	GETBUTTON	C		SeekTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX",oGet)	SeekField("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"CLP_DESCRI")	LbxTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX")	T						F	F	F		oDp:cActProvee	T	
+PRO_TIPPER	Figura Tributaria	COMBOBOX	C					T						F	F	F		"Jurídica"	T	
+PRO_RESIDE	Residente	COMBOBOX	C					T						F	F	F			T	
+PRO_ZONANL	Zona Comercial	COMBOBOX	C					T						F	F	F		"Nacional"	T	
+PRO_CREFIS	Derecho a Crédito Fiscal	COMBOBOX	C					T						F	F	F			T	
+PRO_CONESP	Contribuyente especial	COMBOBOX	C					T						F	F	F		"No"	T	
+PRO_RETIVA	% Retención de IVA	GET	N					T	999.99					F	F	F			T	
+PRO_OBS1	Comentario 1	GET	C					T						F	F	F			T	
+PRO_OBS2	Comentario 2	GET	C					T						F	F	F			T	
+PRO_DIAS	Días de Plazo	GET	N					T	9999					F	F	F			T		

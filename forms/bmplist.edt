@@ -1,0 +1,10 @@
+TMDICHILD|1|17|38|454|387|16777181|0|1|1| Lista de Archivos \DPWIN32\bitmaps\*.BMP|
+TIMAGE|5|24|24|200|168|16777215|0|1|1||
+TSAY|5|8|24|200|16|16744576|65535|2|1| Imagen |
+TSAY|10|8|240|200|16|16744576|65535|2|1| Contenido |
+TXBROWSE|5|24|240|200|296|16777215|0|3|1||
+TSBUTTON|5|248|32|184|32|16777181|0|1|1| Copiar Nombre |
+TSBUTTON|10|288|32|184|32|16777181|0|1|1| Copiar Ruta+Nombre |
+FONT|'Ms Sans Serif',5.28,12,.f.,.f.,0,0,0,.f.,.f.,.f.,0,0,0,0
+FONT|'MS Sans Serif',5.72,13,.f.,.f.,0,0,400,.f.,.f.,.f.,0,1,2,1
+FONT|'CURIER',4.40,10,.f.,.f.,0,0,0,.f.,.f.,.f.,0,0,0,0

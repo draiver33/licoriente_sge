@@ -1,0 +1,182 @@
+// Programa   : DOCPRORTIXTASA
+// Fecha/Hora : 28/02/2011 21:09:30
+// Propósito  : Devuelve en un Arreglo las Diversas Tasas de IVA
+// Creado Por : Juan Navas
+// Llamado por:
+// Aplicación :
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cTipDoc,cCodigo,cNumero)
+   LOCAL nMtoRti,cNumRti,cCodSuc:=oDp:cSucursal,aTotal,nAt
+   LOCAL aData:=0,I,nNeto,nIva,nBase:=0,nDesc:=0
+
+   DEFAULT cTipDoc:="FAC",;
+           cNumero:=STRZERO(3,10),;
+           cCodigo:=STRZERO(3,10)
+
+
+   IF cTipDoc="FAC" .OR. cTipDoc="FCL"
+
+   cNumRti:=SQLGET("DPDOCPRORTI","RTI_DOCNUM",;
+                                 "RTI_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "RTI_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                 "RTI_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "RTI_NUMERO"+GetWhere("=",cNumero))
+
+ 
+   nMtoRti:=SQLGET("DPDOCPRO"   ,"DOC_NETO",;
+                                 "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "DOC_TIPDOC"+GetWhere("=","RTI"  )+" AND "+;
+                                 "DOC_NUMERO"+GetWhere("=",cNumRti)+" AND "+;
+                                 "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "DOC_TIPTRA"+GetWhere("=","D"))
+
+
+   nNeto  :=SQLGET("DPDOCPRO"   ,"DOC_NETO,DOC_BASNET,DOC_MTOIVA",;
+                                 "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                 "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+                                 "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "DOC_TIPTRA"+GetWhere("=","D"))
+
+   ENDIF
+
+   IF cTipDoc="CRE" .OR. cTipDoc="DVC"
+
+   cNumRti:=SQLGET("DPDOCPRORTI","RTI_DOCNUM",;
+                                 "RTI_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "RTI_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                 "RTI_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "RTI_NUMERO"+GetWhere("=",cNumero))
+
+ 
+   nMtoRti:=SQLGET("DPDOCPRO"   ,"DOC_NETO",;
+                                 "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "DOC_TIPDOC"+GetWhere("=","RVI"  )+" AND "+;
+                                 "DOC_NUMERO"+GetWhere("=",cNumRti)+" AND "+;
+                                 "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "DOC_TIPTRA"+GetWhere("=","D"))
+
+
+   nNeto  :=SQLGET("DPDOCPRO"   ,"DOC_NETO,DOC_BASNET,DOC_MTOIVA",;
+                                 "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                 "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                 "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+                                 "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+                                 "DOC_TIPTRA"+GetWhere("=","D"))
+
+   ENDIF
+
+
+   IF Empty(oDp:aRow)
+      MensajeErr("Documento, Tipo: "+cTipDoc+" , Código "+cCodigo+", Numero "+cNumero+" no Existe")
+      RETURN {}
+   ENDIF
+
+   nNeto:=oDp:aRow[1]
+   nIva :=oDp:aRow[3]
+   nBase:=nNeto-nIva
+
+  // nBase1:=nNeto+nIva
+/*
+? nNeto,"nNeto"
+? nIva,"nIva"
+? nBase,"nBase"
+? nBase1,"nBase1"
+*/
+   aData:=ASQL(" SELECT MOV_IVA,SUM(MOV_TOTAL), 0 AS TRES, 0 AS CUATRO, 0 AS CINCO, 0 AS SEIS,SUM(0) AS SIETE FROM DPMOVINV "+;
+                " WHERE MOV_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+                "   AND MOV_TIPDOC"+GetWhere("=",cTipDoc      )+;
+                "   AND MOV_DOCUME"+GetWhere("=",cNumero      )+;
+                "   AND MOV_CODCTA"+GetWhere("=",cCodigo      )+;
+                "   AND MOV_INVACT=1 "+;
+                "   AND MOV_APLORG"+GetWhere("=","C")+;
+                " GROUP BY MOV_IVA")
+
+   IF Empty(aData)
+
+      aData:=ASQL(" SELECT CCD_PORIVA,SUM(CCD_MONTO), 0 AS TRES, 0 AS CUATRO, 0 AS CINCO,0 AS SEIS,0 AS SIETE FROM DPDOCPROCTA "+;
+                  " WHERE CCD_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+                  "   AND CCD_TIPDOC"+GetWhere("=",cTipDoc      )+;
+                  "   AND CCD_NUMERO"+GetWhere("=",cNumero      )+;
+                  "   AND CCD_CODIGO"+GetWhere("=",cCodigo      )+;
+                  "   AND CCD_ACT=1 "+;
+                  "   AND CCD_TIPTRA"+GetWhere("=","D")+;
+                  " GROUP BY CCD_PORIVA")
+
+   ENDIF
+
+
+   //VIEWARRAY(ADATA)
+
+   FOR I=1 TO LEN(aData)
+
+       // Calcula el IVA
+       aData[I,3]:=PORCEN(aData[I,2],aData[I,1])
+       // Monto sin  IVA 
+       aData[I,6]:=aData[I,2]+aData[I,7]-aData[I,5]
+
+   NEXT I
+
+   aTotal:=ATOTALES(aData)
+   nDesc :=RATA(nBase,aTotal[2])
+
+   FOR I=1 TO LEN(aData)
+
+     aData[I,2]:=PORCEN(aData[I,2],nDesc)
+     // Calcula el IVA
+     aData[I,3]:=PORCEN(aData[I,2],aData[I,1])
+
+   NEXT I
+
+// ? nMtoRti,nIva,"nMtoRti,nIva",nDes
+
+   // Nuevamente Totaliza, aplicado los Descuentos
+   aTotal:=ATOTALES(aData)
+
+   FOR I=1 TO LEN(aData)
+
+       // Calcula la Rata entre Total de IVA con cada renglon   
+       aData[I,4]:=RATA(aData[I,3],aTotal[3]) // nMtoRti)
+
+       // Calcula la proporción de la Retención, según la RATA 
+       aData[I,5]:=PORCEN(nMtoRti,aData[I,4])
+
+   NEXT I
+
+   aTotal:=ATOTALES(aData)
+
+   // Remover Exento
+
+//? aTotal, "Total"
+
+   nAt:=ASCAN(aData,{|a,n| a[1]=0 })
+
+//?  nAt," nAt"
+   IF nAt>0
+
+//? "ingresa a nAt > 000000000000000"
+
+      aLine:=ACLONE(aData[nAt])
+      aData:=ARREDUCE(aData,nAt)
+      nAt:=LEN(aData)
+    
+//? nAt, "nAt LLLLLLLLL"
+      IF nAt>=1
+
+//? "ingresa a nAt 1111111111111"
+
+         aData[nAt,2]:=aData[nAt,2]+aLine[2]
+
+//? aData[nAt,2],"aData[nAt,2]"
+
+         //aData[nAt,2]:=aData[nAt,2]     //+aLine[2]
+
+      ENDIF
+   
+   ENDIF
+
+RETURN aData
+// EOF

@@ -1,0 +1,78 @@
+// Programa   : CAMPOS
+// Fecha/Hora : <HORA> <FECHA>
+// Propósito  : <TITULO>
+// Creado Por : DpWin32
+// Llamado por: <PROGRAMA>
+// Aplicación : Programación
+// Tabla      : <TABLA>
+
+// Valores Disponibles
+// oDpEdit Formulario Encabezado
+// oBody   Formulario del Cuerpo
+
+#INCLUDE "DPXBASE.CH"
+
+/*
+// Ejecución Antes de Editar cualquier Registro
+*/
+FUNCTION LOAD()
+  LOCAL oTable:=oBody:oTable
+
+   IF oBody:nOption=1
+      oBody:RepeatGet() // Repite los Campos del Ultimo Gets
+   ENDIF
+
+RETURN .T.
+
+/*
+// Visualiar Registro
+*/
+FUNCTION VIEW()
+   MsgAlert("Visualiar Registro")
+RETURN .T.
+
+/*
+// Ejecución Antes de Grabar el Registro
+*/
+FUNCTION PRESAVE()
+
+// oBody:oTable:Replace("CAMPO",oBody:oDpEdit:TAB_NOMBRE)
+
+RETURN .T.
+
+/*
+// Ejecuci¥n Despues de Grabar el Registro
+*/
+FUNCTION SAVE()
+
+   IF Valtype(oBody)!="O"
+      RETURN .F.
+   ENDIF
+
+   BEGIN() // Totaliza
+
+RETURN .T.
+
+/*
+// Ejecución Inicial de Carga del Documento Encabezado
+*/
+FUNCTION BEGIN()
+RETURN .T.
+
+/*
+// Previa Eliminación del Registro
+*/
+FUNCTION PREDELETE()
+RETURN .T.
+
+/*
+// Previa Eliminación del Registro
+*/
+FUNCTION POSTDELETE()
+RETURN .T.
+
+<FUNCIONES>
+
+/*
+<LISTA>
+*/

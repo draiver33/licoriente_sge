@@ -1,0 +1,442 @@
+// "NAME": "dpini"
+// "DESCRIPTION": "Carga Inicial DpWin32"
+// "CATEGORY": "Menu"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "INKEY.CH"
+
+FUNC DPINI()
+  LOCAL nAt,aOdbc
+  LOCAL cFile:="SOUNDS\adaptapro.wav"
+  LOCAL oData,oReg,cKey
+
+/*
+  cKey:="Volatile Environment"
+  oReg    := TReg32():New(HKEY_CURRENT_USER, cKey )
+  oDp:cHomeDrive := GetEnv("HOMEDRIVE")
+  oDp:cHomePath  := GetEnv("USERPROFILE")
+  oReg:Close()
+*/
+
+    oDp:aAplAuditar:={}  // Utilizado por DPTASK Auditar solo las Aplicaciones que necesita Registrar
+
+    EJECUTAR("SQLDB_UPDATECNF")
+
+    oDp:cCountry:=GETINI("DATAPRO.INI","COUNTRY","VEN")  // Pais
+    oDp:cNit    :=GETINI("DATAPRO.INI","NIT"    ,"RIF")  // Nombre de Identificación Tributaria
+
+// Variables por Pais
+    oDp:lVen :=(oDp:cCountry="VEN") // Venezuela
+    oDp:lCol :=(oDp:cCountry="COL") // Colombia
+
+// Menu y Barra de botones segun DATAPRO.INI
+    EJECUTAR("DPBOTBARNEW")
+    EJECUTAR("DPMENUNEW")
+
+// No realiza Revisión de Integridad Referencial
+    oDp:lChkIntRef :=GETINI("DATAPRO.INI","CHKINTREF")
+    oDp:lChkIntRef  :=IIF( Empty(oDp:lChkIntRef) , .F. , CTOO(oDp:lChkIntRef ,"L") )
+
+    oDp:lCheckNull :=GETINI("DATAPRO.INI","CHECKNULL")
+    oDp:lCheckNull :=IIF( Empty(oDp:lCheckNull) , .F. , CTOO(oDp:lCheckNull ,"L") )
+
+    oDp:cCodServer :=""  // Servidor Remoto Segun Empresa
+    oDp:aInsertDef :={}
+    oDp:aMapaCampos:={}
+    oDp:lEmanager  :=.F. // Lee desde EMP_EMANAGER, para almacenar en la tabla DPPANELERPEMP, el resultado de eManager
+    oDp:lLabel     :=.F. // No restaura el contenido de etiquetas SAY registrada en formulario forms\forms.edt, requiere Repinta el Contenido en Caso de @ 0,0 SAY oSay PROMPT "Texto"
+    oDp:lRunDefault:=.T. // Los formularios Asumen valores por defecto definidos en los campos.
+
+    oDp:cIpLocal   :=GETHOSTBYNAME() // Necesaria en DPDATACNF
+    oDp:aCoors     :=GetCoors(GetDesktopWindow())
+
+//    EJECUTAR("DPINIEM")       // Iniciar Variables para eManager
+
+    IF !ISDPSTD()
+      oDp:cFileSource:=""
+    ENDIF
+
+    oDp:lFin      :=.F.
+    oDp:cRunServer:=NIL
+    oDp:cNumEje   :="" // Número de Ejercicios
+    oDp:nWndTop   :=120 //90
+
+    oDp:aMeses :={"Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"} 
+
+    oDp:cScrNoTracer:="DPTRAZASQL,TTABLEINSERT,DPERRSQLINSERT"
+
+// Titulo para la funcion MsgNoYes
+    oDp:cMsgNoYes   :="Seleccione Una Opción"
+    oDp:cTableDpFile:="DPFILEEMP"
+    oDp:nMySeconds  :=(60*60)*1  // Cantidad de Segundos para realizar Reconexión de MySql
+
+// Indica si el usuario tiene datos encriptados
+    oDp:lUsEncript  :=.F.
+    oDp:lContab:=.T.
+
+// Recuperar Actualizaciones
+
+ // IF oDp:cIpConfig<>"127.0.0.1" .AND. oDp:cIpConfig<>"192.168.10.3" .AND. oDp:cIpConfig<>"192.168.6.3" .AND. oDp:cIpConfig<>"192.168.16.2"
+
+
+ // IF MsgYesNo("Desea Actualizar?")
+   MsgRun("Actualizando..","Por Favor Espere",;
+          {||EJECUTAR("ACTUALIZADOR")})
+
+ // ENDIF
+ 
+   // EJECUTAR("DPCREASTRUCT") // Deshabilitado para Pruebas de Actualizacion *EYNG*20190805*
+   // EJECUTAR("DPCONFIGCHK") // Revisa Estrctura e Integridad Referencial BD DPCONFIG // Deshabilitado para Pruebas de Actualizacion *EYNG*20190805*
+
+// Revisa si Hay Actualizaciones del Sistema
+    //EJECUTAR("DPADDPLUGIN") // CAMBIOS AQUI Programa Comentado - EYNG*13-12-2016*
+    EJECUTAR("DPLOADPICTURE")
+
+    lMkDir("temp")
+    lMkDir("user")
+
+// Valor Utilizado por TTABLE:Commit(), para asumir los valores del campos con integridad referencial
+// Caso: DPDOCCLI,DOC_CODTER,oDp:cCodTer . Este contenido asume por defecto el valor del campo en caso
+// de estar vacio. Evita rechazo SQL por Integridad Referencial
+
+    oDp:aInsertDef:={}
+
+
+// Carpeta FTP
+    oDp:cFtpDir    :="www/apwin"
+    oDp:cSysDp     :="ap"
+
+// Ingreso del Usuario, Seleccionar Empresa. Su valor es almacenado en DPSELEMPINI  
+    oData:=DATACNF("GETUSUARIO","PC")
+    oDp:lIniSelEmp:=oData:Get("lIniSelEmp" ,.F.)
+    oData:End()
+
+    oData:=DATACONFIG("POS","PC")
+
+// Objeto para calculo de Procesos Automaticos
+    EJECUTAR("DPINIERP")
+
+    IF FILE(cFile) .AND. !oData:Get("lSound",.F.)
+      oData:Set("lSound",.T.)
+      SndPlaySound( cFile,1 )
+      SysRefresh(.T.)
+      oData:Save(.T.)
+    ENDIF
+
+    oData:End()
+
+    IF !FILE(oDp:cFileDll) 
+      oDp:cFileDll:="C:\WINDOWS\SYSTEM32\CRPE32.DLL"
+    ENDIF
+ 
+    IF !FILE(oDp:cFileDll) 
+      oDp:cFileDll:="C:\WINNT\SYSTEM32\CRPE32.DLL"
+    ENDIF
+
+    IF !FILE(oDp:cFileDll) 
+      oDp:cFileDll:="C:\WINDOWS\SYSWOW64\CRPE32.DLL"
+    ENDIF
+
+    IF !FILE(oDp:cFileDll) 
+      MensajeErr("Archivo :"+oDp:cFileDll+" de Crystal Report no Existe"+CRLF+;
+                 "no será posible emitir Reportes de Crystal")
+    ENDIF
+
+//    oDp:lMySqlNativo:=.T.
+
+    oDp:aImprFiscEps:={"Epson TMU220AF","Epson PF-220","Epson PF-300"}
+    oDp:aImprFiscBem:={"Bematech MP-20 FI II","Bematech MP-2100 TH FI"}
+    oDp:aImprFiscBmc:={"BMC Spark614","BMC Camel","SAMSUNG","ACLAS PP1F3","OKIDATA ML1120","STAR HSP-7000"}
+
+    oDp:Btn_New    :="bitmaps\new.bmp"        // Incluir  (Nuevo)
+    oDp:Btn_Open   :="bitmaps\edit.bmp"       // Abrir    (Modificar)
+    oDp:Btn_Save   :="bitmaps\save.bmp"       // Grabar   (Grabar)
+    oDp:Btn_Run    :="bitmaps\run.bmp"        // Ejecutar (Grabar)
+    oDp:Btn_Close  :="bitmaps\shutdown.bmp"   // Cerrar   (Cerrar)
+    oDp:Btn_Print  :="bitmaps\xprint.bmp"     // Impresion(Imprimir)
+    oDp:Btn_Cut    :="bitmaps\cut.bmp"        // Cortar
+    oDp:Btn_Paste  :="bitmaps\paste.bmp"      // Pegar
+    oDp:Btn_UnDo   :="bitmaps\undoe.bmp"      // Deshacer
+    oDp:Btn_Copy   :="bitmaps\copy.bmp"       // Copy
+    oDp:Btn_Select :="bitmaps\select.bmp"     // Select All
+    oDp:Btn_Pack   :="bitmaps\depurar.bmp"    // Depurar
+    oDp:Btn_Compile:="bitmaps\compile.bmp"    // Compilar
+
+// Ubicacion de Carpetas
+    oDp:cPathLbx:=GETINI(oDp:cPathExe+"DATAPRO.INI","LBXPATH")  // Ubicacion de ListBox
+    oDp:cPathRep:=GETINI(oDp:cPathExe+"DATAPRO.INI","REPPATH")  // Ubicacion de Reportes
+    oDp:cPathBitMaps:=GETINI(oDp:cPathExe+"DATAPRO.INI","BMPPATH")  // Ubicacion del BitMap
+
+    oDp:cPathExp:=GETINI(oDp:cPathExe+"DATAPRO.INI","EXPPATH")  // Ubicacion para Exportar o Actualizar
+    oDp:cPathBkp:=GETINI(oDp:cPathExe+"DATAPRO.INI","BKPPATH")  // Ubicacion Clonar Carpeta
+
+
+// Parametros para Impresora LPT
+   oDp:cLptPort:=GETINI(oDp:cPathExe+"DATAPRO.INI","LPTPORT")  // Puerto para Impresion en Archivo Plano
+
+
+// Area de los Botones de Barra en ListBox 
+    oDp:nBar_nWidth:=40 //Ancho
+    oDp:nBar_nHight:=40 //Alto
+
+// Color Get en GotFocus
+    oDp:Get_nClrText:=nrgb(0,0,0) //#000000 Black
+    oDp:Get_nClrPane:=nrgb(250,253,214) //#fafdd6 Light grayish yellow
+
+// Color Say de los Campos Relacionados
+    oDp:nSayClrPaneL:=nrgb(241,249,141) //#f1f98d Very soft yellow  // Color Fondo Say de los Campos Relacionados
+    oDp:nSayClrtextL:=nrgb(242,242,242) //#f2f2f2 Very light gray   // Color Texto de Say de Campos Relacionados
+
+    //oDp:lTracerSql :=.F. // Monitorear los Comandos Actualizar de SQL se Inicia desde DATAPRO.INI
+    oDp:lRunShell  :=.T. // Asi puede Ejecutar Aplicaciones Open-Office
+    oDp:lRunLoadCnf:=.F. // Esta ejecutando Carga de la Empresa
+    oDp:nSqlBegin  :=.F. // Transacciones SQL
+    oDp:lChkSql    :=.F. // Revision de SQL
+    oDp:lRepHead   :=.T. // Titulos en los Reportes
+    oDp:lSayTable  :=.F. // Muestra en Frame el nombre de la Tabla Abierta
+    oDp:lMdiLbx    :=.F. // Indica si la Lista LBX es MDI
+    oDp:lDebug     :=IIF(GETINI(oDp:cPathExe+"DATAPRO.INI","DEBUGMODE")=".T.",.T.,.F.)  // Inicia Modo Debug
+    oDp:lDevel     :=IIF(GETINI(oDp:cPathExe+"DATAPRO.INI","DEVELOPMENT")=".T.",.T.,.F.)  // Version para Desarrollo
+
+// Colores del Menu
+    oDp:nMenuMainClrText :=nrgb(0,0,0) //#000000 Black
+    oDp:nMenuMainClrPane :=nrgb(209,234,245) //#d1eaf5 Light grayish blue
+    oDp:nMenuMainSelPane :=nrgb(235,222,167) //#ebdea7 Very soft yellow
+ 
+    oDp:nMenuItemClrText :=nrgb(0,0,0) //#000000 Black
+    oDp:nMenuItemClrPane :=nrgb(167,214,235) //#a7d6eb Very soft blue  nrgb(167,220,235) //#a7dceb //
+    oDp:nMenuItemSelPane :=nrgb(167,235,188) //#a7ebbc Very soft cyan - lime green.
+
+    oDp:cbmpAplicaciones :="bitmaps\barraaplicacion.bmp"
+    oDp:nMenuHeight      :=23
+    oDp:lMenu3D          :=.T.
+    oDp:nMenuBoxClrText  :=nrgb(0,0,0) //#000000 Black
+
+// Color del Mensaje cToolTip
+    oDp:nMsgToolClrText  :=nrgb(255,255,255) //#ffffff White 
+    oDp:nMsgToolClrPane  :=nrgb(235,222,167) //#ebdea7 Very soft yellow
+    oDp:aMenuHlp         :={}
+
+    AADD(oDp:aMenuHlp     ,{"Implementación"            ,"capitulo1.chm"       ,"main"      ,"cajains2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Inventario"                ,"capitulo2.chm"       ,"main"      ,"trabajador2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Compras "                  ,"capitulo3.chm"       ,"main"      ,"rrhh2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Ventas "                   ,"capitulo4.chm"       ,"main"      ,"rrhh2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Tesoreria "                ,"capitulo5.chm"       ,"main"      ,"rrhh2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Contabilidad "             ,"capitulo6.chm"       ,"main"      ,"rrhh2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Activos"                   ,"capitulo7.chm"       ,"main"      ,"rrhh2.bmp"})
+    //AADD(oDp:aMenuHlp   ,{"Gerencia y Estadisticas"   ,"capitulo3.chm"       ,"main"      ,"rrhh2.bmp"})
+    //AADD(oDp:aMenuHlp     ,{"Definiciones de Nómina"    ,"capitulo11.chm"      ,"main"      ,"confignm2.bmp"})
+    //AADD(oDp:aMenuHlp   ,{"Administración del Sistema","administracion.chm"  ,"main"      ,"administrar2.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Programación"              ,"dpxbase.chm"         ,"main"      ,"programa2.bmp"})
+    //AADD(oDp:aMenuHlp     ,{"Bitácora de Mejoras"       ,"dp\datapro.txt"      ,"bitacora"  ,"text.bmp"})
+    AADD(oDp:aMenuHlp     ,{"Generador de Reportes"     ,"generadorreporte.chm","dpreportes","genrep2.bmp"})
+
+// FIN MENU
+    oDp:cTipProd     :="ERP"
+    oDp:cUsuario     :="000"         // Usuario por Defecto
+    oDp:cSucursal    :=STRZERO(1,6)
+    oDp:cSucMain     :=oDp:cSucursal // Sucursal Principal
+    oDp:cAlmacen     :=STRZERO(1,3) 
+    oDp:lFechaNew    :=.F.           // No ha realizado Cambio de Fecha
+    oDp:cFormatoFecha:="99/99/9999"
+    //oDp:lPanel     :=.F.           // Panel ERP
+    oDp:lCambioFecha :=.T.           // Para control del timer de cambio de fecha
+    oDp:nDec         :=2             // Decimales a Utilizar por Defecto..
+      
+// HrbLoad("DPXBASE.HRB") // Carga Modulo DpXbase
+
+
+  oDP:tpyExe := "bin\tpuy.exe"
+  // [2]---------- Busca Modulo Inverpro y lo carga.
+  IIF(FILE("DpMngr.hrb"),HRBLOAD("DpMngr.hrb"),;
+      MsgInfo("DpManager no encontrado.","Información."))
+
+    aOdbc :=LOADDSN()
+    nAt   :=ASCAN(aODBC,{|aVal| ALLTRIM(aVal[1]) == ALLTRIM(oDp:cDsnConfig) })
+
+    IF nAt>0
+      oDp:cIpConfig :=aOdbc[nAt,6]
+    ENDIF
+
+// Titulos del Menu
+    oDp:cIdTras:="DPMENU"
+
+    oDp:nMenuInfo:=8 // Indica en que Parte del Menu, incluye los MDI Activos
+    oDp:cMenu01:=" "+MI("Macros"       ,650)+" "
+    oDp:cMenu02:=" "+MI("Aplicaciones" ,651)+".."
+    oDp:cMenu03:=" "+MI("Ficheros"     ,652)+" "
+    oDp:cMenu04:=" "+MI("Transacciones",653)+" "
+    oDp:cMenu05:=" "+MI("Informes"     ,654)+" "
+    oDp:cMenu06:=" "+MI("Procesos"     ,655)+"."
+    oDp:cMenu07:=" "+MI("Otros"        ,656)+" "
+    oDp:cMenu08:=" "+MI("Ventana"      ,657)+".."
+    oDp:cMenu09:=" "+MI("Ayuda"        ,658)+" "
+    oDp:cMenu10:=" "+MI("Salir"        ,659)+" "
+
+// nNombre de las Opciones
+    oDp:cIdTras:="DPEDIT"
+    oDp:cInc:=MI("Incluir"  ,601)
+    oDp:cMod:=MI("Modificar",603)
+    oDp:cEli:=MI("Eliminar" ,604)
+    oDp:cBus:=MI("Buscar"   ,605)
+    oDp:cLoc:=MI("Localizar",616)
+    oDp:cImp:=MI("Imprimir" ,607)
+
+    oDp:cDpMemo   :="DPMEMO"      // Nombre de la Tabla DPMEMO
+    oDp:cDpAudita :="DPAUDITOR"   // Nombre de la Tabla de Auditoria
+    oDp:cDpDataSet:="DPDATASET"   // Tabla del DataSet
+    oDp:cCal_Topic:="00M35"       // Topic/Help Calendario
+    oDp:cPrecio   :="A"
+    oDp:nPorReg   :=0             // :=oData:Get("nPorReg"       , 0           )
+
+// Valores Publicos para el Generador de Informes
+    AADD(oDp:aVarPub,{"oDp:cEmpresa"    ,"Nombre de la Empresa"})
+    AADD(oDp:aVarPub,{"oDp:cSucursal"   ,"Código de Sucursal"})
+    AADD(oDp:aVarPub,{"oDp:cAlmacen"    ,"Código de Almacen"})
+    AADD(oDp:aVarPub,{"oDp:cDocNumIni"  ,"Número Inicial Documento Compra o Venta"})
+    AADD(oDp:aVarPub,{"oDp:cDocNumFin"  ,"Número Final Documento Compra o Venta"})
+    AADD(oDp:aVarPub,{"oDp:cDocCodIni"  ,"Código Inicial Documento Cliente o Proveedor"})
+    AADD(oDp:aVarPub,{"oDp:cDocCodFin"  ,"Código Final Documento del Cliente o Proveedor"})
+    AADD(oDp:aVarPub,{"oDp:cReciboIni"  ,"Número del Recibo de Ingreso Inicial"})
+    AADD(oDp:aVarPub,{"oDp:cReciboFin"  ,"Número del Recibo de Ingreso Final"})
+    AADD(oDp:aVarPub,{"oDp:cCbtePagoIni","Número del Comprobante de Pago Inicial"})
+    AADD(oDp:aVarPub,{"oDp:cUsuario"    ,"Código de Usuario "})
+    AADD(oDp:aVarPub,{"oDp:cImpFiscal"  ,"Impresora Fiscal Seleccionada "})
+
+//Fechas
+    AADD(oDp:aVarPub,{"oDp:dFecha"      ,"Fecha del Sistema"})
+    AADD(oDp:aVarPub,{"oDp:dSmnIni"     ,"Inicio de la Semana"})
+    AADD(oDp:aVarPub,{"oDp:dSmnFin"     ,"Fin de la Semana"})
+    AADD(oDp:aVarPub,{"oDp:dQuiIni"     ,"Inicio de la Quincena"})
+    AADD(oDp:aVarPub,{"oDp:dQuiFin"     ,"Fin de la Quincena"})
+    AADD(oDp:aVarPub,{"oDp:dMesIni"     ,"Inicio del Mes"})
+    AADD(oDp:aVarPub,{"oDp:dMesFin"     ,"Fin del Mes"})
+    AADD(oDp:aVarPub,{"oDp:dBimIni"     ,"Inicio del Bimestre"})
+    AADD(oDp:aVarPub,{"oDp:dBimFin"     ,"Fin del Bimestre"})
+    AADD(oDp:aVarPub,{"oDp:dTriIni"     ,"Inicio del Trimestre"})
+    AADD(oDp:aVarPub,{"oDp:dTriFin"     ,"Fin del Trimestre"})
+    AADD(oDp:aVarPub,{"oDp:dSemIni"     ,"Inicio del Semestre"})
+    AADD(oDp:aVarPub,{"oDp:dSemFin"     ,"Fin del Semestre"})
+    AADD(oDp:aVarPub,{"oDp:dAnoIni"     ,"Inicio del Año"})
+    AADD(oDp:aVarPub,{"oDp:dAnoFin"     ,"Fin del Año"})
+    AADD(oDp:aVarPub,{"oDp:dFchInicio"  ,"Fecha de Inicio del Ejercicio"})
+    AADD(oDp:aVarPub,{"oDp:dFchCierre"  ,"Fecha de Cierre del Ejercicio"})
+
+    AADD(oDp:aVarPub,{"oDp:nVenceCli1","Intervalo #1 en Días para NO Vencidos / Clientes"})
+    AADD(oDp:aVarPub,{"oDp:nVenceCli2","Intervalo #2 en Días para Vencimiento / Clientes"})
+    AADD(oDp:aVarPub,{"oDp:nVenceCli3","Intervalo #3 en Días para Vencimiento / Clientes"})
+    AADD(oDp:aVarPub,{"oDp:nVenceCli4","Intervalo #4 en Días para Vencimiento / Clientes"})
+    AADD(oDp:aVarPub,{"oDp:nVenceCli5","Intervalo #5 en Días para Vencimiento / Clientes"})
+
+    AADD(oDp:aVarPub,{"oDp:cDir1","Dirección Línea 1"})
+    AADD(oDp:aVarPub,{"oDp:cDir2","Dirección Línea 2"})
+    AADD(oDp:aVarPub,{"oDp:cDir3","Dirección Línea 3"})
+    AADD(oDp:aVarPub,{"oDp:cDir4","Dirección Línea 4"})
+
+    AADD(oDp:aVarPub,{"oDp:cTel1","Teléfono 1"})
+    AADD(oDp:aVarPub,{"oDp:cTel2","Teléfono 2"})
+    AADD(oDp:aVarPub,{"oDp:cTel3","Teléfono 3"})
+    AADD(oDp:aVarPub,{"oDp:cTel4","Teléfono 4"})
+
+    AADD(oDp:aVarPub,{"oDp:cRif" ,"Rif"})
+    AADD(oDp:aVarPub,{"oDp:cNit" ,"Nit"})
+    AADD(oDp:aVarPub,{"oDp:cMail","Mail"})
+    AADD(oDp:aVarPub,{"oDp:cWeb ","Página Web"})
+
+//MY-SQL CON TEMPORALES 
+    oDp:lTemporal:=(oDp:cTypeBD="MYSQL")
+    oDp:lTemporal:=.F.
+    oDp:lConChk:=.F.
+
+//    oDp:aPeriodos:={"Diario","Semanal","Quincenal","Mensual","Bimestral","Trimestral","Semestral","Anual","Indefinida","Indicada"}
+//    oDp:aField_Per:={"DIA_FECHA","DIA_SEMANA","DIA_QUINCE","DIA_MES","DIA_BIMEST","DIA_TRIMES","DIA_SEMEST","DIA_ANO","DIA_EJERC"}
+
+    oDp:aPeriodos :={"Diario"   ,"Semanal"   ,"Quincenal","Mensual" ,"Bimestral" ,"Trimestral","Semestral","Anual"   ,"Ejercicio","Indefinida","Indicada"}
+    oDp:aField_Per:={"DIA_FECHA","DIA_SEMANA","DIA_QUINCE","DIA_MES","DIA_BIMEST","DIA_TRIMES","DIA_SEMEST","DIA_ANO","DIA_EJERC"}
+
+    oDp:lPryStd  :=.T. // Indica Proyectos Estandar
+    oDp:lPryAutoM:=.F. // Indica Proyectos Estandar
+
+    oDp:lDpPos02:=.F.
+
+// Configuracion de Botones de Funcion para Ejecutar Tareas y Programas *EYNG*20190805*
+    //SetKey(VK_F7 ,{||WinExec("calc")})
+    //SetKey(VK_F7 ,{||WinExec("charmap")})
+    //SetKey(VK_F7 ,{||WinExec("msinfo32")})
+    //SetKey(VK_F7 ,{||WinExec("hdwwiz.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("timedate.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("services.msc")})
+    //SetKey(VK_F7 ,{||WinExec("sysdm.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("sysdm.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("sysdm.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("sysdm.cpl")})
+    //SetKey(VK_F7 ,{||WinExec("control schedtasks")})
+    //SetKey(VK_F7 ,{||WinExec("control netconnections")})
+
+    SetKey(VK_F8 ,{||EJECUTAR("ERP_INFOMENU")})  
+    SetKey(VK_F9 ,{||EJECUTAR("DPGETVALCAM",NIL,NIL,NIL,.T.)})
+    SetKey(VK_F10,{||DPLBX("DPCLASIFICARUN.LBX")})
+    SetKey(VK_F11,{||WinExec("zMenu.bat")}) 
+    SetKey(VK_F12,{||EJECUTAR("AAA")})
+
+// Teclas Utilizadas en TGET, Metodo KeyDown
+    oDp:aKeyFK:={}
+    AADD(oDp:aKeyFK,{116,BLOQUECOD('EJECUTAR("ABREVIA_KEY")')})
+
+    oDp:lVistas:=.F. // (oDp:nVersion>=5)
+    //EJECUTAR("MYSQLTABENGINE")
+    AUDITAR("DINI")
+
+    //EJECUTAR("PRCREADCOMP")  // Recompila Procesos Automáticos
+    //Deshabilitado por EYNG
+
+    //Actualizacion Local del Sistema *EYNG*20190805*   //SE ELIMINO ESTE PROGRAMA
+   // EJECUTAR("DPAPLDIRGET")  // Recupera los Archivos Descargados y Almacenados en DPDIRAPL
+
+    EJECUTAR("DELETETDIR" )  // Borra la Carpeta TEMP
+
+    // No requiere Uso Nativo
+
+    IF !oDp:lNativo
+      MySqlCloseAll()
+
+      IF ValType(oDp:oMySqlCon)="O"
+        oDp:oMySqlCon:Close()
+      ENDIF
+
+    oDp:oMySqlCon:=NIL
+    ENDIF
+
+// Determina si este PC posee Scanner Conectado
+    oDp:lScanner:=.F.
+
+    oDp:cTipFch :="S"
+    oDp:dFchUlt :=oDp:dFecha
+
+    IF ISFIELD("DPPCLOG","PC_SCANNER")
+      oDp:lScanner:=SQLGET("DPPCLOG","PC_SCANNER","PC_NOMBRE"+GetWhere("=",oDp:cPcName))
+    ENDIF
+
+// Impresoras Remotas
+// Ejecutar Punto de Venta
+// EJECUTAR("DPPOS01")
+
+    //Puerto para Impresora Fiscal
+    oDp:cComPort:="COM01"
+
+
+
+//EJECUTAR("PLUGIN_INI")  //PlugIN Comentado *EYNG*14102017
+
+    EJECUTAR("DPFILEDIRSAV","CRYSTAL\") 
+    EJECUTAR("DPFILEDIRSAV","FORMS\") 
+
+	IF(FILE("bitmaps\xcancelh.bmp"),FRENAME("bitmaps\xcancelh.bmp","bitmaps\xcancelg.bmp"),NIL)
+    //EJECUTAR("CHKDLL64") // Revisa si el OS de 64 Bits tienes los DLLs de Crystal Report   
+    //RELEASEDATASET()
+   
+RETURN NIL
+//EOF()

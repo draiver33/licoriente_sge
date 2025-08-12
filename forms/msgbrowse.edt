@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|649|501|15591915|0|1|1|Sin Título|
+TXBROWSE|5|1|0|644|400|16772313|0|2|1||
+TBUTTON|5|402|500|62|32|||3|1|Si|
+TBUTTON|10|402|570|62|32|||3|1|No|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.T.,700,.F.}

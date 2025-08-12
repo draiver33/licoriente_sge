@@ -1,0 +1,366 @@
+// "NAME": "erp_infomenu"
+// "DESCRIPTION": "Reportes Favoritos"
+// "CATEGORY": "Menu"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.06.23"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "OUTLOOK.CH"
+
+FUNC MAIN()
+  LOCAL oFont,oFontB,oFontG
+  LOCAL cScript,cFileEdt,cFileScg,cFileBrw,cTitle
+
+  DEFINE FONT oFont  NAME GetSysFont()   SIZE 0,oDp:nFont
+  DEFINE FONT oFontB NAME GetSysFont()   SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFontG NAME GetSysFont()   SIZE 0,oDp:nFont
+
+  DEFAULT cScript :="ERP_INFOMENU",;
+          cTitle  :="Menu de Informacion y Reportes",;
+          cFileEdt:="erp_informes.edt",;
+          cFileScg:="erp_informes.scg",;
+          cFileBrw:="erp_informes.brw"
+
+    DpMdi(cTitle,"oInfMnu",cFileEdt)
+
+    SetScript(cScript)
+
+    oInfMnu:Windows(0,0,640,370)
+
+    @ 2,0 OUTLOOK oInfMnu:oOut;
+          SIZE 360,600;
+          FONT oFont;
+          OF oInfMnu:oWnd;
+          COLOR CLR_BLACK,15400703;
+          PIXEL
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Productos"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\PRODUCTO.BMP";
+             PROMPT "Listado de Productos";
+             ACTION REPORTE ("DPINV")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\PRODUCTO.BMP";
+             PROMPT "Listado de Productos DBF";
+             ACTION REPORTE ("ERP_LISINVGEN")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\PRECIOS.BMP";
+             PROMPT "Lista de Precios";
+             ACTION REPORTE ("ERP_LISPRECIO")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\LIBROINV1.BMP";
+             PROMPT "Balance de Inventarios";
+             ACTION REPORTE ("INVVALFIS")
+
+      IF oDp:cForInv="Licores"
+        DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+                BITMAP "BITMAPS\PRECIOS.BMP";
+                PROMPT "Lista de Precios Licor";
+                ACTION REPORTE ("LIC_LISPRECIO")
+
+        DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+                BITMAP "BITMAPS\PRECIOS.BMP";
+                PROMPT "Precios 'A' con SKU";
+                ACTION EJECUTAR("brw_precioslic")
+
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "BITMAPS\EXICONTAB.BMP";
+               PROMPT "Libro Mayor de Entrada";
+               ACTION REPORTE ("LIC_LIBENTRADA")
+
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "BITMAPS\EXILOGICA.BMP";
+               PROMPT "Libro Mayor de Salida";
+               ACTION REPORTE ("LIC_LIBSALIDA")
+      ENDIF
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Inventario"
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\CONTAB.INV.BMP";
+              PROMPT "Toma de Inventario";
+              ACTION REPORTE ("TOMAINVENT")
+
+      IF oDp:cForInv="Licores"
+        DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+                BITMAP "BITMAPS\EXIFISICO.BMP";
+                PROMPT "Existencia Fisica Licor";
+                ACTION REPORTE ("LIC_INVEXIFIS")
+      ENDIF
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\gym_existencia.BMP";
+              PROMPT "Existencia Fisica Totalizada";
+              ACTION REPORTE ("LIC_EXIFISTOTAL")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\exifisico.BMP";
+             PROMPT "Movimiento Detallado de Productos";
+             ACTION REPORTE ("MOVDETINV")
+
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\exifisico.bmp";
+             PROMPT "Informe de Ajustes de Inventario";
+             ACTION EJECUTAR("brw_infdocmov")
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Clientes/Vendedores"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\CLIENTE.BMP";
+             PROMPT "Master de Clientes";
+             ACTION REPORTE ("MASTERCLI")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\EDODEGANANCIAYPERDIDA.BMP";
+             PROMPT "Estado de Cuentas";
+             ACTION REPORTE ("CLIDOC")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\EDOCUENTA.BMP";
+             PROMPT "Estado de Cuenta Detallado";
+             ACTION REPORTE ("EDOCTACLI")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\VENCIMIENTOS.BMP";
+             PROMPT "Analisis de Vencimiento";
+             ACTION REPORTE ("CLIRESUVEN")
+
+      IF oDp:cForInv="Licores"
+        //DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               //BITMAP "BITMAPS\serial_salida.BMP";
+               //PROMPT "Analisis de Ventas por Vendedor";
+               //ACTION REPORTE ("LIC_ANVENXVEN")
+      ENDIF
+
+    // DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Ventas por Vendedor"
+    // DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Ventas por Clientes (Excluye Devoluciones Totales)"
+    //DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Ventas por Periodos"
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Ventas por Prod./Vend./Cli."
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\visualizarasientos.BMP";
+             PROMPT "Productos Facturados por Mes";
+             ACTION REPORTE ("PRODFACXMES")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\visualizarasientos.BMP";
+             PROMPT "Productos Facturados por Clientes";
+             ACTION REPORTE ("PRODFACXCLI")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\visualizarasientos.BMP";
+             PROMPT "Productos Facturados por Vendedor";
+             ACTION REPORTE ("PRODFACXVEN")
+
+      IF oDp:cForInv="Licores"
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "BITMAPS\visualizarasientos.BMP";
+               PROMPT "Puntos por Ventas por Vendedores";
+               ACTION REPORTE ("lic_puntosvta")
+      ENDIF
+
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "BITMAPS\vencimientos.BMP";
+               PROMPT "Ventas Cruzadas por Producto y Vendedor";
+               ACTION REPORTE ("lic_vtacrinvven")
+
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Facturación"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\saldoinicial.BMP";
+             PROMPT "Documentos con Saldos x Clientes";
+             ACTION REPORTE ("CLIDOC")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\facturavta.BMP";
+             PROMPT "Ventas con Impuestos";
+             ACTION REPORTE ("CLIFAVIMP")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\cancel2.BMP";
+             PROMPT "Documentos Anulados en CxC";
+             ACTION REPORTE ("DOCANUCXC")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\saldoinicial.BMP";
+             PROMPT "Relacion de CxC en Clientes";
+             ACTION REPORTE ("RELCXCCLI")
+
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\FACTURAVTA.BMP";
+             PROMPT "Consulta de Documentos";
+             ACTION REPORTE ("DPCONDOC")
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Despacho/Activacion"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\reportex.bmp";
+             PROMPT "Listado de Documentos con Fecha de Entrega";
+             ACTION EJECUTAR("BRW_DOCFCHENT")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\salario.BMP";
+             PROMPT "Clientes Activados";
+             ACTION REPORTE ("ERP_CLIACTZONA")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\salariog.BMP";
+             PROMPT "Clientes NO Activados";
+             ACTION REPORTE ("ERP_CLIDSAZONA")
+
+      IF oDp:cForInv="Licores"
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "bitmaps\abastecimiento.bmp";
+               PROMPT "Reporte de Pre-Despacho";
+               ACTION REPORTE ("LIC_GUIAPREDES")
+      ENDIF
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "&Cobranzas"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\comisiondeventa.bmp";
+             PROMPT "Comisiones por Cobranza";
+             ACTION REPORTE ("ERP_COMXCOB")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\recibirdinero.bmp";
+             PROMPT "Recibos por Clientes o Cobrador";
+             ACTION REPORTE ("RECXCLICOB")
+
+      IF oDp:cForInv="Licores"
+        DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+               BITMAP "bitmaps\depreciacionver.bmp";
+               PROMPT "Relacion de Recibos y Abonos";
+               ACTION REPORTE ("LIC_RELRECDOC")
+      ENDIF
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "Valorizacion"
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\valorescomparativosdef.BMP";
+              PROMPT "Inventario Valorizado x Precios Venta";
+              ACTION REPORTE ("ERP_INVVALXPRE")
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\valorescomparativosdef.BMP";
+              PROMPT "Inventario Valorizado x Costo";
+              ACTION REPORTE ("ERP_INVVALXMER")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "BITMAPS\visualizarasientos.BMP";
+             PROMPT "Margen de Ganancia x Costo de Mercado";
+             ACTION REPORTE ("ERP_MARGENVTA")
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "Mayor y Detal"
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\resumenxconceptog.bmp";
+             PROMPT "Productos Facturados por Local";
+             ACTION EJECUTAR("brw_vtafacdetal")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\listado_de_movinv.bmp";
+             PROMPT "Existencia Fisica del Mayor y Detal";
+             ACTION EJECUTAR("brw_exifislocal")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\comercializacion.bmp";
+             PROMPT "Ventas Sevadu";
+             ACTION EJECUTAR("brw_sevadu1")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\comercializacion.bmp";
+             PROMPT "Existencia Sevadu";
+             ACTION EJECUTAR("brw_sevadu2")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\comercializacion.bmp";
+             PROMPT "Cartera Sevadu";
+             ACTION EJECUTAR("brw_sevadu3")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\resumpagos.bmp";
+             PROMPT "Resumen de Ventas por Ingresos";
+             ACTION EJECUTAR("brw_resclivta")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\precioenbrowse.bmp";
+             PROMPT "Lista de Precios Mayor y Detal";
+             ACTION EJECUTAR("brw_lisprelocal")
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "Estadísticas"
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\proyectos.BMP";
+              PROMPT "Productos Mas Vendidos";
+              ACTION REPORTE ("prodtopvta")
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\proyectos.BMP";
+              PROMPT "Productos x Proveedores";
+              ACTION REPORTE ("prodtoppro")
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\proyectos.BMP";
+              PROMPT "Productos x Marcas";
+              ACTION REPORTE ("prodtopmar")
+
+      DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+              BITMAP "BITMAPS\proyectos.BMP";
+              PROMPT "Productos Relacion 80/20";
+              ACTION REPORTE ("prodpareto")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\precioenbrowse.bmp";
+             PROMPT "Actualizar Tasas en Documentos de CxC";
+             ACTION EJECUTAR("updocvalcam")
+
+
+    DEFINE GROUP OF OUTLOOK oInfMnu:oOut PROMPT "Compras y Gastos"
+
+      IF oDp:cForInv="Licores"
+        DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+                BITMAP "BITMAPS\proyectos.BMP";
+                PROMPT "Productos x Proveedores";
+                ACTION REPORTE ("prodtoppro")
+
+        DEFINE  BITMAP OF OUTLOOK oInfMnu:oOut;
+                BITMAP "BITMAPS\proyectos.BMP";
+                PROMPT "Entradas de Licores";
+                ACTION REPORTE ("lic_inventfis")
+      ENDIF
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\recibo.bmp";
+             PROMPT "Movimiento de Cta Auxiliares";
+             ACTION REPORTE ("MOVCTAAUX")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\recibo.bmp";
+             PROMPT "Relacion de CxP por Tipo de Documento";
+             ACTION REPORTE ("relcxptipdoc")
+
+      DEFINE BITMAP OF OUTLOOK oInfMnu:oOut;
+             BITMAP "bitmaps\lretenciones.bmp";
+             PROMPT "Relacion de Percepcion de IGTF ";
+             ACTION REPORTE ("cliigtf")
+
+RETURN .T.
+//EOF()

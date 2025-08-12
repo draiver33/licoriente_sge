@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|466|411|15724527||1|1|Opciones en los Campos [Modificar]|
+TGROUP|5|40|0|448|58|15724527|0|2|1|Tabla :  [ DPPROVEEDORPROG ]|
+TSAY|5|56|8|432|30|8355711|16777215|3|1|Programación de Compromisos|
+TXBROWSE|5|104|0|445|243|15004145|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

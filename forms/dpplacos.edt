@@ -1,0 +1,11 @@
+TMDICHILD|1|0|0|572|433|15724527||1|1|Planificación de Centro de Costos [Modificar]|
+TGROUP|5|41|2|547|46|15724527|0|2|1|Cuenta [ 6.1.01.10 ]|
+TSAY|5|64|12|472|20|15724527|8421504|3|1|SUELDOS DIRECTORES|
+TSAY|10|342|388|64|18|15724527|0|2|1|Total % :|
+TSAY|15|342|468|52|18|15724527|8421504|4|1|0.00|
+TXBROWSE|5|90|0|551|250|16777215|0|5|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-12,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

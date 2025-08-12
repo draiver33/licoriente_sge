@@ -1,0 +1,11 @@
+ENT_SITUAC	Situacion del Cliente	COMBOBOX	C		SeekTable("DPMEMO","MEM_NUMERO",ENT_NUMMEM,"DPMEMO.LBX",oGet)		LbxTable("DPMEMO","MEM_NUMERO",ENT_NUMMEM,"DPMEMO.LBX")	T						F	F	F			
+ENT_ULTPER	Técnico que presta Servicios	GET	C				XCalendar(oGet)	T						F	F	F			
+ENT_CALTEC	Calidad Personal Técnico	COMBOBOX	C					T						F	F	F			
+ENT_CALRES	Calidad en Tiempo de Respuesta	COMBOBOX	C					T						F	F	F			
+ENT_CALVEN	Calidad Personal de Ventas	COMBOBOX	C					T						F	F	F			
+ENT_CONTRA	Interesado en Poliza de Servicios	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						F	F	F			
+ENT_CURSOS	Interesado en Cursos Académicos	COMBOBOX	C		SeekTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX",oGet)		LbxTable("DPPERSONAL","PER_CODIGO",ENT_CODTRA,"DPPERSONAL.LBX")	T						F	F	F			
+ENT_FRANC	Usa el Producto	COMBOBOX	C				XCalendar(oGet)	T						T	F	F		"N"	
+ENT_CALPRO	Sastifaccion del Producto	COMBOBOX	C					T						F	F	F			
+ENT_CALSER	Sastifaccion del Servicio	COMBOBOX	C					T						F	F	F			
+ENT_BASEDA	Base de Datos	COMBOBOX	C					T						F	F	F				

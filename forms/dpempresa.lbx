@@ -1,0 +1,181 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :=Definición de {oDp:DPEMPRESA}
+TABLE     :=DPEMPRESA
+SELECT    :=EMP_CODIGO,EMP_NOMBRE,EMP_FECHAI,EMP_FECHAF,EMP_DSN,EMP_TIPFCH,EMP_FCHULT,EMP_RIF   
+WHERE     :=
+ORDER BY  :=EMP_CODIGO
+GROUP BY  :=
+WIDTH :=1096
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=16382457
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPEMPRESA",1,IIF(oCursor:Eof(),NIL,oCursor:EMP_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPEMPRESA",2,IIF(oCursor:Eof(),NIL,oCursor:EMP_CODIGO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPEMPRESA",3,oCursor:EMP_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Seleccionar
+BTN05_BMP    :=xunlock.BMP
+BTN05_ACTION :=EJECUTAR("DPUSUXEMP",oCursor:EMP_CODIGO,oCursor:EMP_NOMBRE,"DPEMPRESA","Usuarios por Empresa")
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Usuarios Autorizados
+BTN05_MESSAGE:=Usuarios Autorizados
+BTN05_TYPE   :=OTHER  
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=RUN.BMP
+BTN07_ACTION :=EJECUTAR("MYSQLDSN",oCursor:EMP_DSN,.T.)
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Crear DSN para la Base de Datos
+BTN07_MESSAGE:=Crear DSN para la Base de Datos
+BTN07_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=Reporte("DPEMPRESA")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+
+// Adjuntar Archivos
+BTN09_BMP    :=adjuntar.BMP
+BTN09_ACTION :=EJECUTAR("EMPRESAADJ",oCursor:EMP_CODIGO)
+BTN09_WHEN   :=oDp:nVersion>=5
+BTN09_TOOLTIP:=Adjuntar Archivos
+BTN09_MESSAGE:=Adjuntar Archivos
+BTN09_TYPE   :=OTHER
+
+// Adjuntar Archivos
+BTN10_BMP    :=trabajador.BMP
+BTN10_ACTION :=EJECUTAR("DPEMPRESAPER",oCursor:EMP_CODIGO)
+BTN10_WHEN   :=oDp:nVersion>=5.1
+BTN10_TOOLTIP:=Personal de la Empresa
+BTN10_MESSAGE:=Personal de la Empresa
+BTN10_TYPE   :=OTHER
+
+// Adjuntar Archivos
+BTN11_BMP    :=emanager.BMP
+//BTN11_ACTION :=EJECUTAR("EMANAGER",oCursor:EMP_CODIGO,NIL,.T.)
+BTN11_ACTION :=EJECUTAR("DPEMMENU",oCursor:EMP_CODIGO)
+BTN11_WHEN   :=oDp:nVersion>=5.1
+BTN11_TOOLTIP:=Afiliar eManager
+BTN11_MESSAGE:=Afiliar eManager
+BTN11_TYPE   :=OTHER
+
+//filtro
+BTN12_BMP    :=FILTRAR.BMP
+BTN12_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Filtrar Registros
+BTN12_MESSAGE:=Filtrar Registros
+BTN12_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN13_BMP    :=xTOP.BMP
+BTN13_ACTION :=oBrw:GoTop()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Primer Registro
+BTN13_TYPE   :=TOP
+
+// Avance de Pagina
+BTN14_BMP    :=xSIG.BMP
+BTN14_ACTION :=oBrw:PageDown()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Siguiente
+BTN14_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN15_BMP    :=xANT.BMP
+BTN15_ACTION :=oBrw:PageUp()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Anterior 
+BTN15_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xFIN.BMP
+BTN16_ACTION :=oBrw:GoBottom()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Ultimo Registro
+BTN16_TYPE   :=BOTTOM
+
+//
+BTN17_BMP    :=xSALIR.BMP
+BTN17_ACTION :=oWnd:End()
+BTN17_WHEN   :=.T.
+BTN17_TOOLTIP:=Cerrar
+BTN17_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Número
+COL02_HEADER:=Nombre
+COL02_WIDTH :=400
+COL03_HEADER:=Inicio
+COL04_HEADER:=Fin
+COL05_HEADER:=DSN de Datos
+COL05_WIDTH :=150
+COL06_HEADER:=Tipo/Fecha
+COL06_WIDTH :=80
+COL07_HEADER:=Ult/Fecha
+COL07_WIDTH :=80
+COL08_HEADER:=RIF
+COL08_WIDTH :=85

@@ -1,0 +1,722 @@
+// "NAME": "dpclientes"
+// "DESCRIPTION": "Edición del Formulario de DPCLIENTES"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["aplvta"]
+// "DATA": ["DPCLIENTES"]
+// "VERSION": "2023.01.23"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNC MAIN(nOption,cCodigo,oDb)
+  LOCAL oBtn,oTable,oGet,oFont,oFontB,oFontG
+  LOCAL cSql,cFile,cExcluye:=""
+  LOCAL nClrText
+  LOCAL oBrw,cSqlCuerpo,oCuerpo,oCol,oCursorC,bInit
+  LOCAL cTitle:="Clientes"
+
+  LOCAL oDp:lClienteMnu:=.F.  // Deshabilitado el Menu de Opciones al Finalizar *EYNG*01062017
+
+  cExcluye:="CLI_CODIGO, CLI_NOMBRE, CLI_RIF"
+
+  DEFAULT cCodigo:="", nOption:=0, oDp:DPCLICLA:=COUNT("DPCLICLA")
+
+  DEFAULT oDb:=GETDBSERVER()
+
+  oDp:lDpxBase:=.T.
+
+  IF EMPTY(oDp:DPCLICLA)
+     EJECUTAR("DPDATACREA")
+  ENDIF
+
+  DEFAULT oDp:lRifCli:=.F.
+
+  IF EMPTY(oDp:cModeVideo)
+    DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+    DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFont
+  ELSE
+    DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+    DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFont
+  ENDIF
+
+  nClrText:=10485760 // Color del texto
+
+  cTitle   :=" {oDp:DPCLIENTES}"
+
+  cSql  :="SELECT * FROM DPCLIENTES WHERE "+IIF(Empty(cCodigo)," 1=0 ",;
+          "CLI_CODIGO"+GetWhere("=",cCodigo))
+
+  oTable:=OpenTable(cSql,!Empty(cCodigo),oDb)
+
+  cTitle   :=cTitle+ oTable:CLI_CODIGO
+//oTable:Browse()
+
+  oTable:cPrimary:="CLI_CODIGO"                        // Clave de Validación de Registro
+
+  oCLIENTES:=DPEDIT():New(cTitle,"DPCLIENTES"+oDp:cModeVideo+".edt","oCLIENTES" , .F. )
+
+  oCLIENTES:lDlg    :=.T.                              // Formulario Sin Dialog
+  oCLIENTES:nMode   :=1                                // Formulario Tipo de Documento
+  oCLIENTES:nOption :=nOption
+  oCLIENTES:nOpcIni :=nOption
+  oCLIENTES:cPersona:=""
+  oCLIENTES:cMemoRif:=""
+  oCLIENTES:nRetIva := 0                               // % Retención de IVA
+  oClientes:lValRif :=.T.
+  oCLIENTES:oScroll :=NIL
+
+  IF (nOption=3 .OR. nOption=1) .AND. !Empty(cCodigo)
+    oCLIENTES:cScope:="CLI_CODIGO"+GetWhere("=",cCodigo)
+  ENDIF
+
+  oCLIENTES:SetTable( oTable , .F. )                  // Asocia la tabla <cTabla> con el formulario oCLIENTES
+  oCLIENTES:SetScript()                               // Asigna Funciones DpXbase como Metodos de oCLIENTES
+  oCLIENTES:SetDefault()                              // Asume valores standar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+  oCLIENTES:SetMemo("CLI_NUMMEM")                     // Campo para el Valor Memo
+
+  oCLIENTES:SetAdjuntos("CLI_FILMAI")                 // Vinculo con DPFILEEMP
+
+
+  //Parametros por defecto cuando se edita el cliente
+  oCLIENTES:cSituacion:=""
+
+  oCLIENTES:CLI_RIF:=STRTRAN(oCLIENTES:CLI_RIF,"-","")
+  oCLIENTES:SetBmp("CLI_FILBMP" )                     // Asignación de Imagen
+
+  IF !oDp:cIdApl$"93"
+    oCLIENTES:OpcButtons("Buscar Cliente por Nombre, Teléfono y correo","XFINDPRG.BMP"   ,[oCLIENTES:BUSCARXNOMBRE()],[oCLIENTES:nOption=0 .OR. oCLIENTES:nOption=4])
+    oCLIENTES:OpcButtons("Personal del Cliente","XPERSONAL.BMP"   ,[EJECUTAR("DPCLIENTESPER",oCLIENTES:CLI_CODIGO)])
+    oCLIENTES:OpcButtons("Expedientes"         ,"XEXPEDIENTE.BMP" ,[oCLIENTES:EXPEDIENTES()])
+    oCLIENTES:OpcButtons("Entrevistas"         ,"XENTREVISTA.BMP" ,[oCLIENTES:ENTREVISTA()])
+    oCLIENTES:OpcButtons("Asociados  "         ,"COMPONENTE.BMP"  ,[EJECUTAR("DPCLIASOC"   ,oCLIENTES:CLI_CODIGO)])
+    oCLIENTES:OpcButtons("Definir Facturación Periódica","FACTURAPER.BMP",[oCLIENTES:FACTURAPER()])
+  ENDIF
+
+  oCLIENTES:OpcButtons("Cuentas Contables"   ,"CONTABILIDAD.BMP",[EJECUTAR("DPCLIENTECTA",oCLIENTES:CLI_CODIGO)])
+  oCLIENTES:OpcButtons("Menú de Opciones"         ,"MENU.BMP"          ,[EJECUTAR("DPCLIENTESMNU",oCLIENTES:CLI_CODIGO)])
+  oCLIENTES:OpcButtons("Registrar Cheque Devuelto","chequedevuelto.bmp",[EJECUTAR("ERP_CHQDEVCLI"  ,oCLIENTES:CLI_CODIGO)])
+
+  oCLIENTES:OpcButtons("Correspondencia en HTML","HTML.bmp",[EJECUTAR("BRCLIEMAIL",NIL,oCLIENTES:CLI_CODIGO)])
+
+
+  oCLIENTES:OpcButtons("Consultar en Seniat" ,"RETIVA.BMP"     ,;
+  [SHELLEXECUTE(oDp:oFrameDp:hWND,"open","http://contribuyente.seniat.gob.ve/BuscaRif/BuscaRif.jsp")])
+
+//  [SHELLEXECUTE(oDp:oFrameDp:hWND,"open","http://www.seniat.gov.ve/BuscaRif/BuscaRif.jsp?p_rif="+ALLTRIM(STRTRAN(oCLIENTES:CLI_RIF,"-","")))])
+/*
+  oCLIENTES:OpcButtons("Consultar RIF en www.seniat.gob.ve"   ,"RETIVA.BMP"     ,;
+            [EJECUTAR("VIEWRIFSENIAT",oCLIENTES:CLI_RIF,"DPCLIENTES",oCLIENTES:CLI_FILMAI)])
+*/
+
+  oCLIENTES:cList:="DPCLIENTES.BRW"                  // Visualizar Clientes
+  oCLIENTES:cView:="DPCLIENTESCON()"                   // Programa Consulta
+
+//Tablas Relacionadas con los Controles del Formulario
+
+  oCLIENTES:CreateWindow()
+
+// Presenta la Ventana
+// Opciones del Formulario
+
+  // Campo : CLI_CODIGO
+  // Uso   : Código
+  @ 3.0, 1.0 GET oCLIENTES:oCLI_CODIGO  VAR oCLIENTES:CLI_CODIGO PICTURE "@!";
+                  VALID CERO(oCLIENTES:CLI_CODIGO) ;
+                   .AND. oCLIENTES:ValUnique(oCLIENTES:CLI_CODIGO);
+                   .AND. !VACIO(oCLIENTES:CLI_CODIGO,NIL);
+                   .AND. oCLIENTES:ValCodigo(oCLIENTES:CLI_CODIGO);
+             WHEN (AccessField("DPCLIENTES","CLI_CODIGO",oCLIENTES:nOption);
+                  .AND. oCLIENTES:nOption!=0 .AND. (!oDp:lRifCli .OR. oCLIENTES:CLI_RESIDE="N"));
+             FONT oFontG
+
+    oCLIENTES:oCLI_CODIGO:cMsg    :="Código"
+    oCLIENTES:oCLI_CODIGO:cToolTip:="Código"
+
+  @ 0,0 SAY "Código" PIXEL;
+        SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+  // Campo : CLI_RIF
+  // Uso   : Número de Rif.
+  //         PICTURE "!-99999999-9";
+  // Se quito validacion unica para promarca
+
+  @ 6.6, 1.0 GET oCLIENTES:oCLI_RIF VAR oCLIENTES:CLI_RIF PICTURE "@!";
+             VALID !Empty(oCLIENTES:CLI_RIF)  ;
+                   .AND. oCLIENTES:VAL_RIF();
+             WHEN (AccessField("DPCLIENTES","CLI_RIF",oCLIENTES:nOption) .AND. oCLIENTES:nOption!=0);
+                   .AND. !oCLIENTES:CLI_CODIGO=STRZERO(0,10) .AND. !oCLIENTES:CLI_RESIDE="N"
+
+    oCLIENTES:oCLI_RIF   :cMsg    :="Número de Rif."
+    oCLIENTES:oCLI_RIF   :cToolTip:="Número de Rif."
+
+  @ oCLIENTES:oCLI_RIF:nTop-08,oCLIENTES:oCLI_RIF   :nLeft SAY "R.I.F." PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+  oCLIENTES:oCLI_RIF:bkeyDown:={|nkey| IIF(nkey=13, oCLIENTES:CLIFINDCED(),NIL )}
+
+
+
+  // Campo : CLI_NOMBRE
+  // Uso   : Nombre         // se quito  .AND. oCLIENTES:VAL_NOMBRE()
+  @ 4.8, 1.0 GET oCLIENTES:oCLI_NOMBRE  VAR oCLIENTES:CLI_NOMBRE ;
+             VALID  !VACIO(oCLIENTES:CLI_NOMBRE,NIL);
+             WHEN (AccessField("DPCLIENTES","CLI_NOMBRE",oCLIENTES:nOption) .AND. oCLIENTES:nOption!=0);
+             FONT oFontG PICTURE "@!"
+
+    oCLIENTES:oCLI_NOMBRE:cMsg    :="Nombre"
+    oCLIENTES:oCLI_NOMBRE:cToolTip:="Nombre"
+
+  @ oCLIENTES:oCLI_NOMBRE:nTop-08,oCLIENTES:oCLI_NOMBRE:nLeft SAY "Nombre" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+
+  @ 30,1  BUTTON oCLIENTES:oBtnRif PROMPT " > " PIXEL;
+                                   ACTION oCLIENTES:VALRIF() CANCEL;
+                                   WHEN !Empty(oCLIENTES:CLI_RIF);
+                                   .AND. !(oCLIENTES:CLI_CODIGO=STRZERO(0,10))
+
+
+
+    oCLIENTES:oBtnRif:cMsg    :="Validar RIF"
+    oCLIENTES:oBtnRif:cToolTip:="Validar RIF"
+
+  oCLIENTES:oScroll:=oCLIENTES:SCROLLGET("DPCLIENTES","DPCLIENTES.SCG",cExcluye,,,,0)
+
+  IF oCLIENTES:IsDef("oScroll")
+    oCLIENTES:oScroll:SetEdit(.F.)
+  ENDIF
+
+  IF EMPTY(oDp:cModeVideo)
+    oClientes:oScroll:SetColSize(220,250,240)
+  ELSE
+    oClientes:oScroll:SetColSize(250,365,240)
+  ENDIF
+
+  oClientes:oScroll:SetColorHead(CLR_BLACK ,6220027,oFont)
+
+  oClientes:oScroll:SetColor(14612478,CLR_GREEN,1,13104638,oFontB)
+  oClientes:oScroll:SetColor(14612478,0,2,13104638,oFont)
+  oClientes:oScroll:SetColor(14612478,0,3,13104638,oFontB)
+
+  @ 2,50 CHECKBOX oDp:lClienteMnu PROMPT ANSITOOEM("Menú al Finalizar");
+         ON CHANGE EJECUTAR("SETMENUFICHA","lClienteMnu",oDp:lClienteMnu)
+
+  bInit:=IF(oCLIENTES:nOption<>0,{||oCLIENTES:INICIO(),oCLIENTES:LOAD(oCLIENTES:nOption)},{||oCLIENTES:INICIO()})
+
+  oCLIENTES:oFocus:=IIF(!oDp:lRifCli,oCLIENTES:oCLI_RIF,oCLIENTES:oCLI_CODIGO)
+  oCLIENTES:Activate(bInit)
+
+RETURN oCLIENTES
+
+FUNCTION INICIO()
+  oCLIENTES:oDlg:oBar:SetColor(CLR_WHITE,oDp:nGris)
+  AEVAL(oCLIENTES:oDlg:oBar:aControls,{|oBtn|oBtn:SetColor(CLR_WHITE,oDp:nGris)})
+
+RETURN .T.
+
+// Expedientes
+FUNCTION EXPEDIENTES()
+  LOCAL cTitle:=ALLTRIM(GetFromVar("{oDp:DPEXPEDIENTE}"))+" del "+;
+                GetFromVar("{oDp:XDPCLIENTES}")+" ["+oCLIENTES:CLI_CODIGO+" "+ALLTRIM(oCLIENTES:CLI_NOMBRE)+"]"
+  LOCAL cWhere,oLbx
+
+  cWhere:="EXP_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+          "EXP_TABLA" +GetWhere("=","DPCLIENTES" )+" AND "+;
+          "EXP_CODMAE"+GetWhere("=",oCLIENTES:CLI_CODIGO)+" AND EXP_ACT=1"
+
+
+  oDp:aCargo:={oDp:cSucursal,oCLIENTES:CLI_CODIGO,"DPCLIENTES","",""}
+
+  oLbx:=DPLBX("DPEXPEDIENTES.LBX",cTitle,cWhere)
+
+  oLbx:aCargo:=oDp:aCargo
+
+RETURN .T.
+
+// Carga de los Datos
+FUNCTION LOAD()
+
+  IF oCLIENTES:nOption=0 // Incluir en caso de ser Incremental
+    oCLIENTES:SetEdit(.F.) // Inactiva la Edicion
+  ELSE
+    oCLIENTES:SetEdit(.T.) // Activa la Edicion
+  ENDIF
+
+  IF oCLIENTES:nOption=1 // Incluir en caso de ser Incremental
+
+     oCLIENTES:CLI_FECHA:=oDp:dFecha
+     oCLIENTES:CLI_LISTA:=oDp:cPrecio
+
+    IF !oDp:lRifCli
+       oCLIENTES:CLI_CODIGO:=oCLIENTES:Incremental("CLI_CODIGO",.T.)
+       oCLIENTES:oFocus    :=oCLIENTES:oCLI_CODIGO
+    ELSE
+       oCLIENTES:oCLI_CODIGO:VARPUT(CTOEMPTY(oCLIENTES:CLI_CODIGO),.T.)
+       oCLIENTES:oFocus     :=oCLIENTES:oCLI_RIF
+    ENDIF
+
+    oCLIENTES:aScrollGets[1]:PUT("CLI_SITUAC","A"           ,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_PAIS"  ,oDp:cPais     ,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_ESTADO",oDp:cEstado   ,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_MUNICI",oDp:cMunicipio,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_PARROQ",oDp:cParroquia,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_TERCER","N"           ,2)
+    oCLIENTES:aScrollGets[1]:PUT("CLI_LISTA",oDp:cPrecio    ,2)
+
+    DPFOCUS(oCLIENTES:oFocus)
+
+  ENDIF
+
+  oCLIENTES:CLI_RIF:=STRTRAN(oCLIENTES:CLI_RIF,"-","")
+
+  IF oCLIENTES:IsDef("oScroll")
+    oCLIENTES:oScroll:SetEdit(oCLIENTES:nOption=1.OR.oCLIENTES:nOption=3)
+  ENDIF
+
+  oCLIENTES:cCodCli:=oCLIENTES:CLI_CODIGO
+
+  IF oCLIENTES:nOption=3
+    oCLIENTES:oCLI_RIF:KeyBoard(13)
+    oCLIENTES:cSituacion:=oCLIENTES:CLI_SITUAC
+  ENDIF
+
+RETURN .T.
+
+FUNCTION DEFECTO()
+  LOCAL cSituacion
+
+  //Registrar parametros originales
+  IF oCLIENTES:nOption=3
+    cSituacion:=oCLIENTES:cSituacion
+  ENDIF
+
+  IF oDp:cUsuario="000" .OR. oDp:cUsuario="001" .OR. oDp:cUsuario="002" .OR. oDp:cUsuario="003" .OR. oDp:cUsuario="004"
+    cSituacion:=oCLIENTES:CLI_SITUAC
+  ENDIF
+
+  SQLUPDATE("DPCLIENTES","CLI_SITUAC",cSituacion,"CLI_CODIGO"+GetWhere("=",oCLIENTES:cCodCli))
+
+
+// MODIFICACION PARA COLOCAR EN SITUACION ACTIVO A TODOS LOS CLIENTES CON "ACTIVO"
+  //IF oCLIENTES:CLI_SITUAC="A" .OR. oCLIENTES:CLI_SITUAC="Activo" 
+    //? "SE ACTUALIZA EL CLIENTE EN SITUACION ACTIVO"
+  //ENDIF
+
+RETURN .T.
+
+
+// Ejecuta Cancelar
+FUNCTION CANCEL()
+RETURN .T.
+
+// Ejecución PreGrabar
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.,cMemo:="",I,uValue,cDir:="",cTel:="",cRIF:="",cIni:="",cFile:=""
+  LOCAL aCampos:={"CLI_NOMBRE","CLI_RIF"}
+  LOCAL aNombre:={"Nombre"    ,"R.I.F."}
+
+  lResp:=oCLIENTES:ValUnique(oCLIENTES:CLI_CODIGO)
+
+  IF !lResp
+    oCLIENTES:oCLI_CODIGO:MsgErr("Registro "+CTOO(oCLIENTES:CLI_CODIGO),"Ya Existe")
+    RETURN .F.
+  ENDIF
+
+  IF Empty(oCLIENTES:CLI_LISTA)
+    oCLIENTES:CLI_LISTA:=oDp:cPrecio
+  ENDIF
+
+  IF oCLIENTES:nOption=1 .AND. !(oCLIENTES:CLI_CODIGO=STRZERO(0,10)) .AND. SQLGET("DPCLIENTES","CLI_RIF","CLI_RIF"+GetWhere("=",oCLIENTES:CLI_RIF))== oCLIENTES:CLI_RIF
+    //oCLIENTES:oCLI_CODIGO:MsgErr("Registro: "+oCLIENTES:CLI_RIF," Ya Existe")
+    //RETURN .F.
+  ENDIF
+
+  oCLIENTES:CLI_RIF:=UPPER(oCLIENTES:CLI_RIF)
+  cRif:=oCLIENTES:CLI_RIF
+  cRif:=STRTRAN(cRif,"-","")                      // Quita los guiones
+
+// Es Cedula
+  IF ISDIGIT(cRif)
+     cRif:=STRZERO(VAL(cRif),8)
+  ELSE
+
+    IF LEN(ALLTRIM(cRif)) < 9 .AND. !(oCLIENTES:CLI_CODIGO=STRZERO(0,10))
+      oCLIENTES:oCLI_RIF:MsgErr("RIF Incorrecto -> Longitud mayor a 9 ")
+      RETURN .F.
+    ENDIF
+
+    IF !LEFT(cRif,1)$"JVGEPC" .AND. !(oCLIENTES:CLI_CODIGO=STRZERO(0,10))
+      oCLIENTES:oCLI_RIF:MsgErr("RIF Incorrecto -> Primera letra debe ser J, V , G , E , P o C")
+      RETURN .F.
+    ENDIF
+  ENDIF
+
+  IF !Empty(cMemo) .AND. oCLIENTES:CLI_CODIGO<>STRZERO(0,10)
+    MensajeErr(cMemo,"Campos no Pueden Quedar Vacios ")
+    RETURN .F.
+  ENDIF
+
+// Asume Codigo como RIF luego que el RIF sea valido
+  IF oCLIENTES:nOption=1 .AND. SQLGET("DPCLIENTES","CLI_CODIGO","CLI_CODIGO"+GetWhere("=",oCLIENTES:CLI_CODIGO))== oCLIENTES:CLI_CODIGO
+
+    oCLIENTES:oCLI_CODIGO:MsgErr("Código: "+oCLIENTES:CLI_CODIGO,"No puede Estar Vacio")
+
+    IF Empty(oCLIENTES:CLI_RIF)
+       oCLIENTES:CLI_CODIGO:=SQLINCREMENTAL("DPCLIENTES","CLI_CODIGO")
+       oCLIENTES:oCLI_CODIGO:VarPut(oCLIENTES:CLI_CODIGO,.T.)
+    ELSE
+       oCLIENTES:oCLI_CODIGO:VarPut(PADR(STRTRAN(oCLIENTES:CLI_RIF,"-",""),10),.T.)
+    ENDIF
+
+    RETURN .F.
+
+  ENDIF
+
+  IF EMPTY(oCLIENTES:CLI_CODIGO)
+    oCLIENTES:oCLI_CODIGO:MsgErr("Código no puede estar Vacio")
+    RETURN .F.
+  ENDIF
+
+// Regiones por Defecto
+  oCLIENTES:CLI_PAIS  :=IF(Empty(oCLIENTES:CLI_PAIS  ),oDp:cPais  ,oCLIENTES:CLI_PAIS  )
+  oCLIENTES:CLI_ESTADO:=IF(Empty(oCLIENTES:CLI_ESTADO),oDp:cEstado,oCLIENTES:CLI_ESTADO)
+  oCLIENTES:CLI_MUNICI:=IF(Empty(oCLIENTES:CLI_MUNICI),oDp:cEstado,oCLIENTES:CLI_MUNICI)
+  oCLIENTES:CLI_PARROQ:=IF(Empty(oCLIENTES:CLI_PARROQ),oDp:cEstado,oCLIENTES:CLI_PARROQ)
+
+  oCLIENTES:CLI_FECHA :=IF(EMPTY(oCLIENTES:CLI_FECHA),oDp:dFecha,oCLIENTES:CLI_FECHA)
+  oCLIENTES:CLI_FCHUPD:=oDp:dFecha
+  oClientes:CLI_ACTIVI:=IF(EMPTY(oClientes:CLI_ACTIVI),STRZERO(1,6),oClientes:CLI_ACTIVI)
+  oClientes:CLI_CODCLA:=IF(EMPTY(oClientes:CLI_CODCLA),STRZERO(1,6),oClientes:CLI_CODCLA)
+  oClientes:CLI_USUARI:=oDp:cUsuario
+  oClientes:CLI_ZONANL:=IF(Empty(oClientes:CLI_ZONANL),"N",oClientes:CLI_ZONANL)
+
+  IF !ISSQLGET("DPACTIVIDAD_E","ACT_CODIGO",oClientes:CLI_ACTIVI)
+     MensajeErr("Actividad "+oClientes:CLI_ACTIVI+" no Existe")
+     lResp:=.F.
+  ENDIF
+
+  IF Empty(oCLIENTES:CLI_CUENTA)
+      oCLIENTES:CLI_CUENTA:=oDp:cCtaIndef
+  ENDIF
+
+  IF !ISSQLGET("DPCLICLA","CLC_CODIGO",oClientes:CLI_CODCLA)
+    MensajeErr("Clasificación "+oClientes:CLI_CODCLA+" no Existe")
+    lResp:=.F.
+  ENDIF
+
+// Validaciones Lógicas
+  IF !Empty(oClientes:CLI_RIF)
+
+     cIni:=LEFT(oClientes:CLI_RIF,1)
+     oClientes:CLI_TIPPER:="N"
+     oClientes:CLI_TIPPER:=IIF(cIni="J","J",oClientes:CLI_TIPPER)
+     oClientes:CLI_TIPPER:=IIF(cIni="G","G",oClientes:CLI_TIPPER)
+     oClientes:CLI_RESIDE:="S"
+
+     IF cIni="G"
+        oClientes:CLI_CONESP:="S"
+     ELSE
+       IF oClientes:lValRif .AND. LEFT(oClientes:cPersona,1)="E"
+        oClientes:CLI_CONESP:="S"
+       ENDIF
+     ENDIF
+
+     IF oClientes:CLI_TIPPER="N"
+        oClientes:CLI_CONESP:="N"
+     ENDIF
+
+   ENDIF
+
+ IF !Empty(oCLIENTES:nRetIva)
+    oCLIENTES:CLI_RETIVA :=oCLIENTES:nRetIva
+    cFile:="TEMP\"+STRTRAN(cRif,"-","")+".html"
+    DpWrite(cFile,oCLIENTES:cMemoRif)
+    oCLIENTES:CLI_FILMAI:=EJECUTAR("DPFILEEMPADJUNT",{cFile},"RIF "+cRif,"DPPROVEEDOR",oCLIENTES:CLI_FILMAI,oCLIENTES:CLI_CODIGO,"CLI_CODIGO")
+  ENDIF
+
+// Cuando se Incluye Cliente se Asigna a la Sucursal que lo creo
+  IF oDp:lCliXSuc .AND. oCLIENTES:nOption=1
+    EJECUTAR("DPTABSETSUC",oCLIENTES:CLI_CODIGO,oDp:cSucursal)
+  ENDIF
+
+  IF lResp
+     lResp:=EJECUTAR("SCROLLGETVALID",oClientes:oScroll,oClientes:oCLI_CODIGO)
+  ENDIF
+
+
+RETURN lResp
+
+// Ejecución despues de Grabar
+FUNCTION POSTSAVE()
+  LOCAL oTarea,aMovInv:={"L","A"},oAct
+
+  IF oCLIENTES:nOption!=1 .AND. oCLIENTES:cCodCli!=oCLIENTES:CLI_CODIGO
+
+// Cambia el Código del Cliente
+    SQLUPDATE("DPMOVINV","MOV_CODCTA",oCLIENTES:CLI_CODIGO,"MOV_CODCTA"+GetWhere("=",oCLIENTES:cCodCli)+" AND "+"  MOV_APLORG='V'")
+
+    SQLUPDATE("DPMOVINV","MOV_DOCUME",oCLIENTES:CLI_CODIGO,"MOV_DOCUME"+GetWhere("=",oCLIENTES:cCodCli)+" AND "+GetWhereOr("MOV_APLORG",aMovInv))
+
+    SQLUPDATE("DPEXPEDIENTE","EXP_CODMAE",oCLIENTES:CLI_CODIGO,"EXP_CODMAE"+GetWhere("=",oCLIENTES:cCodCli)+;
+              " AND (EXP_TABLA='DPDOCCLI' OR EXP_TABLA='DPCLIENTES')")
+
+    SQLUPDATE("DPASIENTOS","MOC_CODAUX",oCLIENTES:CLI_CODIGO,"MOC_CODAUX"+GetWhere("=",oCLIENTES:cCodCli)+" AND MOC_ORIGEN='VTA'")
+
+// Cambios en el Codigo del Documento
+    SQLUPDATE("DPDOCCLI","DOC_CODIGO",oCLIENTES:CLI_CODIGO,"DOC_CODIGO"+GetWhere("=",oCLIENTES:cCodCli))
+
+    EJECUTAR("DPTABLEUPLNK","DPCLIENTES","CLI_CODIGO",oCLIENTES:CLI_CODIGO,oCLIENTES:cCodCli)
+  ENDIF
+
+//  EJECUTAR("DPCLILOGYPASS",oCLIENTES:CLI_CODIGO)
+
+  IF oDp:lClienteMnu
+    EJECUTAR("DPCLIENTESMNU",oCLIENTES:CLI_CODIGO)
+  ENDIF
+
+  IF oCLIENTES:nOpcIni=1 // Incluye desde el ListBox, debe cerrar luego de Incluir
+    oCLIENTES:CLOSE()
+  ENDIF
+
+//  EJECUTAR("DPPROCESOSRUN","DPCLIENTESPOSTGRABAR",oCLIENTES) //Comentado para Evitar Ejecutar el PRG=DPCLIENTESPER *EYNG*31082017
+
+
+  IF Empty(oCLIENTES:CLI_LOGIN) .OR. Empty(oCLIENTES:CLI_CLAVE)
+    EJECUTAR("DPCLILOGYPASS",oCLIENTES:CLI_CODIGO)
+  ENDIF
+
+  oTarea:=EJECUTAR("DPTARAUTRUN","DPCLIENTES",oCLIENTES:nOption,oCLIENTES:CLI_CODIGO,"CLI_CODIGO","CLI_CODIGO"+GetWhere("=",oCLIENTES:CLI_CODIGO))
+
+  IF ValType(oTarea)="O"
+     EJECUTAR("DPTARAUTSAVE",oTarea)
+  ENDIF
+
+  //Desactivado para Promarca 21062023
+  //DEFECTO()
+
+
+RETURN .T.
+
+// Ejecución para el Borrado
+FUNCTION DELETE()
+  LOCAL nDocCli:=0,cMsg:=""
+
+  nDocCli:=COUNT("DPDOCCLI","DOC_CODIGO"+GetWhere("=",oCLIENTES:CLI_CODIGO))
+
+  IF nDocCli>0
+    cMsg:="Registro en Documentos: "+LSTR(nDocCli)
+  ENDIF
+
+  IF !Empty(cMsg)
+    cMsg:=GetFromVar("{oDp:xDPCLIENTES}")+": "+oCLIENTES:CLI_CODIGO+CRLF+cMsg
+    MensajeErr(cMsg,"No es Posible Eliminar ")
+    RETURN .F.
+  ENDIF
+
+  IF MsgNoYes("Código: "+oCLIENTES:CLI_CODIGO+CRLF+ALLTRIM(oCLIENTES:CLI_NOMBRE),;
+                        "Eliminar: "+GetFromVar("{oDp:xDPCLIENTES}"))
+
+    oCLIENTES:DelRecord(NIL,.T.)
+  ENDIF
+RETURN .T.
+
+FUNCTION PRINT()
+ EJECUTAR("DPFICHACLI",oCLIENTES:CLI_CODIGO )
+RETURN .T.
+
+FUNCTION ENTREVISTA(cTipo)
+  LOCAL cTitle
+  LOCAL cWhere,oLbx
+
+  DEFAULT cTipo:="P"
+
+  cTitle:=ALLTRIM(GetFromVar("{oDp:DPCLIENTEENT}"))+;
+                 SayOptions("DPCLIENTEENT","ENT_TIPO",cTipo,.T.)+;
+                 " ["+oCLIENTES:CLI_CODIGO+" "+ALLTRIM(oCLIENTES:CLI_NOMBRE)+"]"
+
+  cWhere:="ENT_CODIGO"+GetWhere("=",oCLIENTES:CLI_CODIGO)+" AND "+;
+          "ENT_TIPO  "+GetWhere("=",cTipo)
+
+  oDp:aCargo:={"",oCLIENTES:CLI_CODIGO,cTipo,"",""}
+  oLbx:=DPLBX("DPCLIENTEENT.LBX",cTitle,cWhere)
+
+  oLbx:aCargo:=oDp:aCargo
+RETURN .T.
+
+// Facturación Periódica
+FUNCTION FACTURAPER()
+  LOCAL cTitle
+  LOCAL cWhere,oLbx
+
+  cTitle:=ALLTRIM(GetFromVar("{oDp:DPCLIENTEPROG}"))+;
+          " ["+oCLIENTES:CLI_CODIGO+" "+ALLTRIM(oCLIENTES:CLI_NOMBRE)+" ]"
+
+  cWhere:="DPG_CODIGO"+GetWhere("=",oCLIENTES:CLI_CODIGO)
+
+  oDp:aRowSql:={} // Lista de Campos Seleccionados
+  oDpLbx:=TDpLbx():New("DPCLIENTEPROG.LBX",cTitle,cWhere)
+  oDpLbx:uValue1:=oCLIENTES:CLI_CODIGO
+  oDpLbx:Activate()
+
+RETURN .T.
+
+// Validar Datos del RIF
+FUNCTION VAL_RIF()
+
+  WHILE !oDp:lIsSeniat
+
+    IF MsgYesNo("Página Web "+oDp:cUrlSeniat+" no ha sido Detectada","Desea Revisar Nuevamente?")
+      EJECUTAR("ISSENIAT")
+    ELSE
+
+// Código es RIF
+      IF oDp:lRifCli
+        oCLIENTES:oCLI_CODIGO:VarPut(oCLIENTES:CLI_RIF,.T.)
+        DPFOCUS(oCLIENTES:oCLI_NOMBRE)
+      ENDIF
+
+      RETURN .T.
+
+    ENDIF
+
+  ENDDO
+
+  IF oDp:lAutRif
+     oCLIENTES:VALRIF()
+  ENDIF
+
+RETURN .T.
+
+
+// Buscar RIF segun Cedula
+FUNCTION CLIFINDCED()
+  LOCAL cRif2:=""
+
+  // Buscar por Cédula, para evitar Buscar en el Seniat
+  cRif2:=EJECUTAR("FINDCLIXCED",oCLIENTES:CLI_RIF)
+
+  IF !Empty(cRif2)
+     oCLIENTES:oCLI_RIF:VarPut(cRif2,.T.)
+     oCLIENTES:CLI_RIF:=cRif2
+  ENDIF
+
+RETURN .T.
+
+// Validación de RIF
+FUNCTION VALRIF()
+
+  LOCAL oDp:aRif:={},lOk:=.T.
+  LOCAL cRif:=ALLTRIM(oCLIENTES:CLI_RIF)
+  LOCAL cRif2:=""
+
+  // Buscar por Cédula, para evitar Buscar en el Seniat
+  cRif2:=EJECUTAR("FINDCLIXCED",cRif)
+
+  IF !Empty(cRif2)
+      oCLIENTES:oCLI_RIF:VarPut(cRif2,.T.)
+      oCLIENTES:CLI_RIF:=cRif2
+      cRif     :=cRif2
+  ENDIF
+
+  oDp:cSeniatErr:=""
+
+  IF ISDIGIT(oCLIENTES:CLI_RIF)
+    oCLIENTES:CLI_RIF:=STRZERO(VAL(oCLIENTES:CLI_RIF),8)
+    oCLIENTES:oCLI_RIF:VarPut(oCLIENTES:CLI_RIF,.T.)
+  ENDIF
+
+  IF !oCLIENTES:ValUnique(oCLIENTES:CLI_RIF,"CLI_RIF")
+     RETURN .F.
+  ENDIF
+
+  MsgRun("Verificando RIF "+oCLIENTES:CLI_RIF,"Por Favor, Espere",;
+         {|| lOk:=EJECUTAR("VALRIFSENIAT",oCLIENTES:CLI_RIF,NIL,!ISDIGIT(cRif)) })
+
+  oDp:lChkIpSeniat:=.F. // No revisar la Web
+
+  IF !lOk .AND. ISDIGIT(oCLIENTES:CLI_RIF)
+
+    MsgRun("Autodectando RIF "+oCLIENTES:CLI_RIF+" no Encontrado","Por favor espere..",;
+           {||lOk:=EJECUTAR("RIFVAUTODET",oCLIENTES:CLI_RIF,oCLIENTES:oCLI_RIF) })
+
+  ENDIF
+
+  IF lOk
+
+      oCLIENTES:CLI_RIFVAL:=.T.
+
+      IF !Empty(oDp:aRif)
+
+        oCLIENTES:oCLI_NOMBRE:VARPUT( oDp:aRif[1] , .T. )
+
+        oCLIENTES:nRetIva :=oDp:aRif[2]
+        oCLIENTES:cPersona:=oDp:aRif[3]
+        oCLIENTES:cMemoRif:=oDp:aRif[4]
+        // Actividad Económica según RIF
+        oCLIENTES:CLI_ACTECO:=oDp:aRif[5]
+
+        // Código es RIF
+        IF oDp:lRifCli
+          oCLIENTES:oCLI_CODIGO:VarPut(oCLIENTES:CLI_RIF,.T.)
+        ENDIF
+
+        // Contribuyente
+        IF !oCLIENTES:ValUnique(oCLIENTES:CLI_RIF,"CLI_RIF")
+          DPFOCUS(oCLIENTES:oCLI_RIF)
+          RETURN .F.
+        ENDIF
+
+      ENDIF
+
+  ELSE
+     oCLIENTES:CLI_RIFVAL:=.F.
+     MensajeErr(oDp:cRifErr,"RIF no fué Validado")
+  ENDIF
+
+RETURN .T.
+
+FUNCTION VALCODIGO(cCodigo)
+    LOCAL cC1:=UPPE(LEFT(cCodigo,1))
+    LOCAL cC2:=SUBS(cCodigo,02,8)
+    LOCAL cC3:=SUBS(cCodigo,10,1)
+    LOCAL cNombre:=ALLTRIM(oCLIENTES:CLI_RIF)
+
+    IF !ISDIGIT(cC1).AND. LEN(ALLTRIM(cCodigo))=10
+        oCLIENTES:oCLI_RIF:VarPut(cC1+cC2+cC3,.T.)
+        oCLIENTES:VALRIF()
+        // Si Cambio
+        IF !(cNombre==ALLTRIM(oCLIENTES:CLI_RIF))
+          DPFOCUS( oCLIENTES:aScrollGets[1]:oBrw)
+        ENDIF
+
+    ENDIF
+
+RETURN .T.
+
+
+FUNCTION DPCLIENTESCON()
+   EJECUTAR("DPCLIENTESCON",NIL,oCLIENTES:CLI_CODIGO)
+RETURN NIL
+
+
+FUNCTION BUSCARXNOMBRE()
+   LOCAL cCodigo:=EJECUTAR("DPCLIENTESBUSCAR")
+   LOCAL cWhere
+
+   IF Empty(cCodigo)
+      RETURN .F.
+   ENDIF
+
+   oCLIENTES:CLI_CODIGO:=cCodigo
+
+   oCLIENTES:oTable:cSql:="SELECT * FROM DPCLIENTES WHERE CLI_CODIGO"+GetWhere("=",cCodigo)+;
+                          IIF(Empty(oClientes:cScope),""," AND "+oClientes:cScope)
+
+   oCLIENTES:oTable:Reload()
+   oCLIENTES:Load(0)
+
+RETURN .T.
+//EOF

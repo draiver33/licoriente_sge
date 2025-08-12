@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|1028|603|15724527|0|1|1|Contabilizar Depreciacion de Activos|
+TSAY|5|58|8|60|30|15724527|0|2|1|Número Cbte: |
+TGET|5|60|64|72|24|16777215|0|2|1||
+TXBROWSE|5|92|9|999|460|15532012|0|3|1||
+FONT|{"TAHOMA",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

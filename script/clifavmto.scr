@@ -1,0 +1,116 @@
+// "NAME": "clifavmto"
+// "DESCRIPTION": "Calcula los Impuestos del Reporte CLIFAVMTO"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["CLIFAVMTO"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2021.03.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oGenRep,lImpto,lZero)
+  LOCAL oTable,cSql,nDivisa,
+
+  DEFAULT lImpto:=.F.,lZero:=.T.
+
+    //IF ValType(oGenRep)<>"O"
+      //RETURN NIL
+    //ENDIF
+
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      RETURN .F.
+    ENDIF
+
+    CursorWait()
+
+    cSql:="SELECT * "+;
+          "FROM DPDOCCLI "+; 
+          "INNER JOIN DPCLIENTES ON CLI_CODIGO=DOC_CODIGO "+;
+          "INNER JOIN DPVENDEDOR ON VEN_CODIGO=DOC_CODVEN "+;
+          "WHERE DOC_TIPTRA='D' AND DOC_CXC<>0 AND DOC_ACT=1 "+;
+          "AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+;
+          IF(EMPTY(oGenRep:cWhere),"","AND"+STRTRAN(oGenRep:cWhere,"WHERE",""))+" "+;                    
+          "GROUP BY DPDOCCLI.DOC_CODSUC,DPDOCCLI.DOC_CXC,DPDOCCLI.DOC_TIPDOC,DPDOCCLI.DOC_NUMERO,DPDOCCLI.DOC_FECHA,DPCLIENTES.CLI_CODIGO "+;
+          "ORDER BY DOC_NUMERO ASC"     
+
+
+//? clpcopy(cSql)
+//RETURN .f.
+
+
+    oTable:=OpenTable(cSql,.T.)
+    oTable:REPLACE("DOC_BRUTO" ,0)
+    oTable:REPLACE("DOC_VALCAM",1)
+
+    IF lImpto
+      oTable:REPLACE("DOC_EXONER",0) // Exonerado
+      oTable:REPLACE("DOC_BASNET",0) // Base Neta
+      oTable:REPLACE("DOC_IMPOTR",0) // Otros Impuestos
+      oTable:REPLACE("DOC_MTOIVA",0) // Monto del IVA
+    ENDIF
+
+    WHILE !oTable:Eof() 
+      oDp:nImpOtr:=0
+      oDp:nIva   :=0
+      oTable:DOC_CXC:=IIF(oTable:DOC_TIPDOC='TIK',1,oTable:DOC_CXC)
+
+      IF oTable:CLI_CODIGO=REPLI("0",10) .AND. lZero
+        oTable:Replace("CLI_NOMBRE",SQLGET("DPCLIENTESCERO","CCG_NOMBRE","CCG_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+                                                            "CCG_CODSUC"+GetWhere("=",oTable:DOC_CODSUC)+" AND "+;
+                                                            "CCG_NUMDOC"+GetWhere("=",oTable:DOC_NUMERO)))
+      ENDIF
+
+      EJECUTAR("DPDOCCLIIMP",oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:CLI_CODIGO,oTable:DOC_NUMERO,;
+                           .F.,oTable:DOC_DCTO,oTable:DOC_RECARG,oTable:DOC_OTROS)
+
+      IF EMPTY(oDp:aArrayIva) // Impuesto de Documentos
+           EJECUTAR("DPDOCCLIIVA",oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:CLI_CODIGO,oTable:DOC_NUMERO,.F.,;
+                                  oTable:DOC_DCTO  ,oTable:DOC_RECARG,oTable:DOC_OTROS,0)
+
+      ENDIF
+
+      nDivisa:=EJECUTAR("DPGETVALCAM",oDp:cMonedaExt,oTable:DOC_FECHA)
+      nDivisa:=ROUND(nDivisa,2)
+
+      oDp:nBruto:=oDp:nBruto*oTable:DOC_CXC
+
+
+
+      //?oTable:CLI_NOMBRE,oTable:DOC_NUMERO,oDp:nImpOtr,oDp:nIva,oDp:nImpTra,NDIVISA
+
+      oTable:REPLACE("DOC_IMPOTR",oDp:nImpOtr+oDp:nIva+oDp:nImpTra                 ) // Otros Impuestos
+      oTable:REPLACE("DOC_BRUTO" ,oDp:nBruto                           ) // Monto Bruto
+      oTable:REPLACE("DOC_DCTO"  ,PORCEN(oDp:nBruto,oTable:DOC_DCTO   ))
+      oTable:REPLACE("DOC_RECARG",PORCEN(oDp:nBruto,oTable:DOC_RECARG ))
+
+      oTable:REPLACE("DOC_IMPOTR",oTable:DOC_IMPOTR*oTable:DOC_CXC    ) // Otros Impuestos
+      oTable:REPLACE("DOC_NETO"  ,oTable:DOC_NETO  *oTable:DOC_CXC    ) // Monto Neto
+
+      oTable:REPLACE("DOC_VALCAM",nDivisa)
+
+      IF lImpto
+        oTable:REPLACE("DOC_EXONER",oDp:nMontoEx * oTable:DOC_CXC )
+        oTable:REPLACE("DOC_BASNET",oDp:nBaseNet * oTable:DOC_CXC )
+        oTable:REPLACE("DOC_IMPOTR",(oDp:nImpOtr+oDp:nImpTra)* oTable:DOC_CXC )   // Otros Impuestos
+        oTable:REPLACE("DOC_MTOIVA",oDp:nIva     * oTable:DOC_CXC ) // Otros Impuestos
+        oTable:REPLACE("DOC_BRUTO" ,oDp:nBruto   * oTable:DOC_CXC ) // Monto Bruto
+      ENDIF
+
+      oTable:DbSkip()
+    ENDDO
+
+    IF (oGenRep:oRun:nOut=6 .OR. oGenRep:oRun:nOut=7 .OR. oGenRep:oRun:nOut=8)
+      oTable:CTODBF(oDp:cPathCrp+Alltrim(oGenRep:REP_CODIGO)+".DBF")
+      oGenRep:oRun:lFileDbf:=.T. // ya Existe
+    ENDIF
+
+      //oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+      
+oTable:End()
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.)
+      RETURN .F.
+    ENDIF
+
+RETURN oTable
+//EOF()

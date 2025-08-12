@@ -1,0 +1,2 @@
+DOC_VALCAM	Valor Cambiario	GET	N					T	99999999999999.9999					F	F	F			T	
+DOC_NUMGTR	Número de guia de Transporte	GET	C				LbxTable("DPDIARIO","DIA_FECHA",DOC_FECHA,"DPDIARIO.LBX")	T						F	F	F			T		

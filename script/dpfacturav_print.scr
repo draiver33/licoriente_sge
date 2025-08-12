@@ -1,0 +1,162 @@
+// "NAME": "dpfacturav_print"
+// "DESCRIPTION": "Imprimir Documento de Venta"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV']
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cDocSuc,cDocTip,cDocCod,cDocNum,lDocGen,cWhereD)
+  LOCAL oRep,aTipDocCli,cModFis:="",cNomDoc:="",lImpres:=.F.,lForTXT:=.F.
+
+  DEFAULT cDocSuc:=oDocCli:DOC_CODSUC,;
+          cDocTip:=oDocCli:DOC_TIPDOC,;
+          cDocCod:=oDocCli:DOC_CODIGO,;
+          cDocNum:=oDocCli:DOC_NUMERO,;
+          lDocGen:=oDocCli:lDocGen,;
+          cWhereD:="DOC_CODSUC"+GetWhere("=",cDocSuc)+" AND "+;
+                   "DOC_TIPDOC"+GetWhere("=",cDocTip)+" AND "+;
+                   "DOC_CODIGO"+GetWhere("=",cDocCod)+" AND "+;
+                   "DOC_NUMERO"+GetWhere("=",cDocNum)+" AND "+;
+                   "DOC_TIPTRA"+GetWhere("=","D"    )+" AND "+;
+                   "DOC_DOCORG"+GetWhere("=","V"    )+" AND "+;
+                   "DOC_ACT=1" 
+
+    //Validamos que el Documento NO este Anulado o Impreso
+    lImpres:=SQLGET("DPDOCCLI","DOC_IMPRES",cWhereD)
+
+    /*IF lImpres
+      MensajeErr("El Documento Tipo "+cDocTip+" Numero:"+cDocNum+" Fue Impreso o Anulado","Revise el Documento")
+      RETURN .F.
+    ENDIF
+*/
+
+    aTipDocCli:=SQLGET("DPTIPDOCCLI","TDC_FORTXT,TDC_DESCRI","TDC_TIPO"+GetWhere("=",cDocTip))
+    lForTXT:=oDp:aRow[1]
+    cNomDoc:=oDp:aRow[2]
+
+    oDp:cDocNumIni:=cDocNum
+    oDp:cDocNumFin:=cDocNum
+  
+    cModFis:=ALLTRIM(UPPER(SQLGET("DPSERIEFISCAL","SFI_IMPFIS",+;
+                                  "SFI_ACTIVO=1 AND SFI_MODELO"+GetWhere("=",SQLGET("DPTIPDOCCLI","TDC_SERIEF","TDC_TIPO"+GetWhere("=",cDocTip))))))
+
+    //Impresion en Maquina Fiscal
+    IF "NINGUNA"<>UPPER(cModFis)
+      RETURN PRINT_FIS(cModFis,cDocSuc,cDocTip,cDocCod,cDocNum,cWhereD)
+    ENDIF
+
+    //Impresion en TXTtoLPT
+    IF lForTXT 
+      RETURN PRINT_TXT(cDocSuc,cDocTip,cDocCod,cDocNum,cWhereD)
+    ENDIF  
+
+    //Impresion en Reporte Crystal 
+    IF !lDocGen
+      oRep:=REPORTE("DOCCLI"+cDocTip,"DOC_CODSUC"+GetWhere("=",cDocSuc)+" AND DOC_TIPDOC"+GetWhere("=",cDocTip))
+    ELSE
+      oRep:=REPORTE("DOCCLIGEN","DOC_CODSUC"+GetWhere("=",cDocSuc)+" AND DOC_TIPDOC"+GetWhere("=",cDocTip),NIL,NIL,cNomDoc)
+    ENDIF
+
+    oDp:oGenRep:aCargo:=cDocTip
+    oRep:aCargo:=cDocTip
+
+RETURN .F.
+
+FUNCTION PRINT_FIS(cModFis,cDocSuc,cDocTip,cDocCod,cDocNum,cWhereD)
+  LOCAL aVarDocCli,dImpFecha,cImpHora,cNroAsoc:="",lRetorno:=.F.
+  
+    aVarDocCli:=SQLGET("DPDOCCLI","DOC_FECHA,DOC_HORA,DOC_FACAFE",cWhereD)
+    dImpFecha:=oDp:aRow[1]
+    cImpHora :=oDp:aRow[2]
+
+    IF cDocTip="DEV" .OR. cDocTip="CRE"
+      cNroAsoc :=oDp:aRow[3]
+    ENDIF
+
+    IF cModFis="BMC"
+      MsgRun("Imprimiento Documento Nº: "+cDocNum,"Impresora Fiscal "+oDp:cImpFiscal,;
+             {||lRetorno:=EJECUTAR("BMC_DLL",cDocSuc,cDocTip,cDocCod,cDocNum,dImpFecha,cImpHora,cNroAsoc,NIL,NIL,NIL,cWhereD)})
+      RETURN lRetorno 
+    ENDIF
+
+    IF cModFis="BEMATECH"
+      MsgRun("Imprimiento Documento Nº: "+cDocNum,"Impresora Fiscal "+oDp:cImpFiscal,;
+             {||lRetorno:=EJECUTAR("BEMATECH",cDocSuc,cDocTip,cDocCod,cDocNum,dImpFecha,cImpHora,cNroAsoc,NIL,NIL,NIL,cWhereD)})
+      RETURN lRetorno 
+    ENDIF
+    
+    IF cModFis="SAMSUNG" .OR. cModFis="ACLAS" .OR. cModFis="OKIDATA" .OR. cModFis="STAR"
+      MsgRun("Imprimiento Documento Nº: "+cDocNum,"Impresora Fiscal "+oDp:cImpFiscal,;
+             {||lRetorno:=EJECUTAR("SAMSUNG",cDocSuc,cDocTip,cDocCod,cDocNum,cWhereD,cModFis)})
+      RETURN lRetorno 
+    ENDIF
+
+    IF cModFis="EPSON"
+      MsgRun("Imprimiento Documento Nº: "+cDocNum,"Impresora Fiscal "+oDp:cImpFiscal,;
+             {||lRetorno:=EJECUTAR("EPSONDLL-PRINT",cDocSuc,cDocTip,cDocCod,cDocNum,cWhereD)})
+      RETURN lRetorno 
+    ENDIF
+ 
+RETURN lRetorno
+
+FUNCTION PRINT_TXT(cDocSuc,cDocTip,cDocCod,cDocNum)
+  IF oDp:cForInv="Licores" 
+    RETURN EJECUTAR("LIC_IMPOUTLPTLIC",cDocSuc,cDocTip,cDocCod,cDocNum)
+  ELSE
+    RETURN EJECUTAR("ERP_IMPOUTLPT"   ,cDocSuc,cDocTip,cDocCod,cDocNum)
+  ENDIF
+RETURN .T.
+
+FUNCTION PRINT_PDF()
+
+/*
+  IF lPdf
+  
+    oRep:cDocTip:=cDocTip
+
+    oDp:oGenRep:Cargo  :=cDocTip // oDocCli:DOC_TIPDOC
+
+    oRep:Cargo:=cDocTip // oDocCli:DOC_TIPDOC
+
+     oRep:SETCREXPORT() // Solo Muestra los Reportes Crystal para CREXPORT
+
+     oRep:aCargo  :=cDocTip // oDocCli:DOC_TIPDOC
+     oRep:cDocTip :=cDocTip // oDocCli:DOC_TIPDOC
+     oRep:cDocCod :=cCodigo // oDocCli:DOC_CODIGO
+     oRep:cDocNum :=cNumero // oDocCli:DOC_NUMERO
+     oRep:cDocSuc :=cDocSuc // oDocCli:DOC_CODSUC
+     oRep:cNomCli :=""
+
+     IF ValType(oDocCli)="O"
+       oRep:cNomCli :=EVAL(oDocCli:oCliNombre:bSetGet)
+     ENDIF
+
+     oRep:cFileOut:=cDocTip+"-"+cNumero+".PDF"
+     oRep:cTitle  :=cNomDoc // oDocCli:cNomDoc 
+
+     bBlq:=[EJECUTAR("BRCLIPERMAILPDF",NIL,oDp:oGenRep:cDocCod,NIL,NIL,oDp:oGenRep:cTitle,oDp:oGenRep:cDocSuc,oDp:oGenRep:cDocTip,oDp:oGenRep:cDocNum,oDp:oGenRep:cFileOut)]
+  ENDIF
+
+  //bBlq:=[SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,"]+cWhere+[")]
+  //oDp:oGenRep:bPostRun:=BLOQUECOD(bBlq) //{|| SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,oDocCli:cWhere)}
+  
+  
+  
+    oDp:cDocNumIni:=cNumero
+  oDp:cDocNumFin:=cNumero
+
+  oDp:oGenRep:=REPORTE("DOCCLI"+cDocTip,"DOC_CODSUC"+GetWhere("=",cDocSuc)+" AND "+;
+                                        "DOC_TIPDOC"+GetWhere("=",cDocTip))
+
+  oDp:oGenRep:aCargo  :=oDocCli:DOC_TIPDOC
+
+  //bBlq:=[SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,"]+cWhere+["), oDocDRD:AQUIREFRESCAR()]
+
+ // oDp:oGenRep:bPostRun:=BLOQUECOD(bBlq) 
+  
+*/
+
+RETURN .T.
+//EOF()

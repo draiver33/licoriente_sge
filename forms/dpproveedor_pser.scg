@@ -1,0 +1,21 @@
+PRO_SITUAC	Situación	COMBOBOX	C					T						F	F	F		"Activo"	T	
+PRO_RESIDE	Residente	COMBOBOX	C					T						F	F	F			T	
+PRO_TIPPER	Figura Tributaria	COMBOBOX	C					T						F	F	F		"Jurídica"	T	
+PRO_DIR1	Direccion Linea 1	GET	C					T						F	F	F			T	
+PRO_DIR2	Direccion Linea 2	GET	C					T						F	F	F			F	
+PRO_DIR3	Direccion Linea 3	GET	C					T						F	F	F			F	
+PRO_AREA	Código de Area	GET	C					T	9999					F	F	F			F	
+PRO_TEL1	Teléfono 1	GET	C					T	9999999					F	F	F			F	
+PRO_TEL2	Teléfono 2	GET	C					T	9999999					F	F	F			T	
+PRO_CELUL1	Celular 1	GET	C					T	9999-9999999					F	F	F			T	
+PRO_CELUL2	Celular 2	GET	C					T	9999-9999999					F	F	F			T	
+PRO_EMAIL	Correo Electrónico E-Mail	GET	C					T						F	F	F			T	
+PRO_CODCLA	Clasificación	GETBUTTON	C		SeekTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX",oGet)	SeekField("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"CLP_DESCRI")	LbxTable("DPPROCLA","CLP_CODIGO",PRO_CODCLA,"DPPROCLA.LBX")	T						F	F	F		oDp:cActProvee	T	
+PRO_ZONANL	Zona Comercial	COMBOBOX	C					T						F	F	F		"Nacional"	T	
+PRO_CREFIS	Derecho a Crédito Fiscal	COMBOBOX	C					T						F	F	F			T	
+PRO_CONESP	Contribuyente especial	COMBOBOX	C					T						F	F	F		"No"	T	
+PRO_RETIVA	% Retención de IVA	GET	N					T	999.99					F	F	F			T	
+PRO_OBS1	Comentario 1	GET	C					T						F	F	F			T	
+PRO_DIAS	Días de Plazo	GET	N					T	9999					F	F	F			T	
+PRO_CONDIC	Condiciones de Pago	GET	C					T						F	F	F			T	
+PRO_CATEGO	Categoría	COMBOBOX	C					T						F	F	F		"Excelente"	F		

@@ -1,0 +1,188 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPFTPLEEDATOS}
+TABLE     :=DPFTPLEEDATOS
+SELECT    :=MSD_CODIGO,MSD_DESCRI,MSD_FCHRUN,MSD_HORRUN,MSD_CODFTP,MSD_BD_DES,MSD_ACTIVO
+WHERE     :=
+ORDER BY  :=MSD_CODIGO
+GROUP BY  :=
+WIDTH :=1039
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=14671839
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPFTPLEEDATOS",1,IIF(oCursor:Eof(),NIL,oCursor:MSD_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPFTPLEEDATOSCO",oCursor:MSD_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPFTPLEEDATOS",3,oCursor:MSD_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Menu
+// Ejecutar
+BTN05_BMP    :=ARROW2.BMP
+BTN05_ACTION :=SCRRUN("DPFTPLEERUN",oCursor:MSD_CODIGO)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Ejecutar
+BTN05_MESSAGE:=Ejecutar
+BTN05_TYPE   :=RUN
+
+// Menu
+// Ejecutar
+//BTN06_BMP    :=ARROW6.BMP
+//BTN06_ACTION :=SCRRUN("DPFTPLEEDOWN",oCursor:MSD_CODIGO)
+//BTN06_WHEN   :=!oCursor:Eof()
+//BTN06_TOOLTIP:=Ejecutar
+//BTN06_MESSAGE:=Ejecutar
+//BTN06_TYPE   :=RUN
+
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+// Ejecutar Query
+BTN08_BMP    :=QUERY.BMP
+BTN08_ACTION :=oDpLbx:Query()
+BTN08_WHEN   :=.T.
+BTN08_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN08_MESSAGE:=Ejecutar Query de Búsqueda
+BTN08_TYPE   :=QUERY
+
+// Ejecutar Print
+BTN09_BMP    :=xPRINT.BMP
+BTN09_ACTION :=oDpLbx:PRINT()
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Ejecutar de Reporte
+BTN09_MESSAGE:=Ejecutar de Reporte
+BTN09_TYPE   :=QUERY
+
+// Ejecutar Print
+BTN10_BMP    :=Preview.BMP
+BTN10_ACTION :=oDpLbx:Preview()
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Previsualizar
+BTN10_MESSAGE:=Previsualizar
+BTN10_TYPE   :=PREVIEW
+
+// Options
+BTN11_BMP    :=OPTIONS.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN11_WHEN   :=.T.
+BTN11_TOOLTIP:=Opciones de Contenidos Comunes
+BTN11_MESSAGE:=Opciones de Contenidos Comunes
+BTN11_TYPE   :=OTHER
+
+// Filtros
+BTN12_BMP    :=FILTRAR.BMP
+BTN12_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Filtrar Registros
+BTN12_MESSAGE:=Filtrar Registros
+BTN12_TYPE   :=OTHER
+
+
+// Menu
+BTN13_BMP    :=MENU.BMP
+BTN13_ACTION :=EJECUTAR("LBXMENU","DPFTPLEEDATOS",oCursor:MSD_CODIGO)
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Menú de Opciones
+BTN13_MESSAGE:=Menú de Opciones
+BTN13_TYPE   :=MENU
+
+// Ir Final final del Archivo
+BTN16_BMP    :=xTOP.BMP
+BTN16_ACTION :=oBrw:GoTop()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Primer Registro
+BTN16_TYPE   :=TOP
+
+// Avance de Pagina
+BTN17_BMP    :=xSIG.BMP
+BTN17_ACTION :=oBrw:PageDown()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Avance de Página
+BTN17_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN18_BMP    :=xANT.BMP
+BTN18_ACTION :=oBrw:PageUp()
+BTN18_WHEN   :=!oCursor:Eof()
+BTN18_TOOLTIP:=Avance de Página
+BTN18_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN19_BMP    :=xFIN.BMP
+BTN19_ACTION :=oBrw:GoBottom()
+BTN19_WHEN   :=!oCursor:Eof()
+BTN19_TOOLTIP:=Ultimo Registro
+BTN19_TYPE   :=BOTTOM
+
+//
+BTN20_BMP    :=xSALIR.BMP
+BTN20_ACTION :=oWnd:End()
+BTN20_WHEN   :=.T.
+BTN20_TOOLTIP:=Cerrar
+BTN20_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL07_VIEW:=2
+COL01_HEADER:=Código
+COL02_HEADER:=Descripción
+COL03_HEADER:=Fecha
+COL04_HEADER:=Hora
+COL05_HEADER:=FTP
+COL05_WIDTH:=170
+COL06_HEADER:=BD Destino
+COL06_WIDTH:=70
+COL07_HEADER:=Activo
+COL07_VIEW  :=2
+

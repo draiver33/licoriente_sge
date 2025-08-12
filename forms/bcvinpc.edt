@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|727|270|15724527|0|1|1|Descargar Indice de Precios al Consumidos [IPC] del B.C.V|
+TSAY|5|120|16|224|16|15724527|0|2|1|Lectura:|
+TSAY|10|168|16|480|24|15724527|0|2|1||
+TSAY|15|56|16|280|24|15724527|0|2|1|Dirección de Descarga URL|
+TGET|5|80|16|664|24|16777215|0|3|1||
+TMETER|5|136|16|664|24|16777215|0|1|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}

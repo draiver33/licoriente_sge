@@ -1,0 +1,200 @@
+// Programa   : DPCONDOCREP
+// Fecha/Hora : 27/02/2007 08:56:36
+// Propósito  : Reporte (Consulta de Documentos)
+// Creado Por : Oscar Londoño
+// Llamado por: Reporte (DPCONDOC)
+// Aplicación : Ventas y Cuentas por Cobrar
+// Tabla      : DPDOCCLI,DPDOCCLIDIR,DPMOVINV,DPINV,DPINVMED
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN(oGenRep)
+   LOCAL cSql:=""
+   LOCAL oDocCli,oMovInv,oDocRel,oRete,oOrdSal,oDatAdi
+   LOCAL cWhere:="",cNumCrD:="",cFchCrD:="",cNumCrF:="",cFchCrF:=""
+   LOCAL nMonCrD:=0,nMonCrF:=0,nImpPro:=0
+
+   IF oGenRep=NIL.OR.!oGenRep:oRun:nOut=8
+    RETURN .F.
+   ENDIF
+
+   // Encabezado del Documento
+   oGenRep:cWhere:=oGenRep:BuildWhere() // Where Según RANGO/CRITERIO
+   oGenRep:cWhere:=oGenRep:cWhere+IIF(Empty(oGenRep:cWhere), " WHERE ", " AND ")+;
+                   "DPDOCCLI.DOC_TIPTRA"+GetWhere("=","D")+" AND DPDOCCLI.DOC_CODSUC"+GetWhere("=",oDp:cSucursal)
+   cSql          :=oGenRep:BuildSql() // Genera Código SQL
+
+   oDocCli:=OpenTable(cSql,.T.)
+   oDocCli:Replace("DOC_EXONER",         0)
+   oDocCli:Replace("DOC_DESCOM",         0)
+   oDocCli:Replace("DOC_BRUTO" ,         0)
+   oDocCli:Replace("DOC_MTOIVA",         0)
+   oDocCli:Replace("DOC_IMPPVP",         0)
+   oDocCli:Replace("DOC_IMPPRO",         0)
+   oDocCli:Replace("DOC_IMPTRA",         0)
+   oDocCli:Replace("DOC_BASPER",         0)
+   oDocCli:Replace("DOC_IVAPER",         0)
+   oDocCli:Replace("DOC_NUMCRD",SPACE(250))
+   oDocCli:Replace("DOC_FCHCRD",SPACE(250))
+   oDocCli:Replace("DOC_MONCRD",         0)
+   oDocCli:Replace("DOC_NUMCRF",SPACE(250))
+   oDocCli:Replace("DOC_FCHCRF",SPACE(250))
+   oDocCli:Replace("DOC_MONCRF",         0)
+   oDocCli:Replace("DOC_OBSORD", SPACE(40))
+   oDocCli:Replace("DOC_NUMORD", SPACE(10))
+   oDocCli:Replace("DOC_CO1ORD", SPACE(40))
+   oDocCli:Replace("DOC_CO2ORD", SPACE(40))
+   oDocCli:Replace("DOC_FECORD",  CTOD(""))
+   oDocCli:Replace("DOC_USUORD",  SPACE(2))
+   oDocCli:Replace("DOC_TRCORD",  SPACE(6))
+   oDocCli:Replace("DOC_TRDORD", SPACE(40))
+   oDocCli:Replace("DOC_DIR1"  , SPACE(30))
+   oDocCli:Replace("DOC_DIR2"  , SPACE(30))
+   oDocCli:Replace("DOC_DIR3"  , SPACE(30))
+   oDocCli:Replace("DOC_ORDCOM", SPACE(10))
+   oDocCli:Replace("DOC_FCHORD",  CTOD(""))
+   oDocCli:Replace("DOC_COMEN1", SPACE(80))
+   oDocCli:Replace("DOC_COMEN2", SPACE(80))
+
+   oDocCli:GoTop()
+   WHILE !oDocCli:Eof()
+    // Agregamos los Totales
+    EJECUTAR("DPDOCCLIIMP",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,.F.,0,0,0,"V")
+    
+    //EYNG20240125: Programa para Separar el Impuesto de Produccion y Exportacion
+    nImpPro:=EJECUTAR("LIC_CHKIMPPRO",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO)
+
+    //EYNG20240125: Calculo para Disminuir el Impuesto de Produccion del Impuesto PVP Sumado
+    oDp:nImpOtr:=oDp:nImpOtr-nImpPro
+    
+    oDocCli:Replace("DOC_EXONER",oDp:nMontoEx)
+    oDocCli:Replace("DOC_DESCOM", oDp:nDesPro)
+    oDocCli:Replace("DOC_BRUTO" ,oDp:nBaseNet)
+    oDocCli:Replace("DOC_MTOIVA",    oDp:nIva)
+    oDocCli:Replace("DOC_IMPPVP", oDp:nImpOtr)
+    oDocCli:Replace("DOC_IMPPRO",     nImpPro)
+    oDocCli:Replace("DOC_IMPTRA", oDp:nImpTra)
+    oDocCli:Replace("DOC_BASPER", oDp:nBasPer)
+    oDocCli:Replace("DOC_IVAPER", oDp:nIvaPer)
+
+    // Notas de Credito
+    oDocRel:=OpenTable("SELECT DOC_NUMERO,DOC_FECHA,DOC_NETO,DOC_DOCORG "+;
+                       "FROM DPDOCCLI "+;
+                       "WHERE DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                             "DOC_TIPTRA='D' AND "+;
+                             "DOC_TIPDOC"+GetWhere("=",             "CRE")+" AND "+;
+                             "DOC_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)+" AND "+;
+                             "DOC_TIPAFE"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+                             "DOC_FACAFE"+GetWhere("=",oDocCli:DOC_NUMERO)+" AND "+;
+                             "DOC_ACT<>0",.T.)
+    oDocRel:GoTop()
+    cNumCrD:=""
+    cFchCrD:=""
+    nMonCrD:=0
+    cNumCrF:=""
+    cFchCrF:=""
+    nMonCrF:=0
+    WHILE !oDocRel:Eof()
+     IF oDocRel:DOC_DOCORG='V'
+      cNumCrD:=cNumCrD+IIF(Empty(cNumCrD),"",",")+oDocRel:DOC_NUMERO
+      cFchCrD:=cFchCrD+IIF(Empty(cFchCrD),"",",")+DTOC(oDocRel:DOC_FECHA)
+      nMonCrD:=nMonCrD+oDocRel:DOC_NETO
+     ELSE
+      cNumCrF:=cNumCrF+IIF(Empty(cNumCrF),"",",")+oDocRel:DOC_NUMERO
+      cFchCrF:=cFchCrF+IIF(Empty(cFchCrF),"",",")+DTOC(oDocRel:DOC_FECHA)
+      nMonCrF:=nMonCrF+oDocRel:DOC_NETO
+     ENDIF
+     oDocRel:DbSkip()
+    ENDDO
+    oDocRel:End()
+    oDocCli:Replace("DOC_NUMCRD",cNumCrD)
+    oDocCli:Replace("DOC_FCHCRD",cFchCrD)
+    oDocCli:Replace("DOC_MONCRD",nMonCrD)
+    oDocCli:Replace("DOC_NUMCRF",cNumCrF)
+    oDocCli:Replace("DOC_FCHCRF",cFchCrF)
+    oDocCli:Replace("DOC_MONCRF",nMonCrF)
+
+    // Retenciones de Iva
+    oRete:=OpenTable("SELECT RTI_NUMTRA,DOC_FECHA,DOC_NETO "+;
+                     "FROM DPDOCCLIRTI "+;
+                     "INNER JOIN DPDOCCLI ON RTI_CODSUC=DOC_CODSUC AND "+; 
+                                            "RTI_DOCTIP=DOC_TIPDOC AND "+;
+                                            "RTI_DOCNUM=DOC_NUMERO AND "+;
+                                            "RTI_TIPTRA=DOC_TIPTRA "+;
+                     "WHERE RTI_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                           "RTI_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+                           "RTI_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO),.T.)
+    oDocCli:Replace("DOC_NUMRET",oRete:RTI_NUMTRA)
+    oDocCli:Replace("DOC_FCHRET", oRete:DOC_FECHA)
+    oDocCli:Replace("DOC_NETRET",  oRete:DOC_NETO)
+    oRete:End()
+
+    // Orden de Salida
+    oOrdSal:=OpenTable("SELECT '' AS MOS_OBSERV,GTR_NUMERO,'' AS GTR_COMEN1,'' AS GTR_COMEN2,GTR_FECHA,'' AS GTR_USUARI,TRA_CODIGO,TRA_DESCRI "+;
+                       "FROM DPDOCCLI "+;
+                       "INNER JOIN DPGUIACARGA ON DOC_CODSUC=GTR_CODSUC AND DOC_NUMGTR=GTR_NUMERO "+;
+                       "LEFT JOIN DPTRANSP ON GTR_CODTRA=TRA_CODIGO "+;
+                       "WHERE DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                             "DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO)+" AND "+;
+                             "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+ " AND DOC_TIPTRA='D'",.T.)
+    oDocCli:Replace("DOC_OBSORD",oOrdSal:MOS_OBSERV)
+    oDocCli:Replace("DOC_NUMORD",oOrdSal:GTR_NUMERO)
+    oDocCli:Replace("DOC_CO1ORD",oOrdSal:GTR_COMEN1)
+    oDocCli:Replace("DOC_CO2ORD",oOrdSal:GTR_COMEN2)
+    oDocCli:Replace("DOC_FECORD", oOrdSal:GTR_FECHA)
+    oDocCli:Replace("DOC_USUORD",oOrdSal:GTR_USUARI)
+    oDocCli:Replace("DOC_TRCORD",oOrdSal:TRA_CODIGO)
+    oDocCli:Replace("DOC_TRDORD",oOrdSal:TRA_DESCRI)
+    oOrdSal:End()
+
+    // Datos Adicionales
+    oDatAdi:=OpenTable("SELECT DIR_DIR1,DIR_DIR2,DIR_DIR3,DIR_ORDCOM,DIR_FCHORD,DIR_COMEN1,DIR_COMEN2 "+;
+                       "FROM DPDOCCLIDIR "+;
+                       "WHERE DIR_TIPTRA"+GetWhere("=",               "D")+" AND "+;
+                             "DIR_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                             "DIR_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+                             "DIR_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)+" AND "+;
+                             "DIR_NUMDOC"+GetWhere("=",oDocCli:DOC_NUMERO),.T.)
+    oDocCli:Replace("DOC_DIR1"  ,  oDatAdi:DIR_DIR1)
+    oDocCli:Replace("DOC_DIR2"  ,  oDatAdi:DIR_DIR2)
+    oDocCli:Replace("DOC_DIR3"  ,  oDatAdi:DIR_DIR3)
+    oDocCli:Replace("DOC_ORDCOM",oDatAdi:DIR_ORDCOM)
+    oDocCli:Replace("DOC_FCHORD",oDatAdi:DIR_FCHORD)
+    oDocCli:Replace("DOC_COMEN1",oDatAdi:DIR_COMEN1)
+    oDocCli:Replace("DOC_COMEN2",oDatAdi:DIR_COMEN2)
+    oDatAdi:End()
+
+    oDocCli:DbSkip()
+   ENDDO
+
+   // Crea el Temporal
+   IF ValType(oGenRep)="O".AND.(oGenRep:oRun:nOut=6 .OR. oGenRep:oRun:nOut=7 .OR. oGenRep:oRun:nOut=8)
+    oDocCli:CTODBF(oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+".DBF")
+    oGenRep:oRun:lFileDbf:=.T. // ya Existe
+   ENDIF
+
+   // Cuerpo del Documento
+   cWhere:=oGenRep:BuildWhere() // Where Según RANGO/CRITERIO
+   cWhere:=StrTran(cWhere,"DPDOCCLI.DOC_NUMERO","DPMOVINV.MOV_DOCUME")
+   cWhere:=StrTran(cWhere,"DPDOCCLI.DOC_FECHA","DPMOVINV.MOV_FECHA")
+   cWhere:=StrTran(cWhere,"DPDOCCLI.DOC_TIPDOC","DPMOVINV.MOV_TIPDOC")
+   cWhere:=cWhere+IIF(Empty(oGenRep:cWhere), " WHERE ", " AND ")+;
+           "(DPMOVINV.MOV_CODSUC"+GetWhere("=",oDp:cSucursal)+") AND (DPMOVINV.MOV_INVACT"+GetWhere("=",1)+")"
+
+   oMovInv:=OpenTable("SELECT MOV_CODIGO,MOV_UNDMED,MOV_CANTID,MOV_LITROS,MOV_IVA,MOV_IMPOTR,MOV_PRECIO,MOV_TOTAL,MOV_LISTA,MOV_DOCUME,MOV_CODCTA, "+;
+                             "INV_DESCRI,INV_CAPACI,INV_GRADOS,INV_PROCED,INV_IMPPVP "+;
+                      "FROM DPMOVINV "+;
+                      "LEFT JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+                      "LEFT JOIN DPINVMED ON MOV_CODIGO=IME_CODIGO AND MOV_UNDMED=IME_UNDMED "+;
+                      cWhere,.T.)
+   oMovInv:CTODBF(oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+"M.DBF")
+   oMovInv:End()
+   oDocCli:End()
+ 
+   FERASE(oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+"M.CDX")
+   USE (oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+"M.DBF") VIA "DBFCDX" EXCLU NEW
+   INDEX ON MOV_DOCUME+MOV_CODCTA TAG "DPCONDOCM" TO (oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+"M.CDX")
+   CLOSE ALL
+
+RETURN .T.
+// EOF

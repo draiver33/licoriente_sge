@@ -1,0 +1,85 @@
+// "NAME": "vtagridvalpremon"
+// "DESCRIPTION": "Validación de Precios de DPFACTURAV"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oGrid,nValCam)
+  LOCAL nPrecio,oCol,nAt:=1,cTipPre:="",nCosto:=0,nBase:=0,nRel
+  LOCAL nIva
+
+    IF oGrid=NIL
+      RETURN .F.
+    ENDIF
+
+    IF oGrid:lComent
+      RETURN .T.
+    ENDIF
+
+    oCol   :=oGrid:GetCol("MOV_PRECIOMON")
+    nPrecio:=oGRID:MOV_PRECIOMON
+    //??nprecio
+    oDoc:nMaxDesc:=0
+
+    IF !Empty(oCol:aItems)
+      nAt:=ASCAN(oCol:aItemsData,nPrecio)
+
+      oGrid:MOV_LISTA:=Left(oCol:aItems[nAt],1)
+
+      IF oDoc:lPar_Precio
+        oCol:SetEditType(1)
+        oGrid:Set("MOV_PRECIOMON",nPrecio,.T.)
+        RETURN .F. // Si Cambia el precio
+      ELSE
+        oCol:SetEditType(0)
+        oGrid:Set("MOV_PRECIOMON",nPrecio,.T.)
+        RETURN .T. // No Puede Cambiar precio, pasa para Total
+      ENDIF
+    ENDIF
+
+    //Asigna % de Descuento Fijo
+    IF !Empty(oDoc:aPrecios) .AND. !Empty(oDoc:aPrecios[nAt,3])
+      oGrid:SET("MOV_DESCUE",oDoc:aPrecios[nAt,3],oDoc:nPar_ItemDesc>0)
+    ENDIF
+
+    IF !Empty(oDoc:aPrecios) .AND. !Empty(oDoc:aPrecios[nAt,4])
+      oDoc:nMaxDesc:=oDoc:aPrecios[nAt,4]
+    ENDIF
+
+    //Remueve el IVA del Producto cuando es introducido manualmente, Caso Colombia
+    IF .F.
+      nRel :=1+(oGrid:MOV_IVA/100)
+      nBase:=nPrecio/nRel
+      oGrid:Set("MOV_PRECIOMON",nBase,.T.)
+    ENDIF
+
+    //Modificacion para Agustin , agregar el campo de Dolares en MOV_MTOCOM para MOV_MTOCOM
+    //IF .F.
+     nBase:=oGrid:MOV_PRECIOMON/nValCam
+     nBase:=0
+     oGrid:Set("MOV_PRECIOMON",nBase,.T.)
+    //ENDIF
+
+    //Debe Valida los precios
+    IF Empty(nPrecio)
+      oCol:MensajeErr("Precio Debe ser Mayor que CERO")
+      RETURN .F.
+    ENDIF
+
+    IF nPrecio<0
+      oCol:MensajeErr("Precio Debe ser Positivo")
+      RETURN .F.
+    ENDIF
+
+    //nCosto:=oGrid:MOV_COSTO
+
+    //IF (!oGrid:cUtiliz="S") .AND. nPrecio<nCosto
+      //MensajeErr("Precio No puede ser Inferior que el Costo "+LSTR(nCosto))
+      //RETURN oDoc:lPar_Precio
+    //ENDIF
+
+RETURN .T.
+//EOF()

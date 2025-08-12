@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|705|607|14936039|0|1|1|CharSet de las Tablas|
+TXBROWSE|5|45|0|688|330|15856100|0|2|1||
+TMETER|5|532|4|686|20|14936039|0|1|1||
+TSAY|5|512|4|460|20|14936039|0|3|1|Descripción|
+TMULTIGET|5|378|4|684|120|15790320|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier",0,-13,.T.,700,.F.}

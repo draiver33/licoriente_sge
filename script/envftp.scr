@@ -1,0 +1,16 @@
+// Programa   : ENVFTP
+// Fecha/Hora : 07/11/2006 17:20:43
+// Propósito  : Enviar por FTP los Datos
+// Creado Por : Juan Navas
+// Llamado por: DPENVIAR
+// Aplicación : Ventas
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "FILEIO.CH"
+
+FUNC MAIN()
+ __run("subeftp draiver Admin228701* prueba2.txt")
+
+ 
+RETURN .T.

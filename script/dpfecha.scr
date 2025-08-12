@@ -1,0 +1,427 @@
+// "NAME": "dpfecha"
+// "DESCRIPTION": "Cambio de Fecha"
+// "CATEGORY": "ALL"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(bRun)
+  LOCAL oBtn,oFontB,aData,oCol,oFont,cSql
+
+  DEFAULT oDp:lFechaBd:=.F.
+
+  IF oDp:cTipFch<>"P" 
+
+     // Uso para Contadores Prestadores de Servicios
+
+     MsgMemo("No es posible hacer Cambio de Fecha debido al Tipo de Fecha es:[ "+CRLF+SAYOPTIONS("DPEMPRESA","EMP_TIPFCH",oDp:cTipFch)+"]"+CRLF+;
+             "Es necesario indicar en el Formulario de la Empresa Tipo de Fecha PC LOCAL")
+
+     RETURN .F.
+
+  ENDIF
+
+  IF oDp:lDateSrv       
+
+     MsgMemo("La fecha del Sistema se Obtiene desde el Servidor de la Base Datos."+CRLF+;
+             "Al realizar el cambio de Fecha Inactivará la lectura de fecha del servidor. "+CRLF+;
+             "La cronología de trasnacciones podran ser afectadas si se alteran los registros que afecten resultados")
+  
+  ENDIF
+
+  IF !EJECUTAR("DPMDICANT") 
+    RETURN .F.
+  ENDIF
+
+  EJECUTAR("FCH_EJERGET")
+
+  IF oDp:lFechaBd
+     MsgMemo("La fecha del Sistema es Obtenida desde la Base Datos"+CRLF+"Sera Desactivado Parcialmente en caso de Cambiar la Fecha")
+  ENDIF
+
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD 
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont 
+
+  DEFAULT bRun:={|| .T. }
+
+  EJECUTAR("FCH_EJER") // Fecha del Ejercicio
+
+  oFrmFch:=DPEDIT():New("Nueva Fecha","DPFECHA.edt","oFrmFch",.T.)
+  oFrmFch:cFileChm :="CAPITULO1.CHM"
+  oFrmFch:cTopic   :="00M10"
+  oFrmFch:dFechaOld:=oDp:dFecha
+  oFrmFch:lMsgBar  :=.F.
+  oFrmFch:dFecha   :=oDp:dFecha
+  oFrmFch:bRun     :=bRun
+
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT "Fecha Actual "+DTOC(oDp:dFecha)
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT "Periodo del Ejercicio Actual"
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT "Días no Laborables"
+
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT "Periodos"
+
+  @ 4,12 BMPGET oFrmFch:oFecha VAR oFrmFch:dFecha PICTURE "99/99/9999";
+         NAME "BITMAPS\Calendar.bmp";
+         ACTION (LbxDate(oFrmFch:oFecha,oFrmFch:dFecha , NIL, oFrmFch:oSayFecha ));
+         VALID  (oFrmFch:VALFECHA(),;
+                 oFrmFch:BUILDFERIADOS(oFrmFch:dFecha,oFrmFch:oBrw),;
+                 EJECUTAR("FCH_EJER",oFrmFch:dFecha,oFrmFch:oFchIni,oFrmFch:oFchFin,oFrmFch:oSayFecha),;
+                 oFrmFch:Periodos(),!Empty(oFrmFch:dFecha))
+              
+  @ 4,12 SAY  oFrmFch:oFchIni PROMPT CSEMANA(oDp:dFchInicio)+" "+;
+              STRZERO(DAY(oDp:dFchInicio),2)+" "+;
+              ALLTRIM(CMES(oDp:dFchInicio))+" "+;
+              STRZERO(YEAR(oDp:dFchInicio),4)
+
+  @ 4,12 SAY  oFrmFch:oFchFin PROMPT CSEMANA(oDp:dFchCierre)+" "+;
+              STRZERO(DAY(oDp:dFchCierre),2)+" "+;
+              ALLTRIM(CMES(oDp:dFchCierre))+" "+;
+              STRZERO(YEAR(oDp:dFchCierre),4)
+
+  @ 4,12 SAY  oFrmFch:oSayFecha PROMPT CSEMANA(oFrmFch:dFecha)+" "+;
+              STRZERO(DAY(oFrmFch:dFecha),2)+" "+;
+              ALLTRIM(CMES(oFrmFch:dFecha))+" "+;
+              STRZERO(YEAR(oFrmFch:dFecha),4)
+
+  @ 4,1 SAY "Semana:"    RIGHT
+  @ 5,2 SAY "Quincena:"  RIGHT
+
+  @ 4,10 SAY "Mes:"      RIGHT
+  @ 5,10 SAY "Bimestre:" RIGHT
+ 
+  @ 4,20 SAY "Trimestre:" RIGHT
+  @ 5,20 SAY "Semestre:"  RIGHT
+
+  @ 4,5 SAY oFrmFch:oSemana   PROMPT TRAN(oDp:nSemana   ,"99") RIGHT
+  @ 5,5 SAY oFrmFch:oQuincena PROMPT TRAN(oDp:nQuincena ,"99") RIGHT
+
+  @ 4,10 SAY oFrmFch:oMes      PROMPT TRAN(oDp:nMes     ,"99") RIGHT
+  @ 5,10 SAY oFrmFch:oBimestre PROMPT TRAN(oDp:nBimestre,"99") RIGHT
+
+  @ 4,20 SAY oFrmFch:oTrmestre PROMPT TRAN(oDp:nTrimestre ,"99") RIGHT
+  @ 5,20 SAY oFrmFch:oSemestre PROMPT TRAN(oDp:nSemestre  ,"99") RIGHT
+
+  @ 3,10 SAY "Hábiles:" RIGHT
+  @ 4,20 SAY "Días   :" RIGHT
+
+
+  @ 2,03 SAY  oFrmFch:oDiaHabiles PROMPT LSTR(EJECUTAR("DIAS_HAB",;
+                                         FCHINIMES(oFrmFch:dFecha),FCHFINMES(oFrmFch:dFecha))) ;
+                                         RIGHT
+
+  @ 2,03 SAY  oFrmFch:oDias       PROMPT LSTR(FCHFINMES(oFrmFch:dFecha)-FCHINIMES(oFrmFch:dFecha)+1) ;
+                                         RIGHT
+
+   aData:=BUILDFERIADOS()
+
+   oFrmFch:oBrw:=TXBrowse():New( oFrmFch:oDlg )
+   oFrmFch:oBrw:SetArray( aData, .F. )
+   oFrmFch:oBrw:SetFont(oFont)
+   oFrmFch:oBrw:lFooter     := .F.
+   oFrmFch:oBrw:lHScroll    := .F.
+   oFrmFch:oBrw:nHeaderLines:= 1
+
+   AEVAL(oFrmFch:oBrw:aCols,{|oCol|oCol:oHeaderFont:=oFontB})
+
+   oCol:=oFrmFch:oBrw:aCols[1]   
+   oCol:cHeader      :="#"
+   oCol:nWidth       :=025
+
+   oCol:=oFrmFch:oBrw:aCols[2]
+   oCol:cHeader      :="Dia"
+   oCol:nWidth       :=55
+
+   oCol:=oFrmFch:oBrw:aCols[3]   
+   oCol:cHeader      :="Mes"
+   oCol:nWidth       :=60
+
+   oCol:=oFrmFch:oBrw:aCols[4]   
+   oCol:cHeader      :="Descripción"
+   oCol:nWidth       :=194
+
+   oFrmFch:oBrw:bClrStd               := {|oBrw,nClrText|oBrw:=oFrmFch:oBrw,;
+                                           nClrText:=IF(Month(oFrmFch:dFecha)=Month(oFrmFch:oBrw:aArrayData[oFrmFch:oBrw:nArrayAt,5]),CLR_HBLUE,0),;
+                                          {nClrText,iif( oBrw:nArrayAt%2=0, 16773862, 16771538 ) } }
+
+   oFrmFch:oBrw:bClrHeader            := {|| {0,14671839 }}
+   oFrmFch:oBrw:bClrFooter            := {|| {0,14671839 }}
+
+   oFrmFch:oBrw:CreateFromCode()
+
+// Seleccionar Ejercicio
+   cSql :=" SELECT EJE_NUMERO,EJE_DESDE,EJE_HASTA,EJE_NUMCBT,EJE_CIERRE "+;
+          " FROM DPEJERCICIOS "+;
+          " GROUP BY EJE_NUMERO  "+;
+          " ORDER BY EJE_NUMERO DESC "
+
+   aData:=ASQL(cSql)
+
+   IF Empty(aData)
+      aData:=EJECUTAR("SQLARRAYEMPTY",cSql)
+   ENDIF
+
+   oFrmFch:oBrwEje:=TXBrowse():New( oFrmFch:oDlg )
+   oFrmFch:oBrwEje:SetArray( aData, .F. )
+   oFrmFch:oBrwEje:SetFont(oFont)
+   oFrmFch:oBrwEje:lFooter     := .F.
+   oFrmFch:oBrwEje:lHScroll    := .F.
+   oFrmFch:oBrwEje:nHeaderLines:= 2
+
+   AEVAL(oFrmFch:oBrwEje:aCols,{|oCol|oCol:oHeaderFont:=oFontB})
+
+   oCol:=oFrmFch:oBrwEje:aCols[1]   
+   oCol:cHeader      :="Num."+CRLF+"Ejerc."
+   oCol:nWidth       :=055
+
+   oCol:=oFrmFch:oBrwEje:aCols[2]
+   oCol:cHeader      :="Fecha"+CRLF+"Desde"
+   oCol:nWidth       :=70
+
+   oCol:=oFrmFch:oBrwEje:aCols[3]   
+   oCol:cHeader      :="Fecha"+CRLF+"Hasta"
+   oCol:nWidth       :=70
+
+   oCol:=oFrmFch:oBrwEje:aCols[4]   
+   oCol:cHeader      :="Cbte."+CRLF+"Cierre"
+   oCol:nWidth       :=76
+
+   oCol:=oFrmFch:oBrwEje:aCols[5]   
+   oCol:cHeader      :="Cierre"
+   oCol:nWidth       :=194
+   oCol:AddBmpFile("BITMAPS\xCheckOn.bmp")
+   oCol:AddBmpFile("BITMAPS\xCheckOff.bmp")
+   oCol:bBmpData    := { ||oBrw:=oFrmFch:oBrwEje,IIF(oBrw:aArrayData[oBrw:nArrayAt,5],1,2) }
+   oCol:nDataStyle  := oCol:DefStyle( AL_LEFT, .F.)
+
+   oFrmFch:oBrwEje:bClrStd               := {|oBrw,nClrText|oBrw:=oFrmFch:oBrwEje,;
+                                              nClrText:=0,;
+                                            {nClrText,iif( oBrw:nArrayAt%2=0, 15269864, 15007690 ) } }
+
+   oFrmFch:oBrwEje:bClrHeader            := {|| {0,14671839 }}
+   oFrmFch:oBrwEje:bClrFooter            := {|| {0,14671839 }}
+
+   oFrmFch:oBrwEje:CreateFromCode()
+
+   oFrmFch:oBrwEje:bLDblClick:={|oBrw|oFrmFch:RUNEJERCICIO() }
+  
+   oFrmFch:Activate({||oFrmFch:ViewDatBar()})
+
+RETURN nil
+
+FUNCTION SETFECHA(dFecha)
+  // Asume la Fecha como Fecha del Sistema
+  LOCAL x:=EJECUTAR("FCH_EJER",dFecha)
+  LOCAL cNumEje:=EJECUTAR("GETNUMEJE",dFecha,.F.),nAt
+  LOCAL nAnos  :=YEAR(dFecha)-YEAR(oDp:dFecha)
+
+  IF !oFrmFch:VALFECHA()
+     RETURN .F.
+  ENDIF
+
+  oDp:aFchEjer:=NIL 
+
+  // Avanza un Año
+  IF nAnos=1 .OR. Empty(oDp:aFchEjer)
+    cNumEje:=EJECUTAR("GETNUMEJE",dFecha,.T.) // Crea el Nuevo Ejercicio
+  ENDIF
+
+  IF Empty(cNumEje)
+     oFrmFch:oFecha:MsgErr("Fecha "+DTOC(dFecha)+" no corresponde a Ningún Ejercicio"+CRLF+"Registrado"+CRLF+"Debe crear el Ejercicio en el Formulario de Ejercicios","Fecha no Válida")
+     RETURN .F.
+  ENDIF
+
+  nAt:=ASCAN(oDp:aFchEjer,{|a,n| a[3]=cNumEje})
+
+  
+
+  IF nAt=0
+     oFrmFch:oFecha:MsgErr("Fecha "+DTOC(dFecha)+" no corresponde a Ningún Ejercicio"+CRLF+"Registrado"+CRLF+"Debe crear el Ejercicio en el Formulario de Ejercicios","Fecha no Válida")
+     //RETURN .F. //REVISAR FALLA DE PROMARCA
+  ENDIF
+
+  oDp:cNumEje  :=cNumEje
+  oDp:dFchIni  :=oDp:aFchEjer[nAt,1] 
+  oDp:dFchFin  :=oDp:aFchEjer[nAt,2]
+  oDp:dFecha   :=oFrmFch:dFecha
+  oDp:dFechaIni:=oDp:dFchIni
+  oDp:dFechaFin:=oDp:dFchFin
+  oDp:nUt      :=0
+ 
+  oFrmFch:Close()
+
+  IF oDp:lFechaBd
+     DPSETTIMER({||.T.},"FECHADELSERVIDOR",50) 
+     oDp:lFechaBd:=.F.
+  ENDIF
+
+  EJECUTAR("DPLOADCNF")
+  EJECUTAR("FCHCHKEXT")
+  EJECUTAR("DPDIARIO")
+  EJECUTAR("DPFCHPERIODOS")
+  EJECUTAR("IVALOAD",oFrmFch:dFecha)
+
+  DPSETTIMER({||NIL},"FECHADELSERVIDOR",0) 
+
+//  oDp:dFchInicio  :=CTOD("01/01/"+STRZERO(YEAR(oDp:dFecha),4   ))
+//  oDp:dFchCierre  :=CTOD("31/12/"+STRZERO(YEAR(oDp:dFecha),4   ))
+
+  IF oFrmFch:dFechaOld<>oFrmFch:dFecha
+     oDp:lFechaNew:=.T.
+  ENDIF
+
+//  EJECUTAR("FCH_RANGO",oDp:cTipoNom,oDp:dFecha,oDp:cOtraNom)
+  EJECUTAR("DPBARMSG")
+  EJECUTAR("DPBUILDWHERE",NIL,.T.)
+  EJECUTAR("DPRUNPROCAUTO",NIL,NIL,.T.)
+  // Compromisos del Proveedor Según Ejercicio Económico
+  // Se inactivo mometaneamente ya que cada vez que se ingresa a la empresa vueve a cargar los compromisos TJ
+  //EJECUTAR("DOCPROPROGEJER")
+
+RETURN .T.
+
+FUNCTION BUILDFERIADOS(dFecha,oBrw)
+   LOCAL aData:={},dDia,aFeriados:={},I
+
+   DEFAULT dFecha:=oDp:dFecha
+
+   dDia:=carnaval(YEAR(dFecha))
+
+   AADD(aData,{STRZERO(DAY(dDia),2),CSEMANA(dDia),CMES(dDia),"Inicio de Carnaval",dDia})
+
+   dDia:=dDia+1
+   AADD(aData,{STRZERO(DAY(dDia),2),CSEMANA(dDia),CMES(dDia),"Culminación del Carnaval",dDia})
+
+   dDia:=Semanasanta(YEAR(dFecha))
+
+   AADD(aData,{STRZERO(DAY(dDia),2),CSEMANA(dDia),CMES(dDia),"Inicio de Semana Santa",dDia})
+
+   dDia:=dDia+1
+   AADD(aData,{STRZERO(DAY(dDia),2),CSEMANA(dDia),CMES(dDia),"Fin de Semana Santa",dDia})
+
+   IF oDp:lDpXbase
+
+      aFeriados:=ASQL("SELECT FER_DIA,FER_MES,FER_CMES,FER_DESCRI FROM DPFERIADOS")
+
+      FOR I=1 TO LEN(aFeriados)
+          dDia:=STRZERO(aFeriados[I,1],2)+"/"+STRZERO(aFeriados[I,2],2)+"/"+STRZERO(YEAR(oDp:dFecha),4)
+          dDia:=CTOD(dDia)
+          AADD(aData,{STRZERO(DAY(dDia),2),CSEMANA(dDia),CMES(dDia),aFeriados[I,4],dDia})
+      NEXT I
+
+   ENDIF
+
+   aData:=ASORT(aData,,, { |x, y| x[5] < y[5] })
+
+   IF ValType(oBrw)="O"
+      oBrw:aArrayData:=ACLONE(aData)
+      oBrw:Gotop(.T.)
+      oBrw:Refresh(.T.)
+
+      oFrmFch:oDiaHabiles:Refresh(.T.)
+      oFrmFch:oDias:Refresh(.T.)
+
+   ENDIF
+
+RETURN aData
+
+FUNCTION Periodos()
+
+  oFrmFch:oSemana:Refresh(.T.)
+  oFrmFch:oQuincena:Refresh(.T.)
+
+  oFrmFch:oMes:Refresh(.T.)
+  oFrmFch:oBimestre:Refresh(.T.)
+
+  oFrmFch:oTrmestre:Refresh(.T.)
+  oFrmFch:oSemestre:Refresh(.T.)
+
+RETURN .T.
+
+/*
+// Barra de Botones
+*/
+FUNCTION ViewDatBar()
+   LOCAL oCursor,oBar,oBtn,oFont,oCol
+   LOCAL oDlg:=oFrmFch:oDlg
+   LOCAL nLin:=0
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSAVE.BMP";
+          ACTION (CursorWait(),;
+                  oFrmFch:SETFECHA(oFrmFch:dFecha,.T.))
+
+//,oFrmFch:Close(),EVAL(oFrmFch:bRun) )
+
+   oBtn:cToolTip:="Realizar Cambio de Fecha"
+   oBtn:cMsg    :=oBtn:cToolTip
+
+   oFrmFch:oBtnRun:=oBtn
+  
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION (EJECUTAR("FCH_EJER"),oFrmFch:Close()) CANCEL
+ 
+   oBar:SetColor(CLR_BLACK,15724527)
+
+   AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+   oFrmoBar:=oBar
+
+   oFrmFch:oBrw:SetColor(NIL,16773862) 
+   oFrmFch:oBrwEje:SetColor(NIL,15269864)
+
+RETURN .T.
+/*
+// Ejecutar Ejercicio
+*/
+FUNCTION RUNEJERCICIO() 
+   LOCAL cPeriodo:=oFrmFch:oBrwEje:aArrayData[oFrmFch:oBrwEje:nArrayAt,1]
+   LOCAL dDesde  :=oFrmFch:oBrwEje:aArrayData[oFrmFch:oBrwEje:nArrayAt,2]
+   LOCAL dHasta  :=oFrmFch:oBrwEje:aArrayData[oFrmFch:oBrwEje:nArrayAt,3]
+
+   IF MsgYesNo("Desea Aperturar la Fecha del Periodo "+cPeriodo+" ["+DTOC(dDesde)+" "+DTOC(dHasta)+"]","Seleccione su Opción")
+      oFrmFch:oFecha:VarPut(dHasta,.T.)
+      EVAL(oFrmFch:oBtnRun:bAction)
+   ENDIF
+
+RETURN .T.
+
+FUNCTIO VALFECHA()
+
+   IF Empty(oFrmFch:dFecha)
+      oFrmFch:oFecha:MsgErr("Fecha no puede quedar Vacia","Fecha no Válida")
+      oFrmFch:oFecha:VarPut(oFrmFch:dFechaOld,.T.)
+      RETURN .F.
+   ENDIF
+
+   IF oFrmFch:dFecha<oDp:dFchIniReg
+      oFrmFch:oFecha:MsgErr("Fecha no puede ser inferior a la fecha de Constitución"+CRLF+;
+             "de la Empresa "+DTOC(oDp:dFchIniReg),"Fecha no Válida")
+      oFrmFch:oFecha:VarPut(oFrmFch:dFechaOld,.T.)
+
+      RETURN .F.
+   ENDIF
+
+   IF oFrmFch:dFecha>oDp:dFchFinReg
+      oFrmFch:oFecha:MsgErr("Fecha no puede ser Superior a la fecha de Culminación"+CRLF+;
+             "de la Empresa "+DTOC(oDp:dFchFinReg),"Fecha no Válida")
+      oFrmFch:oFecha:VarPut(oFrmFch:dFechaOld,.T.)
+
+      RETURN .F.
+   ENDIF
+
+RETURN .T.
+// EOF

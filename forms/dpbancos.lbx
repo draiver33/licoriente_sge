@@ -1,0 +1,159 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPBANCOS}
+TABLE     :=DPBANCOS
+SELECT    :=BAN_CODIGO,BAN_NOMBRE,BAN_WEB,IF(BCO_CODIGO<>'',COUNT(*),0) AS CUANTOS
+INNER     :=LEFT JOIN DPCTABANCO ON BAN_CODIGO=BCO_CODIGO OR BCO_CODIGO IS NULL
+WHERE     :=
+ORDER BY  :=BAN_CODIGO
+GROUP BY  :=BAN_CODIGO
+WIDTH :=803
+HEIGHT:=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+COLORPANE1:=16774378
+COLORPANE2:=16769476
+STYLE     :=0
+FREEZE    :=0
+ 
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=EJECUTAR("DPBANCOS",1,IIF(oCursor:Eof(),NIL,oCursor:BAN_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPBANCOSCON",oCursor:BAN_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPBANCOS",3,oCursor:BAN_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPBANCOS")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN09_BMP    :=explorer.BMP
+BTN09_ACTION :=EJECUTAR("WEBRUN",oCursor:BAN_WEB)
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Llamar Web del Banco
+BTN09_MESSAGE:=Llamar Web del Banco
+BTN09_TYPE   :=OTHER
+
+// Ejecutar Query
+BTN10_BMP    :=MENU.bmp
+BTN10_ACTION :=SCRRUN("DPBANCOSMNU",oCursor:BAN_CODIGO)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Menú de Opciones
+BTN10_MESSAGE:=Menú de Opciones
+BTN10_TYPE   :=OTHER
+
+//filtro
+BTN11_BMP    :=FILTRAR.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Filtrar Registros
+BTN11_MESSAGE:=Filtrar Registros
+BTN11_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN12_BMP    :=xTOP.BMP
+BTN12_ACTION :=oBrw:GoTop()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Primer Registro
+BTN12_TYPE   :=TOP
+
+// Avance de Pagina
+BTN13_BMP    :=xSIG.BMP
+BTN13_ACTION :=oBrw:PageDown()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN14_BMP    :=xANT.BMP
+BTN14_ACTION :=oBrw:PageUp()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Avance de Página
+BTN14_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN15_BMP    :=xFIN.BMP
+BTN15_ACTION :=oBrw:GoBottom()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ultimo Registro
+BTN15_TYPE   :=BOTTOM
+
+//
+BTN16_BMP    :=xSALIR.BMP
+BTN16_ACTION :=oWnd:End()
+BTN16_WHEN   :=.T.
+BTN16_TOOLTIP:=Cerrar
+BTN16_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL05_VIEW:=2
+COL01_HEADER:=Código
+COL02_HEADER:=Nombre
+COL03_HEADER:=Página Web
+COL03_WIDTH:=300
+COL04_HEADER:=Cuentas
+COL04_WIDTH:=60

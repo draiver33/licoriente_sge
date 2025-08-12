@@ -1,0 +1,150 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPSUPERVISOR}
+TABLE     :=DPSUPERVISOR
+SELECT    :=SUP_CODIGO,SUP_NOMBRE,SUP_CELULA
+WHERE     :=
+ORDER BY  :=SUP_CODIGO
+GROUP BY  :=
+WIDTH     :=633
+HEIGHT    :=283
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+FREEZE    :=1
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPSUPERVISOR", 1)
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPSUPERVISOR", 2, IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPSUPERVISOR", 3, oCursor:SUP_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Buscar
+BTN05_BMP    :=xFIND.BMP
+BTN05_ACTION :=oDpLbx:Find()
+BTN05_WHEN   :=.T.
+BTN05_TOOLTIP:=Buscar Registro
+BTN05_MESSAGE:=Buscar Registro
+BTN05_TYPE   :=FIND
+
+// Comisiones x Puntos
+BTN06_BMP    :=xfolder.bmp
+BTN06_ACTION :=SCRRUN("DPCOMPUN", IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO), "S")
+BTN06_WHEN   :=!oCursor:Eof()
+BTN06_TOOLTIP:=Comisiones x Puntos
+BTN06_MESSAGE:=Comisiones x Puntos
+BTN06_TYPE   :=OTHER
+
+// Comisiones x Ventas
+BTN07_BMP    :=comisiondeventa.bmp
+BTN07_ACTION :=SCRRUN("DPCOMVEN", IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO), "S")
+BTN07_WHEN   :=!oCursor:Eof()
+BTN07_TOOLTIP:=Comisiones x Ventas
+BTN07_MESSAGE:=Comisiones x Ventas
+BTN07_TYPE   :=OTHER
+
+// Bonificaciones x Marcas
+BTN08_BMP    :=marca2.bmp
+BTN08_ACTION :=SCRRUN("DPBONMAR", IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO), "S")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Bonificaciones x Marcas
+BTN08_MESSAGE:=Bonificaciones x Marcas
+BTN08_TYPE   :=OTHER
+
+// Bonificaciones x Clientes
+BTN09_BMP    :=cliente.bmp
+BTN09_ACTION :=SCRRUN("DPBONCLI", IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO), "S")
+BTN09_WHEN   :=!oCursor:Eof()
+BTN09_TOOLTIP:=Bonificaciones x Clientes
+BTN09_MESSAGE:=Bonificaciones x Clientes
+BTN09_TYPE   :=OTHER
+
+// Bonificaciones x Cobranzas
+BTN10_BMP    :=recpago.bmp
+BTN10_ACTION :=SCRRUN("DPBONCOB", IIF(oCursor:Eof(), NIL, oCursor:SUP_CODIGO), "S")
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Bonificaciones x Cobranzas
+BTN10_MESSAGE:=Bonificaciones x Cobranzas
+BTN10_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+// Salir
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Nombre
+COL02_WIDTH :=400
+COL03_HEADER:=Celular

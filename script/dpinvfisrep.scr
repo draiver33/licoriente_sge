@@ -1,0 +1,122 @@
+// Programa   : DPINVFISREP
+// Fecha/Hora : 27/02/2006 23:40:36
+// Prop¢sito  : Reporte de Inventario Fisico
+// Creado Por : Oscar Londoño
+// Llamado por: REPORTE DPINVFISREP
+// Aplicaci¢n : Inventario
+// Tabla      : DPINV,DPMOVINV
+
+#INCLUDE "DPXBASE.CH"
+#include "DpxReport.ch"
+
+FUNCTION MAIN(oGenRep)
+   LOCAL nUndxCaj:=0,nCosPro:=0,nCosCom:=0,nUltCos:=0
+   LOCAL nLogUni:=0,nLogCaj:=0,nLogBot:=0,nLogMon:=0
+   LOCAL nFisUni:=0,nFisCaj:=0,nFisBot:=0,nFisMon:=0
+   LOCAL nDifUni:=0,nDifCaj:=0,nDifBot:=0,nDifMon:=0
+   LOCAL cAlmacen:="",cSql:=""
+   LOCAL oTable
+
+
+   oGenRep:cWhere:=" WHERE (DPMOVFIS.MIF_CODSUC"+GetWhere("=",oDp:cSucursal)+" OR DPMOVFIS.MIF_CODSUC IS NULL) AND "+;
+                          "(DPMOVFIS.MIF_NUMERO"+GetWhere("=",       RGO_C1)+" OR DPMOVFIS.MIF_NUMERO IS NULL) AND INV_CAPACI>0 AND INV_ESTADO='A'"
+
+   cAlmacen:=SqlGet("DPINVFIS","INF_CODALM","INF_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+                                            "INF_NUMERO"+GetWhere("=",       RGO_C1))
+
+//? "codigo de almacen",cAlmacen
+
+   cSql:=oGenRep:BuildSql()
+
+   //?CLPCOPY(CSQL)
+   oTable:=OpenTable(cSql,.T.)
+   oTable:Replace("INV_CXUND",0)
+   oTable:Replace("INV_COSPRO",0)
+   oTable:Replace("INV_COSCOM",0)
+   oTable:Replace("INV_ULTCOS",0)
+
+   // Logico
+   oTable:Replace("INV_LOGUNI",0)
+   oTable:Replace("INV_LOGCAJ",0)
+   oTable:Replace("INV_LOGBOT",0)
+   oTable:Replace("INV_LOGMON",0)
+
+   // Fisico
+   oTable:Replace("INV_FISUNI",0)
+   oTable:Replace("INV_FISCAJ",0)
+   oTable:Replace("INV_FISBOT",0)
+   oTable:Replace("INV_FISMON",0)
+
+   // Diferencia
+   oTable:Replace("INV_DIFUNI",0)
+   oTable:Replace("INV_DIFCAJ",0)
+   oTable:Replace("INV_DIFBOT",0)
+   oTable:Replace("INV_DIFMON",0)
+
+   oTable:GoTop()
+   WHILE !oTable:Eof()
+    nUndxCaj:=SqlGet("DPINVMED","IME_CANTID","IME_CODIGO"+GetWhere("=",oTable:INV_CODIGO)+" ORDER BY IME_CANTID DESC")
+//    nCosPro:=EJECUTAR("INVGETCOSPRO",oDp:cSucursal,oTable:INV_CODIGO,oDp:cUndMed,oDp:dFecha)
+//    nCosCom:=EJECUTAR("INVGETCOSCOM",oDp:cSucursal,oTable:INV_CODIGO,oDp:cUndMed,oDp:dFecha)
+//    nUltCos:=EJECUTAR("INVGETULTCOS",oDp:cSucursal,oTable:INV_CODIGO,oDp:cUndMed,oDp:dFecha)
+
+
+
+
+
+    oTable:Replace("INV_CXUND", nUndxCaj)
+    oTable:Replace("INV_COSPRO", nCosPro)
+    oTable:Replace("INV_COSCOM", nCosCom)
+    oTable:Replace("INV_ULTCOS", nUltCos)
+
+    // Logico
+    nLogUni:=EJECUTAR("INVGETEXI",oTable:INV_CODIGO,oDp:cUndMed,cAlmacen,oDp:cSucursal,oDp:dFecha)
+
+IF oTable:INV_CODIGO="0000033334"
+//? oTable:INV_CODIGO,nLogUni,oDp:cUndMed,cAlmacen,oDp:cSucursal,oDp:dFecha
+ENDIF
+
+    nLogCaj:=INT(DIV(nLogUni,nUndxCaj))
+    nLogBot:=MOD(nLogUni,IIF(nLogUni>0,nUndxCaj,nUndxCaj*-1))
+    nLogMon:=ROUND((nLogUni*nCosPro),2)
+
+    oTable:Replace("INV_LOGUNI",nLogUni)
+    oTable:Replace("INV_LOGCAJ",nLogCaj)
+    oTable:Replace("INV_LOGBOT",nLogBot)
+    oTable:Replace("INV_LOGMON",nLogMon)
+
+    // Fisico
+    nFisUni:=(oTable:MIF_CAJAS*nUndxCaj)+oTable:MIF_BOTEL
+    nFisCaj:=INT(DIV(nFisUni,nUndxCaj))
+    nFisBot:=MOD(nFisUni,IIF(nFisUni>0,nUndxCaj,nUndxCaj*-1))
+    nFisMon:=ROUND((nFisUni*nCosPro),2)
+
+    oTable:Replace("INV_FISUNI",nFisUni)
+    oTable:Replace("INV_FISCAJ",nFisCaj)
+    oTable:Replace("INV_FISBOT",nFisBot)
+    oTable:Replace("INV_FISMON",nFisMon)
+
+    // Diferencia
+    nDifUni:=(nLogUni-nFisUni)
+    nDifCaj:=INT(DIV(nDifUni,nUndxCaj))
+    nDifBot:=MOD(nDifUni,IIF(nDifUni>0,nUndxCaj,nUndxCaj*-1))
+    nDifMon:=ROUND((nDifUni*nCosPro),2)
+
+    oTable:Replace("INV_DIFUNI",nDifUni)
+    oTable:Replace("INV_DIFCAJ",nDifCaj)
+    oTable:Replace("INV_DIFBOT",nDifBot)
+    oTable:Replace("INV_DIFMON",nDifMon)
+
+    oTable:DbSkip()
+   ENDDO
+
+   // Crea el Temporal
+   IF ValType(oGenRep)="O".AND.(oGenRep:oRun:nOut=6 .OR. oGenRep:oRun:nOut=7 .OR. oGenRep:oRun:nOut=8)
+    oTable:CTODBF(oDp:cPathCrp+Alltrim(oGenRep:REP_CODIGO)+".DBF")
+    oGenRep:oRun:lFileDbf:=.T. // ya Existe
+   ENDIF
+   oTable:End()
+
+RETURN .T.
+// EOF
+

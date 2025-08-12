@@ -1,0 +1,457 @@
+// "NAME": "dpdocclimnu"
+// "DESCRIPTION": "Menú Finalización Documentos de Clientes"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cNumero,cCodigo,cNomDoc,cTipDoc,oForm,cAction,lPagEle,lDocGen)
+  LOCAL oBtn,oFontB,nAlto:=24-4,nAncho:=120,aBtn:={},I,nLin:=0,nHeight,nOption:=0,lContab:=.F.
+  LOCAL cEstado:="A",cCodVen:=STRZERO(1,6), cActual :="N",lFortxt:=.F.
+  LOCAL nInvCon:=1,cTipExp:="",cWhere:="1=0"
+  LOCAL lDocPrg:=.F.,lGenPro:=.F.,cNombre,bAction,nGroup
+   
+  DEFAULT cCodSuc:=oDp:cSucursal,;
+          cNumero:=STRZERO(1,10),;
+          cCodigo:=STRZERO(1,10),;
+          cNomDoc:="Factura de Ventas",;
+          cTipDoc:="FAV",;
+          cAction:=""
+
+  SysRefresh(.T.)
+
+    IF ValType(oForm)="O"
+      nInvCon:=oForm:nPar_InvCon // Inventario Afectado Contable
+      cCodVen:=oForm:DOC_CODVEN
+      nOption:=oForm:nOption
+      lContab:=oForm:lPar_ConAut
+      lFortxt:=oForm:lPar_ForTxt
+      lDocPrg:=oForm:lPar_DocPrg
+      lDocGen:=oForm:lDocGen 
+ 
+      DEFAULT oForm:lPagEle:=.F.
+
+      lPagEle:=oForm:lPagEle
+
+      cEstado:=LEFT(ALLTRIM(oForm:oEstado:GetText()),1)
+      cWhere:=oForm:cWhere
+      
+	  //Ejecuta Scanner segun definicion en Tipo de Documento de Cliente
+
+      IF oForm:nOption=1 .OR. oForm:nOption=3
+        EJECUTAR("DPDOCCLIDIG",cCodSuc,cTipDoc,cCodigo,cNumero,.T.)
+      ENDIF
+
+      SysRefresh(.T.)
+    ENDIF
+
+    IF cEstado="A" .AND. oDp:cForInv<>"Licores"
+      AADD(aBtn,{"Totalizar"  ,"MATH.BMP"       ,"TOTAL" })
+    ENDIF
+
+    //AADD(aBtn,{"Consultar"    ,"VIEW.BMP"       ,"VIEW" })
+
+    IF ValType(oForm)="O" .AND. oDoc:lPar_Pagos .AND. cEstado="A" .AND. oForm:nPar_CXC=0
+      AADD(aBtn,{"Recibir Anticipo"  ,"RECPAGO.BMP"       ,"ANTICIPO" })
+    ENDIF
+
+    IF ValType(oForm)="O" .AND. oDoc:lPar_Pagos .AND. cEstado="A" .AND. oForm:nPar_CXC<>0
+      AADD(aBtn,{"Recibo de Ingreso"  ,"RECPAGO.BMP"       ,"RECIBO" })
+    ENDIF
+
+    IF ValType(oForm)="O" .AND. cTipdoc="NEN" .AND. cEstado="A"
+      //AADD(aBtn,{"Forma Fiscal"  ,"btnformafiscal.BMP"       ,"FISCAL" })
+    ENDIF
+
+    IF ValType(oForm)="O" .AND. oForm:lPar_LibVta .AND. cEstado="A"
+      //AADD(aBtn,{"Forma Fiscal"  ,"btnformafiscal.BMP"       ,"FISCAL" })
+    ENDIF
+
+    // Revisar si está actualizado, para no mostrar boton de contabilizar.
+    cActual:=EJECUTAR("DPDOCVIEWCON",oForm:DOC_CODSUC,oForm:DOC_TIPDOC,oForm:DOC_CODIGO,oForm:DOC_NUMERO,"D",.T.,.F.)
+
+    IF ValType(oForm)="O" .AND. oDoc:lPar_Contab .AND. nInvCon<>0 .AND. cEstado<>"N" .AND. cActual <> "S" .AND. oDp:cIdApl<>"1"
+      AADD(aBtn,{"Contabilizar"  ,"CONTABILIZAR.BMP"       ,"CONTAB" })
+    ENDIF
+
+    //Percepción de IGTF
+    AADD(aBtn,{"Comprobante IGTF","%.BMP","IGTF" })
+
+    cTipExp:=SQLGET("DPTIPDOCCLI","TDC_DOCDES,TDC_DESCRI,TDC_GENPRO","TDC_TIPO"+GetWhere("=",cTipDoc))
+    lGenPro:=IIF(!Empty(oDp:aRow),oDp:aRow[3],lGenPro)
+
+    IF !Empty(cTipExp)
+      lGenPro:=oDp:aRow[3]
+
+      SQLGET("DPTIPDOCCLI","TDC_DOCDES,TDC_DESCRI","TDC_TIPO"+GetWhere("=",cTipExp))
+      AADD(aBtn,{ALLTRIM(oDp:aRow[2])    ,"exportdocum.bmp"      ,"EXPORTAR" })
+    ENDIF
+
+    AADD(aBtn,{"Otros Datos"    ,"XEDIT.BMP"      ,"OTROS" })
+    AADD(aBtn,{"Imprimir"       ,"XPRINT.BMP"     ,"PRINT" })
+
+    IF oForm:lPar_ForTxt
+      AADD(aBtn,{"Imprimir en Texto" ,"IMPRESORATXT.BMP"     ,"IMPFOR" })
+    ENDIF
+
+    AADD(aBtn,{"Digitalización" ,"ADJUNTAR.BMP"     ,"DIGITALIZAR" })
+ 
+    IF lGenPro .AND. "93"$oDp:cIdApl
+      AADD(aBtn,{oDp:xDPCENCOS ,"Proyectos.bmp"      ,"CENCOS" })
+    ENDIF
+
+    IF cTipDoc="SIN"
+      AADD(aBtn,{"Imprimir Etiquetas" ,"barcode.bmp"     ,"IMPBARCODE" })
+    ENDIF
+
+    IF "93"$oDp:cIdApl
+      AADD(aBtn,{"Expediente"      ,"XEXPEDIENTE.BMP","EXP"   })
+    ENDIF
+
+    IF lDocPrg .AND. (ISTABINC("DPCLIENTEPROG") .OR. ISTABMOD("DPCLIENTEPROG"))
+      AADD(aBtn,{oDp:xDPCLIENTEPROG,"FACTURAPER.BMP" ,"FACPROG" })
+    ENDIF
+
+    AADD(aBtn,{"Reactivación para Impresion" ,"check.bmp"     ,"ACTIVAR" })
+
+    AADD(aBtn,{"Salir"      ,"XSALIR.BMP"     ,"EXIT"  })
+
+    cNombre:=SQLGET("DPCLIENTES","CLI_NOMBRE","CLI_CODIGO"+GetWhere("=",cCodigo))
+
+    DEFINE FONT oFontB  NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+
+    DpMdi(cNomDoc,"oDpCliMnu","TEST.EDT")
+
+      oDpCliMnu:cCodigo   :=cCodigo
+      oDpCliMnu:cNombre   :=cNombre
+      oDpCliMnu:lSalir    :=.F.
+      oDpCliMnu:nHeightD  :=45
+      oDpCliMnu:lMsgBar   :=.F.
+      oDpCliMnu:oGrp      :=NIL
+      oDpCliMnu:cCodSuc   :=cCodSuc
+      oDpCliMnu:cTipDoc   :=cTipDoc
+      oDpCliMnu:cNumero   :=cNumero
+      oDpCliMnu:cCodVen   :=cCodVen
+      oDpCliMnu:oForm     :=oForm
+      oDpCliMnu:cNomDoc   :=cNomDoc
+      oDpCliMnu:nOption   :=nOption
+      oDpCliMnu:lMsgBar   :=.F.
+      oDpCliMnu:aBtn      :=ACLONE(aBtn)
+      oDpCliMnu:nCrlPane  :=15990760 // 16772810
+      oDpCliMnu:lContab   :=lContab
+      oDpCliMnu:cNomDoc   :=cNomDoc
+      oDpCliMnu:cTipExp   :=cTipExp
+      oDpCliMnu:cWhere    :=cWhere
+      oDpCliMnu:lPagEle   :=lPagEle
+      oDpCliMnu:lDocGen   :=lDocGen
+
+      oDpCliMnu:Windows(0,0,620,415)
+
+      @ 48, -1 OUTLOOK oDpCliMnu:oOut ;
+               SIZE 150+250, oDpCliMnu:oWnd:nHeight()-90;
+               PIXEL ;
+               FONT oFontB ;
+               OF oDpCliMnu:oWnd;
+               COLOR CLR_BLACK,oDpCliMnu:nCrlPane 
+
+      DEFINE GROUP OF OUTLOOK oDpCliMnu:oOut PROMPT "&Opciones"
+
+      FOR I=1 TO LEN(aBtn)
+
+        DEFINE BITMAP OF OUTLOOK oDpCliMnu:oOut ;
+               BITMAP "BITMAPS\"+aBtn[I,2];
+               PROMPT aBtn[I,1];
+               ACTION 1=1
+
+        nGroup:=LEN(oDpCliMnu:oOut:aGroup)
+        oBtn:=ATAIL(oDpCliMnu:oOut:aGroup[ nGroup, 2 ])
+
+        bAction:=BloqueCod("oDpCliMnu:DOCPRORUN(["+aBtn[I,3]+"])")
+
+        oBtn:bAction:=bAction
+
+        oBtn:=ATAIL(oDpCliMnu:oOut:aGroup[ nGroup, 3 ])
+        oBtn:bLButtonUp:=bAction
+
+      NEXT I
+
+      @ 0, 100 SPLITTER oDpCliMnu:oSpl ;
+               VERTICAL ;
+               PREVIOUS CONTROLS oDpCliMnu:oOut ;
+               LEFT MARGIN 70 ;
+               RIGHT MARGIN 200 ;
+               SIZE 40, 10  PIXEL ;
+               OF oDpCliMnu:oWnd ;
+               _3DLOOK ;
+               UPDATE
+
+      DEFINE DIALOG oDpCliMnu:oDlg FROM 0,oDpCliMnu:oOut:nWidth() TO oDpCliMnu:nHeightD,700;
+             TITLE cNombre STYLE WS_CHILD OF oDpCliMnu:oWnd;
+             PIXEL COLOR NIL,oDp:nGris
+
+      @ .1,.2 GROUP oDpCliMnu:oGrp TO 10,10 PROMPT "Número ["+oDpCliMnu:cNumero+"]"
+
+      @ .5,.5 SAY oDpCliMnu:cNombre SIZE 190,10;
+              COLOR CLR_WHITE,12615680;
+              FONT oFontB
+
+      ACTIVATE DIALOG oDpCliMnu:oDlg NOWAIT VALID .F.
+
+      oDpCliMnu:Activate("oDpCliMnu:FRMINIT()",,"oDpCliMnu:oSpl:AdjRight()")
+ 
+      IF lGenPro
+        EJECUTAR("DPDOCCLIASGPRO",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero)
+      ENDIF
+
+      IF !Empty(cAction)
+        oDpCliMnu:DOCPRORUN(cAction)
+      ENDIF
+
+RETURN .T.
+
+FUNCTION FRMINIT()
+  oDpCliMnu:oWnd:bResized:={||oDpCliMnu:oDlg:Move(0,0,oDpCliMnu:oWnd:nWidth(),50,.T.),;
+                              oDpCliMnu:oGrp:Move(0,0,oDpCliMnu:oWnd:nWidth()-15,oDpCliMnu:nHeightD,.T.)}
+
+  EVal(oDpCliMnu:oWnd:bResized)
+RETURN .T.
+
+//Iniciación
+FUNCTION DOCPROMNUINI()
+  oBtn:=oDpCliMnu:oDlg:aControls[1]
+  oDpCliMnu:oWnd:Move(0,0)
+  DPFOCUS(oBtn)
+  SysRefresh(.T.)
+RETURN .T.
+
+//Ejecutar
+FUNCTION DOCPRORUN(cAction)
+  LOCAL oForm:=oDpCliMnu:oForm,cWhere,lEdit:=.T.,cSerie,cWhere
+  LOCAL oCliRec,cTipExp,bBlq,nNumMain:=0,cTitle:="",bForTXT,cNumero,oRep,oTable
+
+    IF cAction="FISCAL"
+      RETURN EJECUTAR("DPDOCNUMFIS",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero,.T.)
+    ENDIF
+
+    IF cAction="IMPBARCODE"
+      EJECUTAR("ZEBRA",oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero,.T.)
+    ENDIF
+
+    IF cAction="EXPORTAR"
+      cTipExp:=SQLGET("DPTIPDOCCLI","TDC_DOCDES,TDC_DESCRI","TDC_TIPO"+GetWhere("=",oDpCliMnu:cTipDoc))
+
+      IF !Empty(cTipExp)
+        CursorWait()
+        EJECUTAR("DPDOCCLIEXPMNU",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cNumero,oDpCliMnu:cTipExp,oDpCliMnu:lPagEle,oDpCliMnu:lDocGen)
+      ENDIF
+      RETURN
+    ENDIF
+
+    IF cAction="EXIT"
+      oDpCliMnu:Close()
+      IF ValType(oForm)="O" .AND. ValType(oForm:oDlg)="O" .AND. oForm:oDlg:hWnd>0
+        DpFocus(oForm:oDlg)
+      ENDIF
+      RETURN .T.
+    ENDIF
+
+    IF cAction="PAGAR"
+      RETURN EJECUTAR("DPDOCCLIPAG",oDpCliMnu:cCodSuc,;
+                                    oDpCliMnu:cTipDoc,;
+                                    oDpCliMnu:cCodigo,;
+                                    oDpCliMnu:cNumero,;
+                                    oDpCliMnu:cNomDoc)
+
+    ENDIF
+
+    IF cAction="RECIBO" .OR. cAction="ANTICIPO"
+      oCliRec:=EJECUTAR("DPDOCCLIPAG2",oDpCliMnu:cCodSuc,;
+                                       oDpCliMnu:cTipDoc,;
+                                       oDpCliMnu:cCodigo,;
+                                       oDpCliMnu:cNumero,;
+                                       oDpCliMnu:cNomDoc,;
+                                       oDpCliMnu:cCodVen,;
+                                       cAction="ANTICIPO",;
+                                       oDpCliMnu:lPagEle)
+
+      oCliRec:=oDp:oCliRec
+      oCliRec:oFrmDoc:=oDpCliMnu:oForm
+      RETURN 
+    ENDIF
+
+    IF cAction="TOTAL"
+      lEdit:=IIF( ValType(oForm)="O" .AND. oDpCliMnu:nOption=0 , .F. , lEdit)
+
+      EJECUTAR("DOCTOTAL", IIF( ValType(oForm)="O" .AND. oDpCliMnu:nOption=3 , oForm ,  {oDpCliMnu:cTipDoc,;
+                                oDpCliMnu:cCodSuc,;
+                                oDpCliMnu:cNumero,;
+                                oDpCliMnu:cCodigo,;
+                                oDpCliMnu:cNomDoc} ) , .T. , NIL , NIL , .T. , lEdit )
+
+      //Verifica que la factura Anterior es la Misma
+      IF (ValType(oDpCliMnu:oForm)="O" .AND. oDpCliMnu:oForm:oWnd:hWnd>0 .AND.;
+                                             oDpCliMnu:oForm:nOption<>1  .AND.;
+                                             oDpCliMnu:cNumero=oDpCliMnu:oForm:DOC_NUMERO)
+      
+   	    oDpCliMnu:oForm:DOC_NETO:=oDp:nNeto
+        oDpCliMnu:oForm:DOC_DCTO:=oDp:nDesc  
+        oDpCliMnu:oForm:oNeto:Refresh(.T.)
+        oDpCliMnu:oForm:oDOC_DCTO:Refresh(.T.)
+      ENDIF
+
+    // Debe Re-Contabilizar
+      IF oDpCliMnu:lContab .AND. oDpCliMnu:nOption<>0
+        MsgRun("Contabilizando Documento "+oDpCliMnu:cNumero ,"Por favor Espero",{||;
+                EJECUTAR("DPDOCCONTAB", NIL,oDpCliMnu:cCodSuc,;
+                                            oDpCliMnu:cTipDoc,;
+                                            oDpCliMnu:cCodigo,;
+                                            oDpCliMnu:cNumero,.T.,.F.) })
+
+      ENDIF
+      RETURN .T.
+    ENDIF
+
+//Bloque Modificado para Agregar Opciones de Impresion Directa en TXT por el TPV *EYNG*20191029
+
+    IF cAction="PRINT"
+      bForTXT:=SQLGET("DPTIPDOCCLI","TDC_FORTXT","TDC_TIPO"+GetWhere("=",oDpCliMnu:cTipDoc))
+
+      IF bForTXT 
+        IF oDp:cForInv="Licores" 
+          EJECUTAR("LIC_IMPOUTLPTLIC",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero)
+        ELSE
+          EJECUTAR("ERP_IMPOUTLPT"   ,oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero)
+        ENDIF
+      ELSE  
+
+        cSerie  :=MYSQLGET("DPTIPDOCCLI"  ,"TDC_SERIEF","TDC_TIPO"+GetWhere("=",oDpCliMnu:cTipDoc))
+        cWhere:="DOC_TIPDOC"+GetWhere("=",oDpCliMnu:cTipDoc)
+        oDp:cDocNumIni:=oDpCliMnu:cNumero
+        oDp:cDocNumFin:=oDpCliMnu:cNumero
+
+        oDp:oGenRep:aCargo:=oDpCliMnu:cTipDoc
+
+        bBlq:=[SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,"]+oDpCliMnu:cWhere+[")]
+
+        oDp:oGenRep:bPostRun:=BLOQUECOD(bBlq) 
+
+      ENDIF
+    ENDIF
+
+    IF cAction="IMPFOR"
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDpCliMnu:cCodSuc)+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oDpCliMnu:cTipDoc)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oDpCliMnu:cNumero)+" AND "+;
+              "DOC_TIPTRA"+GetWhere("=","D")
+              
+      EJECUTAR("FMTRUN","DPDOCCLI","DPDOCCLI"+oDpCliMnu:cTipDoc,oDpCliMnu:cNomDoc,cWhere)
+    ENDIF
+
+    IF cAction="DIGITALIZAR"
+      EJECUTAR("DPDOCCLIDIG",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero)
+    ENDIF
+
+    //Asignación de Proyecto
+    IF cAction="CENCOS"
+      EJECUTAR("DPDOCCLIASGPRO",oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cCodigo,oDpCliMnu:cNumero)
+    ENDIF
+
+    IF cAction="EXP"
+      RETURN EJECUTAR("DPDOCCLIEXP",NIL,oDpCliMnu:cCodSuc,;
+                                        oDpCliMnu:cTipDoc,;
+                                        oDpCliMnu:cCodigo,;
+                                        oDpCliMnu:cNumero,;
+                                        oDpCliMnu:cNomDoc)
+
+    ENDIF
+
+    IF cAction="OTROS"
+      RETURN EJECUTAR("DPDOCCLIOTR",{oDpCliMnu:cTipDoc,;
+                                     oDpCliMnu:cCodSuc,;
+                                     oDpCliMnu:cNumero,;
+                                     oDpCliMnu:cCodigo,;
+                                     oDpCliMnu:cNomDoc},.T.,)
+    ENDIF
+
+    IF cAction="CONTAB"
+      //Verifica si está el comprobante actualizado... 
+      //IF !EJECUTAR("DPDOCCLIISDEL",oForm)
+        //RETURN .F.
+      //ENDIF
+
+      EJECUTAR("DPDOCCONTAB", NIL,oDpCliMnu:cCodSuc,;
+                                  oDpCliMnu:cTipDoc,;
+                                  oDpCliMnu:cCodigo,;
+                                  oDpCliMnu:cNumero,.T.,.T.)
+    ENDIF
+
+    IF cAction="IGTF"
+      oDp:cNumeroIni:=oDpCliMnu:cNumero
+      oDp:cNumeroFin:=oDpCliMnu:cNumero
+
+      //Encontrar IGTF del Documento
+      oTable:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_NUMERO,DOC_FECHA FROM DPDOCCLI "+;
+                        "WHERE DOC_CODSUC"+GetWhere("=",oDpCliMnu:cCodSuc)+" "+;
+                        "AND DOC_CODIGO"+GetWhere("=",oDpCliMnu:cCodigo)+" "+;
+                        "AND DOC_TIPAFE"+GetWhere("=",oDpCliMnu:cTipDoc)+" "+;
+                        "AND DOC_FACAFE"+GetWhere("=",oDpCliMnu:cNumero)+" "+;
+                        "AND DOC_TIPDOC"+GetWhere("=","IGT")+" AND DOC_ACT=1 ORDER BY DOC_NUMERO DESC LIMIT 1",.T.)
+
+      //oTable:Browse()
+      IF oTable:RecCount()=0
+        MsgAlert("IGTF NO fue aplicado a la factura: "+oDpCliMnu:cTipDoc+" - "+oDpCliMnu:cNumero+CRLF+;
+                 "","Ningun Comprobante para Imprimir")
+     
+        oTable:End()
+        RETURN .F.
+      ENDIF
+
+      oRep:=REPORTE("DOCIGT")
+      oRep:SetRango(1,oTable:DOC_NUMERO,oTable:DOC_NUMERO)
+      oRep:SetRango(2,oDpCliMnu:cCodigo,oDpCliMnu:cCodigo)
+      oTable:End()
+      RETURN oRep
+    ENDIF
+
+    IF cAction="FACPROG" 
+      EJECUTAR("DPDOCPROG", oDpCliMnu:cCodSuc,;
+                            oDpCliMnu:cTipDoc,;
+                            oDpCliMnu:cCodigo,;
+                            oDpCliMnu:cNumero)
+
+
+    ENDIF
+
+    IF cAction="VIEW" 
+      EJECUTAR("DPDOCCLIFAVCON",NIL,oDpCliMnu:cCodSuc,oDpCliMnu:cTipDoc,oDpCliMnu:cNumero,oDpCliMnu:cCodigo)
+    ENDIF
+
+    IF cAction="ACTIVAR" .AND. MYSQLGET("DPDOCCLI","DOC_IMPRES",oDpCliMnu:cWhere)
+      IF MSgYesNo("Esta Procedimiento Registra El Documento Como:"+CRLF+;
+                  "* NO IMPRESO * "+CRLF+CRLF+;
+                  "Le Permite Volverlo a Imprimir de Forma Directa o por Lotes. "+CRLF+CRLF+;
+                  "Esta Accion es Irreversible y Puede Ocasionar Error en Los,  "+CRLF+;
+                  "Correlativos de Control. Debe Estar Seguro(a) De Lo Que Hace!"+CRLF+CRLF+;
+                  "DESEA CONTINUAR?","Activar Documento para Impresora TXT")
+
+        SQLUPDATE("DPDOCCLI","DOC_IMPRES",.F.,oDpCliMnu:cWhere)
+        SQLUPDATE("DPDOCCLI","DOC_FCHIMP",CTOD(""),oDpCliMnu:cWhere)
+
+        MsgAlert("Proceso Concluido  ' ;) ' ","Documento Reactivado")
+      ENDIF
+    ENDIF
+
+RETURN .T.
+
+FUNCTION MNUCERRAR()
+  LOCAL oForm:=oDpCliMnu:oForm
+
+    oDpCliMnu:Close()
+
+    IF ValType(oForm)="O" .AND. ValType(oForm:oDlg)="O" .AND. oForm:oDlg:hWnd>0
+      DpFocus(oForm:oDlg)
+    ENDIF
+RETURN .T.
+//EOF()

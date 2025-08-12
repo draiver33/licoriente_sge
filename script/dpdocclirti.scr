@@ -1,0 +1,625 @@
+// "NAME": "dpdocclirti"
+// "DESCRIPTION": "Aplicar Retenciones de IVA"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPDOCCLI"]
+// "DATA": ["DPDOCCLIRTI"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cTipDoc,cCodCli,cNumero,cNomDoc,nOption) 
+  LOCAL oTableDoc,oFont,oCol,oBrw,oFont,oFont2,oFont3,oFontB,oTable,nSaldo:=0
+  LOCAL cSql,cWhere,aData:={},cEstado:="Pendiente de Pago",aValue:={},cIdFrm:="",aData:={}
+  LOCAL dFecha:=oDp:dFecha,cTitle:="Incluir",cNumTit:="",cDocOrg,cEstado,cMsg:=""
+
+  DEFAULT cTipDoc:="FAV" ,;
+          cCodSuc:=oDp:cSucursal ,;
+          cCodCli:=STRZERO(1,10),;
+          cNumero:=STRZERO(2,10),;
+          cNomDoc:="Factura",nOption:=1
+
+    IF cTipDoc="RET"
+      cWhere:="RXC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+              "RXC_DOCTIP"+GetWhere("=",cTipDoc)+" AND "+;
+              "RXC_DOCNUM"+GetWhere("=",cNumDoc)
+
+      oTable:=OpenTable("SELECT RXC_TIPDOC,RXC_NUMDOC FROM DPDOCCLIISLR WHERE "+cWhere,.T.)
+      cTipDoc:=oTable:RXC_TIPDOC
+      cNumero:=oTable:RXC_NUMDOC
+      oTable:End()
+
+      IF Empty(cTipDoc)
+        RETURN EJECUTAR("DPDOCCLIISLR",cCodSuc,cTipDoc,cCodCli,cNumero,cNomDoc)
+      ENDIF
+    ENDIF
+
+    IF cTipDoc="RTI" .OR. cTipDoc="RVI"
+      cSql:="SELECT RTI_TIPDOC,RTI_DOCNUM FROM DPDOCCLIRTI WHERE "+;
+            "RTI_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+            "RTI_DOCTIP"+GetWhere("=",cTipDoc  )+" AND "+;
+            "RTI_NUMERO"+GetWhere("=",cNumero)
+
+      oTable:=OpenTable(cSql,.T.)
+      cTipDoc:=oTable:RTI_TIPDOC
+      cNumero:=oTable:RTI_DOCNUM
+      oTable:End()
+    ENDIF
+
+    cIdFrm:=cCodSuc+cTipDoc+cNumero
+
+/*
+    IF ISEDTIDRUN(cIdFrm,"oFrmRti",@aData)
+      RETURN .T.
+    ENDIF
+*/
+
+    cEstado:=MYSQLGET("DPDOCCLI","DOC_ESTADO","DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                              "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+                                              "DOC_NUMERO"+GetWhere("=",cNumero)+" AND DOC_TIPTRA='D'")
+
+    IF cEstado="NU" .OR. cEstado="PA"
+      cMsg:=IIF(cEstado="NU","Documento Anulado","Documento Pagado")
+      MensajeErr(cMsg,"Operación Negada")
+      RETURN .F.
+    ENDIF
+  
+    cSQL:="SELECT * FROM DPDOCCLI WHERE "+;
+          "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+          "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+          "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+          "DOC_TIPTRA='D' "
+
+    oTableDoc:=OpenTable(cSql,.T.)
+    //oTableDoc:Browse()
+
+    AEVAL(oTableDoc:aFields,{|a,n|AADD(aValue,oTableDoc:FieldGet(n))})
+
+    EJECUTAR("DPDOCCLIIMP",cCodSuc,cTipDoc,cCodCli,cNumero,.F.,oTableDoc:DOC_DCTO,oTableDoc:DOC_RECARG,oTableDoc:DOC_OTROS,"V",cDocOrg)
+    oTableDoc:End()
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+            "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+            "DOC_CODIGO"+GetWhere("=",cCodCli)+" AND DOC_ACT=1 "
+
+    IF cTipDoc="CRE"
+      nSaldo:=SQLGET("DPDOCCLI","SUM(DOC_NETO*DOC_CXC)",cWhere)
+      nSaldo:=nSaldo*-1
+    ELSE 
+      nSaldo:=SQLGET("DPDOCCLI","SUM(DOC_NETO*DOC_CXC)",cWhere)
+    ENDIF
+
+    cSQL:="SELECT * FROM DPDOCCLIRTI WHERE "+;
+          "RTI_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+          "RTI_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+          "RTI_NUMERO"+GetWhere("=",cNumero)
+
+    oTable:=OpenTable(cSql,.T.)
+    oTable:cPrimary:="RTI_CODSUC,RTI_TIPDOC,RTI_NUMERO"
+    //oTable:Browse()
+
+    IF oTable:RecCount()>0 .AND. (nOption=1 .OR. nOption=3)
+      cTitle :="Modificar "
+      cNumTit:="["+oTable:RTI_DOCNUM+"]"
+      nOption:=3
+    ENDIF
+
+    oTable:End()
+
+    DEFINE FONT oFontB   NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFont2   NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+    DEFINE FONT oFont3   NAME oDp:cFont SIZE 0,oDp:nFont BOLD 
+
+    oFrmRti:=DPEDIT():New(cTitle+" Retención de I.V.A. "+cNumTit,"DPDOCCLIRTI.EDT","oFrmRti",.F.)
+
+    oFrmRti:nOption  :=nOption
+    oFrmRti:SetTable( oTable , .F. ) 
+    oTable:End()
+    
+    oFrmRti:RTI_CODSUC:=cCodSuc
+    oFrmRti:RTI_TIPDOC:=cTipDoc
+    oFrmRti:RTI_NUMERO:=cNumero
+    oFrmRti:cCodCli   :=cCodCli
+    //oFrmRti:RTI_FECHA :=dFecha
+    oFrmRti:RTI_TIPTRA:='D'    
+    oFrmRti:oPagos    :=NIL
+    oFrmRti:lMsgBar   :=.F.
+    oFrmRti:cRTINUMCLI:=oFrmRti:RTI_NUMCLI
+    oFrmRti:cTipRti   :=IIF(EJECUTAR("DPTIPCXC",cTipDoc)=1,"RTI","RVI")
+    oFrmRti:cIdFrm    :=cIdFrm
+
+    oFrmRti:RTI_MONTO :=SQLGET("DPDOCCLI","DOC_NETO,DOC_FECHA" , "DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                                                 "DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti  )+" AND "+;
+                                                                 "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+                                                                 "DOC_CODIGO"+GetWhere("=",cCodCli)+" AND "+;
+                                                                 "DOC_TIPTRA"+GetWhere("=","D"))
+
+
+
+    oFrmRti:nIva      :=oDp:nIva
+    oFrmRti:nSaldo    :=nSaldo
+    oFrmRti:aValue    :=ACLONE(aValue)
+
+    IF nOption=1
+      oFrmRti:RTI_PORCEN:=oDp:nPorRti
+    ENDIF
+  
+    ofrmRti:RTI_MONTO:=PORCEN(oFrmRti:RTI_PORCEN, oFrmRti:nIVA)
+
+    IF oFrmRti:nSaldo<oFrmRti:RTI_MONTO
+      cMsg:=IIF(nSaldo=0,"Documento Pagado en Recibo "+oTableDoc:DOC_RECNUM ,cEstado)
+      MsgAlert("El Saldo del Documento ( "+ALLTRIM(STR(nSaldo))+" ) es Insuficiente Para Aplicar Retencion ( "+ALLTRIM(STR(oFrmRti:RTI_MONTO))+" )","Saldo Insuficiente")
+      RETURN .F.
+    ENDIF
+
+    oFrmRti:RTI_FECHA :=oDp:aQuery[2]
+    oFrmRti:DOC_FECHA :=oTableDoc:DOC_FECHA
+
+    oFrmRti:cNomCli:=SQLGET("DPCLIENTES","CLI_NOMBRE","CLI_CODIGO"+GetWhere("=",cCodCli))
+    oFrmRti:nIva   :=oDp:nIva
+
+    AADD(aData,{"Documento:"       ,"["+oTableDoc:DOC_TIPDOC+"] "+ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_DESCRI,TDC_CXC","TDC_TIPO"+GetWhere("=",oTableDoc:DOC_TIPDOC)))})
+    oFrmRti:nCxC:=IIF( !Empty(oDp:aRow) ,  oDp:aRow[2] , "N" )
+    oFrmRti:nCxC:=IIF( oFrmRti:nCxC="D", +1 , oFrmRti:nCxC )
+    oFrmRti:nCxC:=IIF( oFrmRti:nCxC="C", -1 , oFrmRti:nCxC )
+    oFrmRti:cTipDoc:="RTI"
+
+    oDp:nMontoEx:=oDp:nMontoEx*oFrmRti:nCxC
+    oDp:nBaseNet:=oDp:nBaseNet*oFrmRti:nCxC
+    oDp:nIva    :=oDp:nIva    *oFrmRti:nCxC
+
+    AADD(aData,{"Estado:"          , SAYOPTIONS("DPDOCCLI","DOC_ESTADO",cEstado)})
+    AADD(aData,{"Número:"          ,oTableDoc:DOC_NUMERO})
+    AADD(aData,{"# Control Fiscal:",oTableDoc:DOC_NUMFIS})
+    AADD(aData,{"Fecha:"           ,oTableDoc:DOC_FECHA })
+    AADD(aData,{"Neto:"            ,TRAN(oTableDoc:DOC_NETO*oFrmRti:nCxC,"999,999,999,999.99") })
+    AADD(aData,{"Saldo:"           ,TRAN(nSaldo            ,"999,999,999,999.99")+ SAYOPTION("DPDOCCLI","DOC_ESTADO",oTableDoc:DOC_ESTADO) })
+    AADD(aData,{"Exento:"          ,TRAN(oDp:nMontoEx      ,"999,999,999,999.99") })
+    AADD(aData,{"Base Imponible:"  ,TRAN(oDp:nBaseNet      ,"999,999,999,999.99") })
+    AADD(aData,{"I.V.A.:"          ,TRAN(oDp:nIva           ,"999,999,999,999.99") })
+
+    oFrmRti:CreateWindow()
+
+    @ 1,.5 GROUP oFrmRti:oGrupo1 TO 4, 3.5 PROMPT " Cliente: "+cCodCli
+    @ 1,.5 GROUP oFrmRti:oGrupo1 TO 4, 3.5 PROMPT " Retención del Cliente "
+
+    @ 1,1 SAY oFrmRti:cNomCli
+
+    oBrw:=TXBrowse():New(oFrmRti:oDlg )
+    oBrw:SetArray( aData ,.F.)
+    oBrw:lHScroll:=.F.
+    oBrw:lVScroll:=.F.
+    oBrw:l3D     :=.F.
+    oBrw:lRecordSelector:=.F.
+    oFrmRti:oBrw:=oBrw
+
+    oBrw:oFont   :=oFontB
+
+    oCol:=oBrw:aCols[1]
+    oCol:cHeader      := "Campo"
+    oCol:nWidth       := 160
+    oCol:oHeaderFont  := oFont2
+    oCol:oDataFont    := oFont2
+    oCol:nDataStrAlign:= AL_RIGHT
+    oCol:bClrStd      := {|oBrw|oBrw:=oFrmRti:oBrw,{CLR_BLUE, iif( oBrw:nArrayAt%2=0,16770764,16774636 ) } }
+    oCol:bClrHeader   := {|oBrw|oBrw:=oFrmRti:oBrw,{CLR_BLUE,12582911}}
+
+    oCol:=oBrw:aCols[2]
+    oCol:cHeader      := "Descripción"
+    oCol:nWidth       := 430
+    oCol:oHeaderFont  := oFontB
+    oBrw:bClrStd      := {|oBrw|oBrw:=oFrmRti:oBrw,{CLR_BLACK, iif( oBrw:nArrayAt%2=0,16770764,16774636 ) } }
+    oCol:bClrHeader   := {|oBrw|oBrw:=oFrmRti:oBrw,{CLR_BLUE,12582911}}
+
+    oBrw:CreateFromCode()
+
+    // Campo :   RTI_NUMCLI
+    // Uso   :  Número de Transacción del Cliente                    
+    @ 12, 1.0 GET oFrmRti:oRTI_NUMCLI  VAR oFrmRti:RTI_NUMCLI;
+              WHEN (AccessField("DPDOCCLIRTI","RTI_NUMCLI",oFrmRti:nOption);
+              .AND. oFrmRti:nOption!=0 .AND. oFrmRti:nIva>0)
+
+    IF !Empty(oFrmRti:RTI_NUMCLI)
+      oFrmRti:nOption=0
+    ENDIF
+
+    oFrmRti:oRTI_NUMCLI:cMsg    :="Número de Transacción"
+    oFrmRti:oRTI_NUMCLI:cToolTip:="Número de Transacción"
+
+    //@ 12,1.0 SAY "# del "+oDP:XDPCLIENTES
+    @ 12,1.0 SAY "# Compr. Ret."
+
+    // Campo : RTI_PORCEN
+    // Uso   : Descripción                             
+    @ 12, 1.0 GET oFrmRti:oRTI_PORCEN  VAR oFrmRti:RTI_PORCEN;
+              VALID (oFrmRti:oRTI_MONTO:VARPUT(PORCEN(oFrmRti:RTI_PORCEN,oFrmRti:nIva),.T.),.T.);
+              PICTURE "999.99" RIGHT;
+              WHEN (AccessField("DPDOCCLIRTI","RTI_PORCEN",oFrmRti:nOption);
+              .AND. oFrmRti:nOption!=0 .AND. oFrmRti:nIva>0 .AND. oFrmRti:nSaldo<>0)
+
+    oFrmRti:oRTI_PORCEN:cMsg    :="% de Retención"
+    oFrmRti:oRTI_PORCEN:cToolTip:="% de Retención"
+
+    @ 12,1.0 SAY "%Ret." RIGHT
+
+    // Campo : RTI_MONTO 
+    // Uso   : Monto Retenido                        
+    @ 12, 1.0 GET oFrmRti:oRTI_MONTO   VAR oFrmRti:RTI_MONTO;
+              VALID oFrmRti:VRTIMONTO();
+              PICTURE "999,999,999,999.99" RIGHT;
+              WHEN (AccessField("DPDOCCLIRTI","RTI_MONTO",oFrmRti:nOption);
+              .AND. oFrmRti:nOption!=0 .AND. oFrmRti:nIva>0 .AND. oFrmRti:nSaldo<>0)
+
+    oFrmRti:oRTI_MONTO:cMsg    :="Monto Retenido"
+    oFrmRti:oRTI_MONTO:cToolTip:="Monto Retenido"
+
+    @ 12,1.0 SAY "Monto Retención" RIGHT
+
+    // Campo : RTI_FECHA 
+    // Uso   : Fecha de Retención                  
+    @ 12,12 BMPGET oFrmRti:oRTI_FECHA  VAR oFrmRti:RTI_FECHA PICTURE "99/99/9999";
+            NAME "BITMAPS\Calendar.bmp";
+            ACTION LbxDate(oFrmRti:oRTI_FECHA ,oFrmRti:RTI_FECHA);
+            VALID (EJECUTAR("DPVALFECHA",oFrmRti:RTI_FECHA,.T.,.T.)) .AND. oFrmRti:SETFCHDEC();
+            WHEN (AccessField("DPDOCCLI","DOC_FECHA",oFrmRti:nOption);
+                   .AND. oFrmRti:nOption!=0 );
+            SIZE 41,10
+  
+    oFrmRti:oRTI_FECHA:cMsg    :="Fecha de la Retención"
+    oFrmRti:oRTI_FECHA:cToolTip:="Fecha de la Retención"
+
+    @ 12,1.0 SAY "Fecha Emisión" RIGHT
+
+    // Campo : RTI_FCHDEC 
+    // Uso   : Fecha de Retención                  
+
+    @ 12,12 BMPGET oFrmRti:oRTI_FCHDEC  VAR oFrmRti:RTI_FCHDEC PICTURE "99/99/9999";
+            NAME "BITMAPS\Calendar.bmp";
+            ACTION LbxDate(oFrmRti:oRTI_FCHDEC ,oFrmRti:RTI_FCHDEC);
+            VALID (EJECUTAR("DPVALFECHA",oFrmRti:RTI_FCHDEC,.T.,.T.));
+                  .AND. oFrmRti:RTI_FCHDEC>=oFrmRti:RTI_FECHA;
+            WHEN (AccessField("DPDOCCLI","RTI_FCHDEC",oFrmRti:nOption);
+                   .AND. oFrmRti:nOption!=0 );
+            SIZE 41,10
+    
+    oFrmRti:oRTI_FCHDEC:cMsg    :="Fecha de la Retención"
+    oFrmRti:oRTI_FCHDEC:cToolTip:="Fecha de la Retención"
+
+    @ 12,1.0 SAY "Fecha Declarar" RIGHT
+
+    oFrmRti:Activate({||oFrmRti:INICIO()})
+    oFrmRti:ButtonBar()
+RETURN .T.
+
+FUNCTION ACEPTAR()
+  LOCAL oTable,cSql,cWhere:="",cNumero,cChar,lReturn:=.T.
+
+    lReturn:=oFrmRti:SETFCHDEC()
+
+    IF !lReturn
+      RETURN lReturn
+    ENDIF
+    
+    cChar:=oFrmRti:RTI_PORCEN
+
+    IF !EMPTY(oFrmRti:RTI_NUMCLI) .AND. oFrmRti:nOption=0
+      MensajeErr("Retencion Ya Existe")
+      RETURN .F.
+    ENDIF
+
+    IF oFrmRti:RTI_NUMCLI=oFrmRTi:oRTI_NUMCLI .AND. oFrmRti:nOption=2
+      SQLUPDATE("DPDOCCLIRTI","RTI_PORCEN",cChar,"RTI_DOCNUM"+GetWhere("=",oFrmRti:RTI_DOCNUM)+" AND RTI_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC))
+    ELSE
+      oFrmRti:Close()
+      RETURN .F.	
+    ENDIF
+    
+    IF EMPTY(oFrmRti:RTI_NUMCLI)
+      RETURN VALNUMCLI()
+    ENDIF 	
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti)+" AND " +;
+            "DOC_NUMERO"+GetWhere("=",oFrmRti:RTI_DOCNUM)+" AND " +;
+            "DOC_TIPTRA='D'"
+
+    DpSqlBegin() 
+    oFrmRti:RTI_DOCNUM
+
+    IF oFrmRti:nOption=1 .AND. EMPTY(SQLGET("DPDOCCLI","DOC_NUMERO",cWhere))
+      cWhere:="DOC_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC)+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti)+" AND " +;
+              "DOC_TIPTRA='D'"
+	
+      oTable:=OpenTable("SELECT * FROM DPDOCCLI",.F.)
+      oTable:AppendBlank()
+
+      AEVAL(oTable:aFields,{|a,n|oTable:FieldPut(n,oFrmRti:aValue[n])})
+
+      oTable:Replace("DOC_TIPDOC",oFrmRti:cTipRti)
+      oTable:Replace("DOC_NUMERO",SQLINCREMENTAL("DPDOCCLI","DOC_NUMERO",cWhere))
+      otable:Replace("DOC_FECHA" ,oFrmRti:RTI_FECHA)
+      oTable:Replace("DOC_HORA"  ,TIME())
+      otable:Replace("DOC_PLAZO" ,0)
+      otable:Replace("DOC_FCHVEN" ,oFrmRti:RTI_FECHA)
+      oTable:Replace("DOC_CXC"   ,EJECUTAR("DPTIPCXC",oFrmRti:cTipRti))
+      oTable:Replace("DOC_DOCORG","R")
+      oTable:Replace("DOC_DCTO"  ,0)
+      oTable:Replace("DOC_RECARG",0)
+      oTable:Replace("DOC_OTROS" ,0)
+      oTable:Replace("DOC_IMPOTR",0)
+      oTable:Replace("DOC_NETO"  ,oFrmRti:RTI_MONTO)
+      oTable:Replace("DOC_MTOIVA",oFrmRti:RTI_MONTO)
+      oTable:Replace("DOC_BASNET",0)
+      oTable:Replace("DOC_MODFIS","")
+      oTable:Replace("DOC_SERFIS","")
+      oTable:Replace("DOC_FACAFE",oFrmRti:RTI_NUMERO)
+      oTable:Replace("DOC_TIPAFE",oFrmRti:RTI_TIPDOC)
+    
+      IF ValType(oFrmRti:oPagos)="O" .AND. oFrmRti:oPagos:oWnd:hWnd>0
+        //oTable:Replace("DOC_FECHA" ,oFrmRti:oPagos:REC_FECHA)
+        oTable:Replace("DOC_HORA"  ,oFrmRti:oPagos:REC_HORA )
+      ENDIF
+
+      oTable:Commit()
+
+      oFrmRti:RTI_DOCTIP:=oFrmRti:cTipRti
+      oFrmRti:RTI_DOCNUM:=oTable:DOC_NUMERO
+    ELSE
+      oTable:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+cWhere,.T.)
+      oTable:Replace("DOC_NETO" ,oFrmRti:RTI_MONTO)
+      oTable:Replace("DOC_MTOIVA",oFrmRti:RTI_MONTO)
+      oTable:Replace("DOC_FECHA" ,oFrmRti:RTI_FECHA)
+      otable:Replace("DOC_FCHVEN",oFrmRti:RTI_FECHA)
+      oTable:Replace("DOC_NUMERO",oFrmRti:RTI_DOCNUM)  
+      oTable:Replace("DOC_FACAFE",oFrmRti:RTI_NUMERO)
+      oTable:Replace("DOC_TIPAFE",oFrmRti:RTI_TIPDOC)   
+ 
+      oTable:Commit(cWhere)
+    ENDIF
+
+    cNumero:=oFrmRti:RTI_DOCNUM
+    oFrmRti:PRINTER()
+    oFrmRti:Save()
+
+    IF ValType(oFrmRti:oPagos)="O" .AND. oFrmRti:oPagos:oWnd:hWnd>0
+      oFrmRti:oPagos:ImportDoc(oFrmRti:cTipRti,cNumero)
+    ENDIF
+
+    // Procesar Cruce de Documentos de Forma Automatica
+   /*
+    IF oDp:lDocFacAfe
+      MsgRun("Aplicando Al Documento Afectado"+GetFromVar("{oDp:xDPSUCURSAL}"),"Por Favor Espere",;
+            {||EJECUTAR("erp_docfacafe",oFrmRti:RTI_CODSUC, oFrmRti:cTipRti, oFrmRti:cCodCli, cNumero)})
+
+    ENDIF
+    */
+
+    DpSqlCommit()
+    oFrmRti:Close()
+RETURN .T.
+
+FUNCTION INICIO()
+  oFrmRti:oBrw:SetColor(CLR_BLACK,16770764)
+  oFrmRti:oBrw:GoBottom()
+  oFrmRti:oBrw:GoRight()
+RETURN .T.
+
+// Ejecuta Cancelar
+FUNCTION CANCEL()
+RETURN .T.
+
+FUNCTION VRTIMONTO()
+  IF oFrmRti:RTI_MONTO<0
+    MensajeErr("Retención no Puede ser Negativa")
+    RETURN .F.
+  ENDIF
+RETURN .T.
+
+FUNCTION PRINTER()
+  LOCAL oRep
+
+    IF EMPTY(oFrmRti:RTI_NUMCLI)
+      MensajeErr("Retencion no ha sido Creada")
+      oFrmRti:oRTI_NUMCLI:SetFocus()
+      RETURN .F.
+    ELSE
+      oRep:=REPORTE("DOCCLIRTI") // ,cWhere)
+      oRep:SetRango(1,oFrmRti:RTI_NUMERO,oFrmRti:RTI_NUMERO)
+      oRep:SetCriterio(1,oFrmRti:RTI_CODSUC)
+    ENDIF
+
+RETURN .T.
+
+FUNCTION VALNUMCLI()
+  LOCAL cNumCli
+
+    IF Empty(oFrmRti:RTI_NUMCLI)
+      MsgInfo("Ingrese un Codigo")
+      RETURN .F.
+    ENDIF
+
+    cNumCli:=MYSQLGET("DPDOCCLIRTI","RTI_NUMCLI,RTI_DOCNUM","INNER JOIN DPDOCCLI ON RTI_CODSUC=DOC_CODSUC AND RTI_DOCTIP=DOC_TIPDOC "+;
+                                                            " AND RTI_DOCNUM=DOC_NUMERO AND DOC_TIPTRA='D' "+;
+                                                            " WHERE DOC_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC)+ " AND "+;
+                                                            "       DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti)+" AND DOC_TIPTRA='D' AND "+;
+                                                            "       RTI_NUMCLI"+GetWhere("=",oFrmRti:RTI_NUMCLI))
+
+    IF !Empty(cNumCli) .AND. oFrmRti:RTI_NUMCLI<>oFrmRti:cRTINUMCLI .AND. oFrmRti:nOption=3
+      MensajeErr("Retención ya Está Registrada")
+      RETURN .F.
+    ENDIF
+
+    IF !Empty(cNumCli) .AND. oFrmRti:nOption=1
+      MensajeErr("Retención ya Está Registrada")
+      RETURN .F.
+    ENDIF
+
+RETURN .T.
+
+FUNCTION ButtonBar()
+  LOCAL oCursor,oBtn
+
+    DEFINE CURSOR oCursor HAND
+   
+    DEFINE BUTTONBAR oFrmRti:oBar SIZE 38,38 OF oFrmRti:oDlg 3D CURSOR oCursor
+   
+    DEFINE BUTTON oBtn;
+           OF oFrmRti:oBar;
+           NOBORDER;
+           FILE "BITMAPS\XSAVE.BMP",NIL,"BITMAPS\XSAVEG.BMP";
+           ACTION (oFrmRti:Aceptar());
+           WHEN oFrmRti:nOption<>0 .AND. oFrmRti:RTI_MONTO>0 .AND. oFrmRti:nIva>0 .AND. oFrmRti:nSaldo<>0
+    
+    oBtn:cToolTip:="Grabar"
+
+    DEFINE BUTTON oBtn;
+           OF oFrmRti:oBar;
+           NOBORDER;	
+           FILE "BITMAPS\XEDIT2.BMP",NIL,"BITMAPS\XEDITG.BMP";
+           ACTION oFrmRti:MODIFICARX();
+           WHEN ISTABMOD("DPDOCCLIRTI") .AND. oFrmRti:nOption=0
+
+    oBtn:cToolTip:="Modificar"
+
+    DEFINE BUTTON oBtn;
+           OF oFrmRti:oBar;
+           NOBORDER;
+           FILE "BITMAPS\XDELETE2.BMP",NIL,"BITMAPS\XDELETEG.BMP";
+           ACTION oFrmRti:Eliminar();
+           WHEN ISTABELI("DPDOCCLIRTI") .AND. oFrmRti:nOption=0
+
+    oBtn:cToolTip:="Eliminar"
+
+    IF oFrmRti:nOption<>1
+      DEFINE BUTTON oBtn;
+            OF oFrmRti:oBar;
+            NOBORDER;
+            FILE "BITMAPS\AUDITORIA.BMP" ;
+            PROMPT "Auditoria del Registro" ;
+            ACTION (oFrmRti:cClaveDoc:=oFrmRti:oTable:GetDataKey(NIL,oFrmRti:oTable:cPrimary),;
+                    EJECUTAR("VIEWAUDITOR","DPDOCCLIRTI",oFrmRti:cClaveDoc))
+
+      oBtn:cToolTip:="Visualizar Auditoria"
+    ENDIF
+
+    DEFINE BUTTON oBtn;
+          OF oFrmRti:oBar;
+          NOBORDER;
+          FILE "BITMAPS\XPRINT.BMP";
+          ACTION oFrmRti:PRINTER()
+
+    oBtn:cToolTip:="Imprimir"
+
+    DEFINE BUTTON oBtn;
+          OF oFrmRti:oBar;
+          NOBORDER;
+          FILE "BITMAPS\XSALIR.BMP";
+          ACTION oFrmRti:Close()
+
+    oBtn:cToolTip:="Salir del Formulario"
+
+    oFrmRti:oBar:SetColor(CLR_BLACK,15724527)
+    AEVAL(oFrmRti:oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+RETURN .T.
+
+FUNCTION MODIFICARX()
+  LOCAL lReturn:=.T.
+   
+    lReturn:=VALRTI()
+
+    IF !lReturn
+      RETURN lReturn
+    ENDIF
+
+    IF MsgNoYes("Numero: "+oFrmRti:RTI_NUMCLI,"Desea Modificar Retencion")
+      oFrmRti:nOption=3
+      oFrmRti:oRTI_PORCEN:Enable()
+      oFrmRti:oRTI_NUMCLI:Enable()
+      oFrmRti:oRTI_PORCEN:SetFocus()
+    ENDIF
+RETURN lReturn
+
+FUNCTION Eliminar()
+  LOCAL oOdbc,cSql,lReturn:=.T.
+
+    lReturn:=VALRTI()
+
+    IF !lReturn
+      RETURN lReturn
+    ENDIF
+
+    oOdbc:=GetOdbc("DPDOCCLI")
+
+    IF EMPTY(oFrmRti:RTI_NUMCLI)
+      RETURN VALNUMCLI()
+    ENDIF       
+      
+    IF MsgNoYes("Numero: "+oFrmRti:RTI_NUMCLI,"Desea Anular Retencion")
+      SQLDELETE("DPDOCCLIRTI","RTI_NUMERO"+GetWhere("=",oFrmRti:RTI_NUMERO))
+ 
+      cSql:="UPDATE DPDOCCLI SET DOC_ACT = 0,DOC_ESTADO ='NU' "+;
+            "WHERE DOC_CODSUC"+GetWhere("=" ,oFrmRti:RTI_CODSUC)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=" ,oFrmRti:cTipRti)+" AND "+;
+            "DOC_NUMERO"+GetWhere("=" ,oFrmRti:RTI_DOCNUM)+" AND "+;
+            "DOC_DOCORG='R'"
+
+      oOdbc:Execute(cSql)
+      DpSqlCommit()
+      oFrmRti:Close()
+    ENDIF
+
+    IF ValType(oFrmRti:oPagos)="O" .AND. oFrmRti:oPagos:oWnd:hWnd>0
+      oFrmRti:oPagos:ImportDoc(oFrmRti:cTipRti,oFrmRti:RTI_NUMERO)
+    ENDIF
+RETURN lReturn
+
+FUNCTION SETFCHDEC()
+  IF Empty(oFrmRti:RTI_FCHDEC)
+    oFrmRti:oRTI_FCHDEC:VarPut(oFrmRti:RTI_FECHA,.T.)
+  ENDIF
+
+  IF oFrmRti:RTI_FECHA<oFrmRti:DOC_FECHA
+    MensajeErr("Fecha de Emisión es Inferior a la Fecha Original del Documento Afectado")
+    RETURN .F.
+  ENDIF
+
+  IF oFrmRti:RTI_FECHA>oFrmRti:RTI_FCHDEC
+    MensajeErr("Fecha de Declaración es Inferior a la Fecha de Emisión")
+    oFrmRti:oRTI_FCHDEC:VarPut(oFrmRti:RTI_FECHA,.T.)
+    RETURN .F.
+  ENDIF
+RETURN .T.
+
+FUNCTION VALRTI()
+  LOCAL oDocRti,lReturn:=.T.,nDocSaldo:=0
+
+    oDocRti:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+;
+                       "DOC_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC)+" AND "+;
+                       "DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti)   +" AND "+;
+                       "DOC_CODIGO"+GetWhere("=",oFrmRti:cCodCli)   +" AND "+;
+                       "DOC_NUMERO"+GetWhere("=",oFrmRti:RTI_DOCNUM)+" AND DOC_TIPTRA='D'",.T.)
+
+    //oDocRti:Browse()
+
+/*
+    IF oDocRti:RecCount()>0 .AND. (nOption=1 .OR. nOption=3)
+      lReturn:=.T.
+    ENDIF
+*/
+
+
+    nDocSaldo:=MYSQLGET("DPDOCCLI","SUM(DOC_NETO*DOC_CXC*DOC_ACT)","DOC_CODSUC"+GetWhere("=",oFrmRti:RTI_CODSUC)+" AND "+;
+                                                                   "DOC_TIPDOC"+GetWhere("=",oFrmRti:cTipRti)   +" AND "+;
+                                                                   "DOC_CODIGO"+GetWhere("=",oFrmRti:cCodCli)   +" AND "+;
+                                                                   "DOC_NUMERO"+GetWhere("=",oFrmRti:RTI_DOCNUM)+" ")
+
+    IF oDocRti:DOC_ESTADO<>"AC" .OR. nDocSaldo=0
+      MsgAlert("Documentos Cruzados"+CRLF+;
+               "Revise El Ingreso Nro: "+oDocRti:DOC_RECNUM+CRLF+;
+               "Con Fecha: "+DTOC(oDocRti:DOC_FECHA),"LA RETENCION NO PUEDE SER MODIFICADA O ANULADA")
+      lReturn:=.F.
+    ENDIF
+  
+RETURN lReturn
+//EOF()

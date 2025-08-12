@@ -1,0 +1,11 @@
+TMDICHILD|1|0|0|923|549|15724527|0|1|1|Resumen por Conceptos para Contabilizar [00133-00133]|
+TGROUP|5|46|4|900|66|15724527|0|2|1|Comprobante|
+TSAY|5|64|12|60|20|15724527|0|2|1|Número: |
+TSAY|10|86|12|60|20|15724527|0|2|1|Fecha : |
+TGET|5|62|80|72|22|16777215|0|2|1||
+TSAY|15|86|80|436|20|16762508|0|3|1|Acumulado Año/Mes según Fecha Proceso|
+TXBROWSE|5|114|4|900|380|15790320|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Ms Sans Serif",0,-12,.T.,700,.F.}
+FONT|{"Arial",0,-12,.F.,0,.F.}

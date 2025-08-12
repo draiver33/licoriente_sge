@@ -1,0 +1,147 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPUSUARIOS}
+TABLE     :=DPUSUARIOS
+SELECT    :=OPE_NUMERO,OPE_NOMBRE,OPE_CARGO ,OPE_MAPTAB,OPE_MAPMNU,OPE_LUNES ,OPE_MARTES,OPE_MIERCO,OPE_JUEVES,OPE_VIERNE,OPE_SABADO,OPE_DOMING,OPE_ACTIVO,OPE_AUDAPP
+WHERE     :=
+ORDER BY  :=OPE_NUMERO
+GROUP BY  :=
+WIDTH     :=877
+HEIGHT    :=320
+APLICACION:=
+
+STYLE     :=0
+COLORPANE1:=14548991
+COLORPANE2:=13041663
+FREEZE    :=0
+
+
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPUSUARIOSCON",NIL,oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Seleccionar
+BTN05_BMP    :=xunlock.BMP
+BTN05_ACTION :=EJECUTAR("DPEMPXUSU",oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE,"DPEMPRESA","Empresas por Usuario")
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Empresas Permisadas
+BTN05_MESSAGE:=Empresas Permisadas
+BTN05_TYPE   :=OTHER  
+
+
+// Seleccionar
+BTN06_BMP    :=privilegios.BMP
+BTN06_ACTION :=EJECUTAR("DPPRIVCOM",oCursor:OPE_NUMERO,oCursor:OPE_NOMBRE,oDpLbx:uValue1)
+
+BTN06_WHEN   :=!oCursor:Eof()
+BTN06_TOOLTIP:=Privilegios del Usuario
+BTN06_MESSAGE:=Privilegios del Usuario
+BTN06_TYPE   :=OTHER  
+
+
+
+// Buscar
+BTN07_BMP    :=xFIND.BMP
+BTN07_ACTION :=oDpLbx:Find()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Buscar Registro
+BTN07_MESSAGE:=Buscar Registro
+BTN07_TYPE   :=FIND
+
+// Ejecutar Query
+//BTN09_BMP    :=QUERY.BMP
+//BTN09_ACTION :=oDpLbx:Query()
+//BTN09_WHEN   :=.T.
+//BTN09_TOOLTIP:=Ejecutar Query de Búsqueda
+//BTN09_MESSAGE:=Ejecutar Query de Búsqueda
+//BTN09_TYPE   :=QUERY
+
+
+// Ejecutar Query
+BTN10_BMP    :=xPRINT.BMP
+BTN10_ACTION :=Reporte("DPUSUARIOS")
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Ejecutar de Reporte
+BTN10_MESSAGE:=Ejecutar de Reporte
+BTN10_TYPE   :=QUERY
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Siguiente
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Anterior 
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Número
+COL02_HEADER:=Nombre
+COL02_WIDTH :=200
+COL03_HEADER:=Cargo
+COL04_HEADER:=Tabla
+COL05_HEADER:=Menú
+COL06_HEADER:=Lun
+COL06_VIEW:=2
+COL07_HEADER:=Mar
+COL07_VIEW:=2
+COL08_HEADER:=Mie
+COL08_VIEW:=2
+COL09_HEADER:=Jue
+COL09_VIEW:=2
+COL10_HEADER:=Vie
+COL10_VIEW:=2
+COL11_HEADER:=Sáb
+COL11_VIEW:=2
+COL12_HEADER:=Dom
+COL12_VIEW:=2
+COL13_HEADER:=Activo
+COL13_VIEW:=2
+COL14_HEADER:=AudAPP
+COL14_VIEW:=2
+
+BTN08_ACTION:=REPORTE("DPUSUARIOS")

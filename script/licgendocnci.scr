@@ -1,0 +1,304 @@
+// Programa   : LICGENDOCNCI
+// Fecha/Hora : 15/10/2005 12:28:25d
+// Prop¢sito  : Generar Documento de Venta
+// Creado Por : DR
+// Llamado por: DPMENU
+// Aplicaci¢n : Ventas y Cuentas por Cobrar
+// Tabla      : DPDOCCLI,DPMOVINV
+
+#INCLUDE "DPXBASE.CH"
+
+PROCE MAIN(cCodSuc,cTipDoc,cNumero,dFecha,dFchDes,cTipDes)
+   LOCAL cNomDes:=""
+   LOCAL cNumDes:=""
+   LOCAL oTable
+   LOCAL nFisico:=0,nLogico:=0,nContab:=0,nCxC:=0,nInvAct:=0
+   LOCAL cCxC:=ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_CXC","TDC_TIPO"+GetWHere("=",cTipDes)))
+   LOCAL cCodAlm:="",nDivisa:=1
+   DEFAULT cCodSuc:=oDp:cSucursal,;
+           cTipDoc:="CON",;
+           cNumero:=STRZERO(1,10),;
+           dFecha:=CTOD("01/05/2025"),;
+           dFchDes:=oDp:dFecha,;
+           cTipDes:="NCI"
+
+  cCxC:=SQLGET("DPTIPDOCCLI","TDC_CXC,TDC_DESCRI","TDC_TIPO"+GetWhere("=",cTipDes))
+  oFrmRti:oPagos   :=NIL
+  
+  nCxC:=IIF(cCxC="N" ,  0 , nCxC)
+  nCxC:=IIF(cCxC="D" ,  1 , nCxC)
+  nCxC:=IIF(cCxC="C" , -1 , nCxC)
+  nCxC:=nCxC
+
+ IF !Empty(oDp:aRow)
+  cNomDes:=oDp:aRow[2]
+ ENDIF
+
+   //?cCodSuc,cTipDoc,cNumero,dFecha,dFchDes,cTipDes
+   //RETURN .T.
+
+    IF (!EJECUTAR("DPVALFECHA",dFecha,.T.,.T.))
+    RETURN .F.
+   ENDIF
+
+   // Validamos que no Venga Vacio el Campo
+   IF Empty(cNumero)
+    MensajeErr("Debe Indicar el Numero de "+cNomDoc,"Numero de Documento Invalido")
+    RETURN .F.
+   ENDIF
+
+   
+   oTable:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_NETO,DOC_ESTADO,DOC_DIADPP,DOC_MTOPP "+;
+                     "FROM DPDOCCLI "+;
+                     "WHERE DOC_CODSUC"+GetWhere("=",  cCodSuc)+" AND "+;
+                           "DOC_TIPDOC"+GetWhere("=",          cTipDoc)+" AND "+;
+                           "DOC_NUMERO"+GetWhere("=",cNumero)+;
+                     " AND DOC_TIPTRA='D'",.T.)
+
+   
+
+   // Validamos que Exista
+   IF oTable:RecCount()=0
+    MensajeErr("Documento No Existe","Documento No Existe")
+    RETURN .F.
+   ENDIF
+
+   // Validamos que no Este Anulada 
+   IF oTable:DOC_ESTADO="NU"
+    MensajeErr(cNomDoc+" No Activo","Documento no Activo")
+    RETURN .F.
+   ENDIF
+
+
+   //Validamos que la Fecha Actual sea menor o igual a los dias de pronto pago
+
+
+   IF dFchDes>(dFecha+oTable:DOC_DIADPP)
+      MensajeErr("Fecha Actual "+DTOC(dFchDes)+" es Mayor a la Fecha del Documento "+ DTOC(dFecha)+" más los dias de Pronto Pago "+CTOO(oTable:DOC_DIADPP,"C"))
+     RETURN .F.
+   ENDIF  
+
+
+
+   IF !MsgNoYes("Esta seguro que desea realizar la "+cNomDes+"?","Generar Documento de Venta")
+    RETURN .F.
+   ENDIF  
+
+   // nDivisa:=EJECUTAR("MINGETVALCAMDLG",oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDp:cMonedaExt,oDp:dFecha,NIL,oDp:cMoneda,.T.)
+   nDivisa:=1
+   // Genero Documento
+   //?oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDp:dFecha,cTipDes,cCodAlm
+  //  ??oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDp:dFecha,cTipDes,oTable:DOC_MTOPP
+
+   cNumDes:=CreartDocVta(oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_CODIGO,oTable:DOC_NUMERO,oDp:dFecha,cTipDes,oTable:DOC_MTOPP)
+
+   //?oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_NUMERO,cTipDes,cNumDes
+
+/*
+  IF cTipDes="FAV"
+   ActIGTF(oTable:DOC_CODSUC,oTable:DOC_TIPDOC,oTable:DOC_NUMERO,cTipDes,cNumDes)
+  ENDIF
+*/
+ //  oTable:End()
+
+  IF !Empty(cNumDes)
+   MsgInfo(cNomDes+" procesada Satisfactoriamente, en el Documento "+cNumDes, "Documento Generado")
+  ENDIF
+
+
+RETURN .T.
+
+
+
+/*
+// Crea el Documento del Cliente
+*/
+FUNCTION CreartDocVta(cCodSuc,cTipDoc,cCodigo,cNumero,dFecha,cTipDes,nNeto)
+   LOCAL cNumDes:="",cWhere:=""
+   LOCAL oOrigen,oDoc,cHora:=TIME()
+   LOCAL nValcam:=EJECUTAR("DPGETVALCAM",oDp:cMonedaExt,dFecha)
+
+
+
+   // Crea el Encabezado 
+   cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+           "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+           "DOC_TIPTRA='D' AND DOC_ACT=1"
+
+
+   oOrigen:=OpenTable("SELECT * FROM DPDOCCLI WHERE "+cWhere,.T.)
+
+
+   //?clpcopy(odp:csql)
+
+
+   oDoc:=OpenTable("SELECT * FROM DPDOCCLI WHERE DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_FACAFE"+GetWhere("=",cNumero)+" AND "+;
+           "DOC_TIPAFE"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_TIPTRA='D' AND DOC_ACT=1",.T.)
+
+
+
+   IF oDoc:RecCount()=0
+     cNumDes:=SqlIncremental("DPDOCCLI","DOC_NUMERO","DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+                                                   "DOC_TIPDOC"+GetWhere("=",        cTipDes))
+    oDoc:Append()
+   ELSE
+     cNumDes:=oDoc:DOC_NUMERO
+   ENDIF
+
+
+  // ?cnumdes,oDoc:RecCount()
+
+
+   AEVAL(oOrigen:aFields,{|a,n|oDoc:Replace(a[1],oOrigen:FieldGet(a[1]))})
+   oOrigen:End()
+   oDoc:Replace("DOC_TIPDOC",           cTipDes)
+   oDoc:Replace("DOC_NUMERO",         cNumDes)
+   oDoc:Replace("DOC_CXC"   , nCxC)
+   oDoc:Replace("DOC_ESTADO"   , "AC")
+   oDoc:Replace("DOC_USUARI",    oDp:cUsuario)
+   oDoc:Replace("DOC_FACAFE",        cNumero)
+   oDoc:Replace("DOC_TIPAFE",           cTipDoc)
+   oDoc:Replace("DOC_FECHA" ,          dFecha)
+   oDoc:Replace("DOC_FCHVEN",          dFecha)
+   oDoc:Replace("DOC_HORA"  ,         cHora)
+  // oDoc:Replace("DOC_FCHIMP",        CTOD(""))
+  // oDoc:Replace("DOC_MODFIS",              "")
+  // oDoc:Replace("DOC_SERFIS",              "")
+   oDoc:Replace("DOC_NUMPAG",               1)
+   oDoc:Replace("DOC_NUMFIS",              "")
+   oDoc:Replace("DOC_VALCAM",  nValCam)
+   oDoc:Replace("DOC_BASNET",  0)
+   oDoc:Replace("DOC_MTOIVA",  0)
+   oDoc:Replace("DOC_MTOEXE",  0)
+   nNeto:=ABS(ROUND(nNeto*nValCam,2))
+   //?nneto,nvalcam
+   oDoc:Replace("DOC_NETO",  nNeto)
+   oDoc:Replace("DOC_IMPOTR",  0)
+   oDoc:Replace("DOC_DOCORG",  "D")
+   oDoc:Replace("DOC_HORA",  "00:00:00")
+
+
+  // ?ODOC:CWHERE
+   oDoc:Commit(IIF(oOrigen:RecCount()=0,"",oDoc:cWhere))
+   oDoc:End()
+
+ //SQLUPDATE("DPDOCCLI","DOC_ESTADO","PA",cWhere)
+
+
+
+   // Crea el Cuerpo 
+   cWhere:="CCD_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "CCD_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "CCD_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+           "CCD_ACT=1"
+
+   IF !Empty(cWhere)
+    SQLDELETE("DPDOCCLICTA",cWhere)
+   ENDIF
+   oOrigen:=OpenTable("SELECT * FROM DPDOCCLICTA WHERE "+cWhere,.T.)
+  // ??clpcopy(odp:csql)
+
+   oOrigen:GoTop()
+ //  WHILE !oOrigen:Eof()
+ //   oDoc:=OpenTable("SELECT * FROM DPDOCCLICTA",.F.)
+    oDoc:Append()
+    AEVAL(oOrigen:aFields,{|a,n|oDoc:Replace(a[1],oOrigen:FieldGet(a[1]))})
+
+    //cCodAlm:=IIF(Empty(cCodAlm),oDoc:MOV_CODALM,cCodAlm)
+    oDoc:Replace("CCD_NUMERO",            cNumDes)
+    oDoc:Replace("CCD_USUARI",       oDp:cUsuario)
+    oDoc:Replace("CCD_TIPDOC",              cTipDes)
+    oDoc:Replace("CCD_DESCRI",              "DESCUENTO PP")
+    oDoc:Replace("CCD_MONTO"  ,            nNeto)
+    oDoc:Replace("CCD_TIPTRA","D")
+    oDoc:Replace("CCD_TIPIVA","EX")
+    oDoc:Replace("CCD_PORIVA",0)    
+    oDoc:Replace("CCD_ITEM","0001")
+    oDoc:Replace("CCD_CENCOS",oDp:cCencos)
+    oDoc:Replace("CCD_ACT",1)
+    oDoc:Replace("CCD_CODCTA",oDp:cCtaIndef)
+    oDoc:Replace("CCD_CTAEGR",oDp:cCtaIndef)
+    oDoc:Replace("CCD_TIPCTA","C")
+    oDoc:Replace("CCD_TOTAL",0)
+
+ //   oOrigen:DbSkip()
+//   ENDDO
+  oOrigen:End()
+   
+RETURN cNumDes
+
+/*
+// Pagado
+*/
+FUNCTION PAGADO(cCodSuc,cTipDoc,cCodigo,cNumero)
+   LOCAL nSaldo:=0,cWhere
+
+   cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "DOC_TIPDOC"+GetWhere("=",cTipDoc)+" AND "+;
+           "DOC_CODIGO"+GetWhere("=",cCodigo)+" AND "+;
+           "DOC_NUMERO"+GetWhere("=",cNumero)+" AND "+;
+           "DOC_ACT<>0"
+
+   nSaldo:=MYSQLGET("DPDOCCLI","ROUND(SUM(DOC_NETO*DOC_CXC),2)",cWhere)
+  
+   nSaldo:=CTOO(nSaldo,"N")
+  
+   //SqlUpdate("DPDOCCLI","DOC_ESTADO",IIF(nSaldo=0,"PA","AC"),cWhere+" AND DOC_TIPTRA='D'")
+
+RETURN .T.
+
+
+/*
+FUNCTION ACTIGTF(cCodSuc,cTipDoc,cNumDoc,cTipDes,cNumDes)
+LOCAL oIGTF,oIGTFDes,K:=1
+LOCAL cNumITF,cTipITF:="ITF"
+
+ oIGTF:=OpenTable("SELECT * FROM DPDOCFPITF WHERE DFI_CODSUC"+GetWhere("=",cCodSuc)+;
+                  " AND DFI_TIPDOC"+GetWhere("=",cTipDoc)+;
+                  " AND DFI_NUMERO"+GetWhere("=",cNumDoc)+ " AND DFI_DOCORG='V'")
+
+// ?CLPCOPY(ODP:CSQL)
+
+
+FOR K=1 TO oIGTF:RecCount()
+ oIGTFDes:=OpenTable("SELECT * FROM DPDOCFPITF",.F.)
+ oIGTFDes:Append()
+
+ AEVAL(oIGTFDes:aFields,{|a,n|oIGTFDes:Replace(a[1],oIGTF:FieldGet(a[1]))})
+ oIGTFDes:Replace("DFI_TIPDOC",cTipDes)
+ oIGTFDes:Replace("DFI_NUMERO",cNumDes)
+ oIGTFDes:Commit()
+ oIGTFDes:End()
+ oIGTF:DbSkip()
+NEXT K
+ 
+oIGTF:End()
+
+ oIGTF:=OpenTable("SELECT * FROM DPDOCCLI WHERE DOC_CODSUC"+GetWhere("=",cCodSuc)+;
+                  " AND DOC_TIPAFE"+GetWhere("=",cTipDoc)+;
+                  " AND DOC_FACAFE"+GetWhere("=",cNumDoc)+ " AND DOC_TIPTRA='D' AND DOC_ACT=1",.T.)
+
+
+ IF oIGTF:RecCount()>0
+ oIGTFDes:=OpenTable("SELECT * FROM DPDOCCLI",.F.)
+ oIGTFDes:Append()
+ AEVAL(oIGTFDes:aFields,{|a,n|oIGTFDes:Replace(a[1],oIGTF:FieldGet(a[1]))})
+ //cNumITF:=SQLINCREMENTAL("DPDOCCLI","DOC_NUMERO","DOC_CODSUC"+GetWhere("=",cCodSuc)+;
+                " AND DOC_TIPDOC"+GetWhere("=",cTipITF))
+ oIGTFDes:Replace("DOC_NUMERO",cNumDes)
+ oIGTFDes:Replace("DOC_TIPDOC",cTipITF)
+ oIGTFDes:Replace("DOC_TIPAFE",cTipDes)
+ //oIGTFDes:Replace("DOC_FACAFE",cNumDes)
+ oIGTFDes:Replace("DOC_FACAFE","")
+
+ oIGTFDes:Commit()
+ oIGTFDes:End()
+ ENDIF
+
+RETURN .T.
+*/
+// EOF

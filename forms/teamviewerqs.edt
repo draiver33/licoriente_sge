@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|791|411|14215660|0|1|1|Solicitar Asistencia Remota con TEAMVIEWERQS|
+TMULTIGET|5|0|0|768|320|16777215|0|2|1||
+TSAY|5|334|0|312|18|14215660|16711680|2|1|Visitar a : http://www.teamviewer.com|
+TRADIO|5|336|316|84|16|14215660|0|3|1||
+TRADIO|10|336|420|84|16|14215660|0|3|1||
+TBUTTON|5|328|544|112|28|0|0|2|1|Recibir Visita|
+TBUTTON|10|328|660|112|28|0|0|2|1|Cerrar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

@@ -1,0 +1,123 @@
+// "NAME": "lic_docproload"
+// "DESCRIPTION": "Carga de Valores Factura de Compra Licores"
+// "CATEGORY": "Licores"
+// "DEPENDS": ["APLCOM","LIC_FACLICOR"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.02.16"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(oDoc)
+  LOCAL oCol,oGet,dFecha
+
+  IF oDoc=NIL
+     RETURN .F.
+  ENDIF
+
+
+  dFecha:=IIF(oDoc:nOption=1 , oDp:dFecha , oDoc:DOC_FECHA )
+
+  IF oDoc:lPar_LibCom .AND. (!oDoc:nOption=0 .AND. ! EJECUTAR("DPVALFECHA" , dFecha , .T. , .T. ))
+     oDoc:Cancel()
+     RETURN .F.
+  ENDIF
+
+  IF oDoc:nOption=3 .AND. oDoc:DOC_ESTADO="NU"
+     MensajeErr("Documento Anulado ")
+     RETURN .F.
+  ENDIF
+
+  IF oDoc:nOption=3
+
+    IF !EJECUTAR("DPDOCPROISDEL",oDoc) // Verifica si Puede ser Modificado
+       RETURN .F.
+    ENDIF
+
+    oDoc:oScroll:UpdateFromForm()
+
+/*
+    IF oDoc:DOC_CODIGO=STRZERO(0,10)
+      EJECUTAR("DPDOCCEROLEER",oDoc)
+    ENDIF
+*/
+
+  ENDIF
+
+  oDoc:SetValue("DOC_TIPDOC" ,oDoc:cTipDoc)
+
+  oDoc:lEditCli  := .T.
+  oDoc:cCodigo   := oDoc:DOC_CODIGO
+  oDoc:cCodigo_  := oDoc:DOC_CODIGO
+  oDoc:cNumero   := oDoc:DOC_NUMERO
+  oDoc:dFecha    := oDoc:DOC_FECHA
+  oDoc:DOC_CXP   := oDoc:nPar_CxP
+  oDoc:DOC_CREFIS:= .T.            // JN 29/02/2015 Derecho a Credito Fiscal
+
+  oDoc:SetValue("DOC_TIPTRA","D")
+  oDoc:cZonaNL :=""
+  oDp:nBruto   :=0
+  oDp:nIva     :=0
+
+  oDoc:oFocusFind:=IIF(oDoc:oFocusFind=NIL,oDoc:oDOC_NUMERO,oDoc:oFocusFind)
+
+  IF oDoc:nOption=1
+
+
+     // Numero Incrementador
+/*
+     IF !oDoc:lPar_EditNum
+       oDoc:DOC_NUMERO:=SQLINCREMENTAL("DPDOCPRO","DOC_NUMERO",oDoc:cScope)
+
+       IF oDoc:lPar_Zero .AND. oDoc:nPar_Len>1 .AND. ISALLDIGIT(oDoc:DOC_NUMERO)
+         oDoc:DOC_NUMERO:=STRZERO(VAL(oDoc:DOC_NUMERO),oDoc:nPar_Len)
+         oDoc:oDOC_NUMERO:VarPut(oDoc:DOC_NUMERO,.T.)
+       ENDIF
+
+     ENDIF
+*/
+
+     oDoc:oScroll:oBrw:Gotop()
+
+     oDoc:SetValue("DOC_FECHA" , oDp:dFecha   )
+     oDoc:SetValue("DOC_CODSUC", oDp:cSucursal)
+     oDoc:SetValue("DOC_HORA"  , TIME()       )
+     oDoc:SetValue("DOC_CENCOS", oDp:cCenCos  )
+     oDoc:SetValue("DOC_ORIGEN", "N"          ) // Nacional
+     oDoc:SetValue("DOC_CODMON", oDp:cMoneda  )
+     oDoc:SetValue("DOC_NETO"  , 0            )
+     oDoc:SetValue("DOC_NUMMEM", 0            )
+     oDoc:cCodigo:=""
+     oDoc:cNumero:=""
+     oDoc:cZonaNL:="N"
+     oDoc:SetValue("DOC_ESTADO" ,"AC")       // Pendiente
+
+     oDoc:DOC_ANUFIS:=.F.
+     oDoc:DOC_DOCORG:="C" // Origen Compras
+
+  ELSE
+    EJECUTAR("LIC_DOCIMPLIC",oDoc:DOC_CODSUC,oDoc:DOC_TIPDOC,oDoc:DOC_CODIGO,oDoc:DOC_NUMERO,.F.,oDoc:DOC_DCTO,oDoc:DOC_RECARG,oDoc:DOC_OTROS,oDoc:DOC_IMPOTR,"C")
+  ENDIF
+
+/*
+  IF oDoc:nPar_Len>0
+    oDoc:SetValue("DOC_NUMERO" ,PADR(oDoc:DOC_NUMERO,oDoc:nPar_Len))
+  ENDIF
+*/
+
+  oDoc:nBruto:=oDp:nBruto
+  oDoc:nIva  :=oDp:nIva
+
+  oDoc:DOC_CODIGO_:=oDoc:DOC_CODIGO        // Cliente Validado
+
+  COMBOINI(oDocPro:oDOC_CODMON)
+  oDoc:oEstado:Refresh(.T.)
+
+  EJECUTAR("LIC_FIXIMPOTR",oDoc:DOC_CODSUC,oDoc:DOC_TIPDOC,oDoc:DOC_CODIGO,oDoc:DOC_NUMERO)
+
+  oDoc:oProNombre:Refresh(.T.)
+  oDoc:oNeto:Refresh(.T.)
+  oDoc:oIva:Refresh(.T.)
+  oDoc:oImpOtr:Refresh(.T.)
+
+RETURN .T.
+//EOF()

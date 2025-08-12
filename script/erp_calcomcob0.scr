@@ -1,0 +1,115 @@
+// "NAME": "erp_calcomcob"
+// "DESCRIPTION": "Consulta Para Calcular Comisiones en Cobranza"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["00000853"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "dpxbase.ch"
+#INCLUDE "dpxreport.ch"
+
+FUNC MAIN(oGenRep,lAct)
+  LOCAL oDocCom,cSql,cWhere:="",cTipREP:="",cIdxREP:="",cWhereCxC:="",nValCam:=1
+  LOCAL dFchIni:=RGO_I1,dFchFin:=RGO_F1,cVenCod:=RGO_C1,cMonRep:=RGO_C2
+
+  DEFAULT lAct:=.T.,dFchIni:='2021-03-01',dFchFin:='2021-03-31',cVenCod:='000002'
+
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      //RETURN .F.
+    ENDIF
+
+    cWhereCxC:=EJECUTAR("ERP_WHERETIPDOC","D")
+    
+*** DOCUMENTOS COBRADOS PARCIALMENTE - COMISIONABLES
+    cTipREP:="erp_comxcob_doc"
+    cIdxREP:="DOC_NUMERO"
+
+//Se Obtienen los documentos comisionables abonados o cobrados completamente durante el periodo"            
+    cSql:="SELECT DOC_TIPDOC,DOC_NUMERO,DOC_CODIGO,CLI_NOMBRE,CLI_LISTA,DOC_NUMGTR,GTR_FCHENT AS DOC_FCHENT,"+;
+          "DOC_FECHA AS DOC_FCHFAC,DOC_NETO AS DOC_MTOFAC,DOC_FCHREC,DOC_BASNET DOC_MTOREC,DOC_RECNUM,"+;
+          "DOC_OTROS AS DOC_MTOPOR,VEN_CODIGO,VEN_NOMBRE,VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,DOC_VALCAM "+;          
+          "FROM DPDOCCLI "+;
+          "INNER JOIN DPCLIENTES   ON CLI_CODIGO=DOC_CODIGO "+;
+          "INNER JOIN DPVENDEDOR   ON VEN_CODIGO=DOC_CODVEN "+;
+          "LEFT JOIN DPGUIACARGA   ON GTR_NUMERO=DOC_NUMGTR "+;
+          "INNER JOIN DPTIPDOCCLI  ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+          "WHERE TDC_COMISI=1 AND DOC_CXC<>0 AND DOC_TIPTRA='P' AND DOC_ACT=1 "+;
+          "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+          "AND DOC_CODVEN"+GetWhere("=",cVenCod)+" AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereCxC+" "+;
+          "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO "+;
+          "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO"              
+                 
+    //IF oDp:lDevel=.T.
+      ? CLPCOPY(cSql)
+    //ENDIF
+
+    oDocCom:=OpenTable(cSql,.T.)
+    IF oDocCom:RecCount()=0
+      oDocCom:End()
+      MensajeErr("No Hay Registros Con Estos Parametros","Consulta Vacia")
+      RETURN .F.
+    ENDIF
+
+    oDocCom:GoTop()
+    WHILE !oDocCom:Eof()
+      
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal     )+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oDocCom:DOC_TIPDOC)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oDocCom:DOC_NUMERO)+" AND "+;
+              "DOC_CODIGO"+GetWhere("=",oDocCom:DOC_CODIGO)+" AND "+;
+              "DOC_ACT=1" 
+
+      cSql:="SELECT DOC_TIPDOC,DOC_NUMERO,DOC_CODIGO,CLI_NOMBRE,CLI_LISTA,DOC_NUMGTR,GTR_FCHENT AS DOC_FCHENT,"+CRLF+;
+            "(SELECT DOC_FECHA FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+") AS DOC_FCHFAC,"+CRLF+;
+            "(SELECT DOC_NETO FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+") AS DOC_MTOFAC,"+CRLF+;
+            "DOC_FCHREC,(DOC_NETO*DOC_CXC*-1) AS DOC_MTOREC,DOC_RECNUM,"+CRLF+;
+            "ROUND(((DOC_NETO*DOC_CXC*-1)*100)/(SELECT DOC_NETO FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+"),2) AS DOC_MTOPOR,"+CRLF+;
+            "VEN_CODIGO,VEN_NOMBRE,VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,DOC_VALCAM "+CRLF+;
+            "FROM DPDOCCLI "+CRLF+;
+            "INNER JOIN DPCLIENTES   ON CLI_CODIGO=DOC_CODIGO "+CRLF+;
+            "INNER JOIN DPVENDEDOR   ON VEN_CODIGO=DOC_CODVEN "+CRLF+;
+            "LEFT JOIN DPGUIACARGA   ON GTR_NUMERO=DOC_NUMGTR "+CRLF+;
+            "WHERE DOC_TIPTRA='P' AND "+cWhere
+
+      //? CLPCOPY(cSql)
+      oCursor:=OpenTable(cSql,.T.)
+
+      oDocCom:Replace("DOC_FCHFAC",oCursor:DOC_FCHFAC)          
+      oDocCom:Replace("DOC_MTOFAC",oCursor:DOC_MTOFAC)          
+      oDocCom:Replace("DOC_MTOREC",oCursor:DOC_MTOREC)          
+      oDocCom:Replace("DOC_MTOPOR",oCursor:DOC_MTOPOR)  
+
+      IF oDp:lValCamRep .OR. oDocCom:DOC_VALCAM <= 1
+        nValCam:=EJECUTAR("DPGETVALCAM",cMonRep,oCursor:DOC_FCHFAC)
+        oDocCom:Replace("DOC_VALCAM",nValCam)  
+      ENDIF      
+        
+      oCursor:End()
+      oDocCom:DbSkip()
+    ENDDO
+
+    oDocCom:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+    oDocCom:End()
+    
+
+    FERASE(oDp:cPathCrp+cTipREP+".cdx")
+      USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+      INDEX ON cIdxREP TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+    CLOSE ALL
+
+*** REGISTRO FINAL DEL REPORTE
+    cSql:="SELECT "+GetWhere("","'True'"      )+" AS LPRINT ,"+;
+                    GetWhere("",oDp:cForInv   )+" AS CTIPREP,"+;
+                    GetWhere("",cMonRep       )+" AS CMONREP,"+;
+                    GetWhere("",oDp:cMoneda   )+" AS CMONNAC,"+;
+                    GetWhere("",oDp:cMonedaExt)+" AS CMONEXT "+;
+          "FROM DPDOCCLI LIMIT 1"
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.) // Verifica el Dispositivo de Salida Inicial
+      RETURN .F.
+    ENDIF
+
+RETURN NIL
+//EOF()
+

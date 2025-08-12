@@ -1,0 +1,170 @@
+// Programa   : <DPPROGRAMA>
+// Fecha/Hora : <FECHA> <HORA>
+// Prop¢sito  : Menu de <TABLE>	
+// Creado Por : DPXBASE
+// Llamado por: <PROGRA>
+// Aplicaci¢n : <NOMBRE DEL PROGRAMA>
+// Tabla      : <TABLE>
+
+#INCLUDE "DPXBASE.CH"
+#include "outlook.ch"
+#include "splitter.Ch"
+
+PROCE MAIN(cCodigo,cNombre,oFrm)
+   LOCAL oFont,oOut,oBar,oBtn,oBar,nGroup,cTitle,nNumMain:=0,nNumMemo:=0
+   LOCAL lField_Dig:=.F.
+   LOCAL lField_Mem:=.F.
+
+   <DEFAULT_cCodigo> 
+
+   <DEFAULT_cDescri>
+
+   lField_Dig:=ISFIELD("<TABLE>","<FIELDMAI>")  // Campo Digitalización
+
+   lField_Mem:=ISFIELD("<TABLE>","<FIELDMEM>")  // Campo Memo
+
+   IF Empty(cNombre) .AND. ISFIELD("<TABLE>","<FIELDNAME>")
+      // Busca Nombre de Descripcion o Nombre
+      cNombre:=SQLGET("<TABLE>","<FIELDNAME>","<PRIMARY>"+GetWhere("=",cCodigo))
+   ENDIF
+
+
+   IF lField_Dig
+     nNumMain:=SQLGET("<TABLE>","<FIELDMAI>","<PRIMARY>"+GetWhere("=",<oFrm>:cCodigo))
+   ENDIF
+
+   IF lField_Mem
+      nNumMemo:=SQLGET("<TABLE>","<FIELDMEM>","<PRIMARY>"+GetWhere("=",<oFrm>:cCodigo))
+   ENDIF
+
+
+   DEFINE FONT oFont    NAME GetSysFont() SIZE 0,-14
+   DEFINE FONT oFontBrw NAME "MS Sans Serif" SIZE 0,-10 BOLD
+
+   cTitle:="Menú de Consulta "+GetFromVar("{oDp:<TABLE>}")
+
+   DpMdi(cTitle,"<oFrm>","")
+
+   <oFrm>:cCodigo   :=cCodigo
+   <oFrm>:cNombre   :=cNombre
+   <oFrm>:lSalir    :=.F.
+   <oFrm>:nHeightD  :=45
+   <oFrm>:cTitle    :=cTitle
+   <oFrm>:lMsgBar   :=.F.
+   <oFrm>:oFrm      :=oFrm
+   <oFrm>:nNumMemo  :=nNumMemo
+
+   SetScript("<DPPROGRAMA>")
+
+   <oFrm>:Windows(0,0,540,410)
+
+
+   @ 48, -1 OUTLOOK <oFrm>:oOut ;
+     SIZE 150+250, <oFrm>:oWnd:nHeight()-90 ;
+     PIXEL ;
+     FONT oFont ;
+     OF <oFrm>:oWnd;
+     COLOR CLR_BLACK,15400703
+
+
+   DEFINE GROUP OF OUTLOOK <oFrm>:oOut PROMPT "&Opciones"
+
+   DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+          BITMAP "BITMAPS\VIEW.BMP" ;
+          PROMPT "Consultar Registro" ;
+          ACTION  (<oFrm>:REGAUDITORIA("Consultar Registro"),;
+                   EJECUTAR("<TABLE>",2,<oFrm>:cCodigo))
+
+
+   DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+          BITMAP "BITMAPS\AUDITORIA.BMP" ;
+          PROMPT "Auditoria del Registro" ;
+          ACTION  (<oFrm>:REGAUDITORIA("Consultar Auditoria por Registro"),;
+                   EJECUTAR("VIEWAUDITOR","<TABLE>",<oFrm>:cCodigo,<oFrm>:cNombre))
+
+   DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+          BITMAP "BITMAPS\AUDITORIA.BMP" ;
+          PROMPT "Auditoria por Campo" ;
+          ACTION  (<oFrm>:REGAUDITORIA("Consultar Auditoria por Campo"),;
+                   EJECUTAR("DPAUDITAEMC",<oFrm>:oFrm,"<TABLE>","<TABLE>.SCG",<oFrm>:cCodigo,<oFrm>:cNombre,"<PRIMARY>"+GetWhere("=",<oFrm>:cCodigo)))
+
+
+   IF lField_Dig .AND. nNumMain>0
+
+      DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+             BITMAP "BITMAPS\ADJUNTAR.BMP";
+             PROMPT "Digitalización";
+             ACTION <oFrm>:MNUDIGITALIZAR()
+
+   ENDIF
+
+   IF lField_Mem
+
+      DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+             BITMAP "BITMAPS\XMEMO.BMP";
+             PROMPT "Descripción Amplia";
+             ACTION <oFrm>:REGMEMOS()
+
+   ENDIF
+
+
+   DEFINE BITMAP OF OUTLOOK <oFrm>:oOut ;
+          BITMAP "BITMAPS\XSALIR.BMP";
+          PROMPT "Salir";
+          ACTION <oFrm>:CLOSE()
+
+
+   DEFINE DIALOG <oFrm>:oDlg FROM 0,<oFrm>:oOut:nWidth() TO <oFrm>:nHeightD,700;
+          TITLE "" STYLE WS_CHILD OF <oFrm>:oWnd;
+          PIXEL COLOR NIL,oDp:nGris
+
+   @ .1,.2 GROUP <oFrm>:oGrp TO 10,10 PROMPT "Código ["+<oFrm>:cCodigo+"]" FONT oFont
+
+   @ .5,.5 SAY <oFrm>:cNombre SIZE 190,10;
+           COLOR CLR_WHITE,12615680;
+           FONT oFont
+
+   ACTIVATE DIALOG <oFrm>:oDlg NOWAIT VALID .F.
+
+   <oFrm>:Activate("<oFrm>:FRMINIT()")
+
+ 
+RETURN
+
+FUNCTION FRMINIT()
+
+   <oFrm>:oWnd:bResized:={||<oFrm>:oDlg:Move(0,0,<oFrm>:oWnd:nWidth(),50,.T.),;
+                             <oFrm>:oGrp:Move(0,0,<oFrm>:oWnd:nWidth()-15,<oFrm>:nHeightD,.T.)}
+
+
+   EVal(<oFrm>:oWnd:bResized)
+
+RETURN .T.
+
+FUNCTION MNUDIGITALIZAR()
+
+   LOCAL nNumMain:=SQLGET("<TABLE>","<FIELDMAI>","<PRIMARY>"+GetWhere("=",<oFrm>:cCodigo))
+
+   <oFrm>:REGAUDITORIA("Consultar Registro de Digitalización "+LSTR(nNumMain))
+
+   nNumMain:=EJECUTAR("DPFILEEMPMAIN",nNumMain,NIL,NIL,.T.,.T.)
+
+   SQLUPDATE("<TABLE>","<FIELDMAI>",nNumMain,"<PRIMARY>"+GetWhere("=",<oFrm>:cCodigo))
+
+RETURN .F.
+
+FUNCTION REGMEMOS()
+   LOCAL cTitle,cWhere
+
+   <oFrm>:REGAUDITORIA("Consultar Registro Memo "+LSTR(<oFrm>:nNumMemo))
+
+   EJECUTAR("DPMEMOMDIEDIT","<TABLE>","<PRIMARY>","<FIELDMEM>",<oFrm>:cCodigo,cTitle,cWhere,.T.)
+
+RETURN .F.
+
+FUNCTION REGAUDITORIA(cConsulta)
+RETURN EJECUTAR("AUDITORIA","DCON",.F.,"<TABLE>",<oFrm>:cCodigo,NIL,NIL,NIL,NIL,cConsulta)
+
+
+
+// EOF

@@ -1,0 +1,12 @@
+TMDICHILD|1|0|0|509|301|15790320|0|1|1|Exportar Asientos Contables|
+TGROUP|5|60|14|458|58|15790320|0|2|1|Periodo|
+TBMPGET|5|80|32|96|20|16777215|0|3|1||
+TBMPGET|10|80|144|96|20|16777215|0|3|1||
+TGROUP|10|124|14|458|58|15790320|0|2|1|Fichero Destino|
+TBMPGET|15|148|24|444|20|16777215|0|3|1||
+TMETER|5|200|16|456|24|16777215|0|1|1||
+TSAY|5|228|16|456|14|15724527|0|4|1|Proceso Concluido en Fichero c:\dpadmwin\ejemplo\asientos.txt|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-13,.T.,700,.F.}
+FONT|{"Arial",0,-13,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}

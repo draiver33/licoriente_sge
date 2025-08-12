@@ -1,0 +1,371 @@
+// Programa   : DPRECFAV
+// Fecha/Hora : 22/11/2004 23:10:42
+// Propósito  : Recepcion de Facturas
+// Creado Por : Oscar Londoño
+// Llamado por: Menu de Aplicaciones
+// Aplicación : Ventas y Cuentas por Cobrar
+// Tabla      : DPRECFAV
+
+//EYNG20240125: Modificado oGrid:REM_TIPDOC:="FAV" a (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON')
+
+
+#INCLUDE "DPXBASE.CH"
+
+PROCE MAIN()
+  LOCAL I,aData:={},oFontG,oGrid,oCol,cSql,oFontB,oFont,cScope:=""
+  LOCAL cTitle:="Recepcion de Facturas",cExcluye:="",cSql,oTable
+
+  // Font Para el Browse
+  DEFINE FONT oFont  NAME "Times New Roman"   SIZE 0, -12
+  DEFINE FONT oFontB NAME "Times New Roman"   SIZE 0, -12 BOLD
+  
+  cScope:="REF_CODSUC"+GetWhere("=",oDp:cSucursal)
+
+  oDpRecFav:=DOCENC(cTitle, "oDpRecFav", "DPRECFAV.EDT")
+  oDpRecFav:cList:="DPRECFAV.BRW"
+
+  oDpRecFav:lBar:=.T.
+  oDpRecFav:nBtnStyle:=1
+  oDpRecFav:SetScope(cScope)
+  oDpRecFav:SetTable("DPRECFAV","REF_NUMERO")
+  oDpRecFav:lFind:=.T.
+
+  oDpRecFav:cPrimary:="REF_CODSUC,REF_NUMERO"
+  oDpRecFav:SetIncremental("REF_NUMERO",cScope)
+  oDpRecFav:cPreSave :="PRESAVE"
+  oDpRecFav:cPostSave:="POSTGRABAR"
+
+  oDpRecFav:Windows(0,0,430,790)
+
+  @ 1.35, 0 FOLDER oDpRecFav:oFolder ITEMS "Documento","Otros Valores";
+             OF oDpRecFav:oDlg SIZE 390,61
+
+  SetFolder(1)
+ 
+  @ 2,20 SAY "Comentarios:" RIGHT
+
+  @ 4,30 GET oDpRecFav:oREF_COMEN1 VAR oDpRecFav:REF_COMEN1;
+          WHEN (AccessField("DPRECFAV","REF_COMEN1",oDpRecFav:nOption).AND.oDpRecFav:nOption!=0);
+          SIZE NIL,22 PIXEL
+ 
+  @ 6,50 GET oDpRecFav:oREF_COMEN2 VAR oDpRecFav:REF_COMEN2;
+          WHEN (AccessField("DPRECFAV","REF_COMEN2",oDpRecFav:nOption).AND.oDpRecFav:nOption!=0);
+          SIZE NIL,22 PIXEL
+
+  @ 1,1 SAY "Número:" RIGHT
+
+  @ 2,1 GET oDpRecFav:oREF_NUMERO VAR oDpRecFav:REF_NUMERO;
+         VALID CERO(oDpRecFav:REF_NUMERO);
+         WHEN .F.;
+         SIZE 45,NIL
+
+  @ 2,20 SAY "Fecha:" RIGHT
+
+  @ 3,1.0 BMPGET oDpRecFav:oREF_FECHA  VAR oDpRecFav:REF_FECHA  PICTURE "99/99/9999";
+           NAME "BITMAPS\Calendar.bmp";
+           ACTION LbxDate(oDpRecFav:oREF_FECHA ,oDpRecFav:REF_FECHA);
+           WHEN .F.;
+           SIZE 40,NIL
+
+  SETFOLDER(2)
+
+// oDpRecFav:oScroll:=oDpRecFav:SCROLLGET("DPRECFAV","DPRECFAV.SCG",cExcluye)
+
+// IF oDpRecFav:IsDef("oScroll")
+//    oDpRecFav:oScroll:SetEdit(.F.)
+// ENDIF
+
+// oDpRecFav:oScroll:SetColSize(200,250,282)
+// oDpRecFav:oScroll:SetColorHead(CLR_BLACK,14671839,oFont) 
+// oDpRecFav:oScroll:SetColor(15790320,0,1,16382457 ,oFont) 
+
+// oDpRecFav:oScroll:SetColor(CLR_WHITE,CLR_BLACK,3,NIL,oFontB)
+// oDpRecFav:oScroll:SetColor(CLR_WHITE,CLR_BLACK,2,NIL,oFont)
+
+  SetFolder(0)
+  
+  cSql :="SELECT "+SELECTFROM("DPRECMOV",.F.)+", DPDOCCLI.DOC_TIPDOC AS REM_TIPDOC, DPCLIENTES.CLI_NOMBRE, DPDOCCLI.DOC_FECHA  "+;
+         "FROM DPRECMOV "+;
+         "INNER JOIN DPDOCCLI ON DOC_CODSUC=REM_CODSUC AND DOC_TIPDOC=REM_TIPDOC AND DOC_NUMERO=REM_NUMDOC AND DOC_TIPTRA='D' "+;
+         "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO"
+
+
+  oGrid:=oDpRecFav:GridEdit("DPRECMOV", "REF_CODSUC,REF_NUMERO", "REM_CODSUC,REM_NUMORD", cSql)
+  oGrid:cScript    :="DPRECFAV"
+  oGrid:aSize      :={135,0,780,190}
+  oGrid:oFont      :=oFont
+  oGrid:oFontH     :=oFontB
+  oGrid:cItem      :="REM_ITEM"
+  oGrid:cLoad      :="GRIDLOAD"
+  oGrid:cPresave   :="GRIDPRESAVE"
+  oGrid:cPostSave  :="GRIDPOSTSAVE"
+  oGrid:cPreDelete :="GRIDPREDELETE"
+  oGrid:cPostDelete:="GRIDPOSTDELETE"
+  oGrid:nClrPane1   :=16775408
+  oGrid:nClrPane2   :=16770764
+  oGrid:nClrPaneH   :=16763025
+  oGrid:nClrTextH   :=0
+  oGrid:nRecSelColor:=16763025
+
+  // Numero de Documento
+  oCol:=oGrid:AddCol("REM_NUMDOC")
+  oCol:cTitle   :="Documento"
+  oCol:bValid   :={||oGrid:VREM_NUMDOC()}
+  oCol:bPostEdit:='oGrid:ColCalc("REM_TIPDOC"), oGrid:ColCalc("CLI_NOMBRE"), oGrid:ColCalc("DOC_FECHA")'
+  oCol:nWidth   :=65
+
+  // Tipo de Documento
+  oCol:=oGrid:AddCol("REM_TIPDOC")
+  oCol:cTitle:="Tipo Doc"
+  oCol:bCalc :={||SqlGet("DPDOCCLI","DOC_TIPDOC","DOC_TIPTRA"+GetWhere("=","D")+" AND DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC))}
+  oCol:bWhen :=".F."
+  oCol:nWidth:=60
+
+
+  // Nombre del Cliente
+  oCol:=oGrid:AddCol("CLI_NOMBRE")
+  oCol:cTitle:="Cliente"
+  oCol:bCalc :={||SqlGet("DPDOCCLI INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO","CLI_NOMBRE","DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC))}
+  oCol:bWhen :=".F."
+  oCol:nWidth:=220
+
+  // Fecha de Emision
+  oCol:=oGrid:AddCol("DOC_FECHA")
+  oCol:cTitle:="Fecha de Emision"
+  oCol:bCalc :={||SqlGet("DPDOCCLI","DOC_FECHA","DOC_TIPTRA"+GetWhere("=","D")+" AND DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND (DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC))}
+  oCol:bWhen :=".F."
+  oCol:nWidth:=100
+
+  // Fecha de Recepcion
+  oCol:=oGrid:AddCol("REM_FCHREC")
+  oCol:cTitle:="Fecha de Recepcion"
+  oCol:bValid   :={||oGrid:VREM_FCHREC()}
+  oCol:nWidth:=107
+
+  // Observacion
+  oCol:=oGrid:AddCol("REM_OBSERV")
+  oCol:cTitle:="Observacion"
+  oCol:nWidth:=240
+
+  oDpRecFav:oDlg:nWidth:=100
+
+  oDpRecFav:Activate()
+
+RETURN .T.
+
+/*
+// Ejecución Al Cargar el Documento
+*/
+FUNCTION LOAD()
+
+  IF oDpRecFav:nOption=1
+   oDpRecFav:oREF_FECHA :VarPut(oDp:dFecha,.T.)
+   oDpRecFav:SetValue("REF_CODSUC",oDp:cSucursal)
+  ENDIF
+
+  // Ojo Modificar Y Eliminar
+  oDpRecFav:aBtn[2,1]:bWhen:={||.F.}
+  oDpRecFav:aBtn[3,1]:bWhen:={||SCRRUN("DPVALEDI","M","5007")}
+  oDpRecFav:aBtn[4,1]:bWhen:={||.F.}
+  oDpRecFav:aBtn[5,1]:bWhen:={||.F.}
+RETURN .T.
+
+/*
+// Ejecución Antes de Grabar el Documento
+*/
+FUNCTION PRESAVE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Grabar el Documento
+*/
+FUNCTION POSTGRABAR()
+RETURN .T.
+
+/*
+// Ejecución Antes de Eliminar el Documento
+*/
+FUNCTION PREDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Eliminar el Documento
+*/
+FUNCTION POSTDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Presionar el Boton Imprimir
+*/
+FUNCTION PRINTER()
+RETURN .T.
+
+/*
+// Ejecución al Cargar los Items
+*/
+FUNCTION GRIDLOAD()
+
+  IF oGrid:nOption=1
+   oGrid:REM_CODSUC:=oDpRecFav:REF_CODSUC
+   //oGrid:REM_TIPDOC:="FAV"  //EYNG20240125: COMENTADO PARA AGREGAR REM_TIPDOC AL GRID
+  ELSE
+ 
+   // Estoy Modificando
+
+  ENDIF
+
+RETURN .T.
+
+/*
+// Ejecución Antes de Grabar el Item
+*/
+FUNCTION GRIDPRESAVE()
+  LOCAL cItem:=""
+
+  IF oGrid:nOption=1
+   cItem:=SqlGet("DPRECMOV","MAX(REM_ITEM)","REM_CODSUC"+GetWhere("=",oDpRecFav:REF_CODSUC)+" AND "+;
+                                            "REM_NUMORD"+GetWhere("=",oDpRecFav:REF_NUMERO))
+   cItem:=StrZero((Val(cItem)+1),5)
+   oGrid:Set("REM_ITEM",cItem)
+  ENDIF
+
+RETURN .T.
+
+/*
+// Ejecución Despues de Grabar el Item
+*/
+FUNCTION GRIDPOSTSAVE()
+ LOCAL oTable
+
+ oTable:=OpenTable("SELECT DOC_FCHREC,DOC_FCHVEN,DOC_PLAZO "+;
+                   "FROM DPDOCCLI "+;
+                   "WHERE DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND "+;
+                         "(DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND "+;
+                         "DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC),.T.)
+ oTable:Replace("DOC_FCHREC", oGrid:REM_FCHREC)
+ oTable:Replace("DOC_FCHVEN", (oGrid:REM_FCHREC+oTable:DOC_PLAZO))
+ oTable:Commit(oTable:cWhere)
+ oTable:End()
+
+RETURN .T.
+
+/*
+// Ejecución Antes de Eliminar el Item
+*/
+FUNCTION GRIDPREDELETE()
+RETURN .T.
+
+/*
+// Ejecución Despues de Eliminar el Item
+*/
+FUNCTION GRIDPOSTDELETE()
+ LOCAL oTable
+
+ oTable:=OpenTable("SELECT DOC_FCHREC,DOC_FCHVEN,DOC_FECHA,DOC_PLAZO "+;
+                   "FROM DPDOCCLI "+;
+                   "WHERE DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND "+;
+                         "(DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND "+;
+                         "DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC),.T.)
+ oTable:Replace("DOC_FCHREC", CTOD(""))
+ oTable:Replace("DOC_FCHVEN", (oTable:DOC_FECHA+oTable:DOC_PLAZO))
+ oTable:Commit(oTable:cWhere)
+ oTable:End()
+
+RETURN .T.
+
+/*
+// Valida el Numero de Documento
+*/
+FUNCTION VREM_NUMDOC()
+  LOCAL cNumDoc:=""
+  LOCAL oTable,oDocRel
+
+  IF Empty(oGrid:REM_NUMDOC)
+   RETURN .F.
+  ENDIF
+
+  IF LEN(ALLTRIM(oGrid:REM_NUMDOC))<>10
+   cNumDoc:=StrZero(Val(oGrid:REM_NUMDOC),10)
+   oGrid:GetCol("REM_NUMDOC"):VarPut(cNumDoc)
+  ENDIF
+
+  oTable:=OpenTable("SELECT DOC_NUMERO,DOC_ANUFIS,DOC_ESTADO,DOC_FCHREC,REM_NUMDOC FROM DPDOCCLI "+;
+                         "LEFT JOIN DPGUIACARGA ON DOC_CODSUC=GTR_CODSUC AND DOC_NUMGTR=GTR_NUMERO "+;
+                    "LEFT JOIN DPRECMOV ON DOC_CODSUC=REM_CODSUC AND DOC_TIPDOC=REM_TIPDOC AND DOC_NUMERO=REM_NUMDOC "+;
+                    "WHERE DOC_TIPTRA"+GetWhere("=",             "D")+" AND "+;
+                          "DOC_CODSUC"+GetWhere("=",oGrid:REM_CODSUC)+" AND "+;
+                          "(DOC_TIPDOC='FAV' OR DOC_TIPDOC='CON') AND "+;
+                          "DOC_NUMERO"+GetWhere("=",oGrid:REM_NUMDOC),.T.)
+
+
+
+  IF oTable:RecCount()=0
+   oTable:End()
+   MensajeErr("Documento no Encontrado", "Documento Invalido")
+   RETURN .F.
+  ENDIF
+
+  IF (oTable:DOC_ANUFIS.OR.oTable:DOC_ESTADO="DE".OR.oTable:DOC_ESTADO="NU")
+   oTable:End()
+   MensajeErr("Documento Anulado", "Documento Invalido")
+   RETURN .F.
+  ENDIF
+
+  IF Empty(oTable:DOC_FCHREC)
+   oTable:End()
+   MensajeErr("Documento Sin Despacho", "Documento Invalido")
+   //RETURN .F.
+  ENDIF
+
+  IF !Empty(oTable:REM_NUMDOC)
+   oTable:End()
+   MensajeErr("Documento Ya Procesado", "Documento Invalido")
+   RETURN .F.
+  ENDIF
+  oTable:End()
+
+RETURN .T.
+
+/*
+// Valida la Fecha de Recepcion
+*/
+FUNCTION VREM_FCHREC()
+
+  IF Empty(oGrid:REM_FCHREC)
+   MensajeErr("Debe ingresar la fecha de recepcion ", "Fecha de Recepcion Invalida")
+   RETURN .F.
+  ENDIF
+
+  IF oGrid:DOC_FECHA>oGrid:REM_FCHREC
+   MensajeErr("La fecha de recepcion no puede ser menor a la fecha de emision", "Fecha de Recepcion Invalida")
+   RETURN .F.
+  ENDIF
+
+  IF oGrid:REM_FCHREC>oDpRecFav:REF_FECHA
+   MensajeErr("La fecha de recepcion no puede ser mayor a la fecha actual", "Fecha de Recepcion Invalida")
+   RETURN .F.
+  ENDIF
+    
+RETURN .T.
+
+
+/*
+// Validar Lbx
+*/
+FUNCTION ValidLbx(cTable,cCampo,oGet,oSay)
+
+  IF Empty(oGet:VarGet())
+   RETURN .F.
+  ENDIF
+
+  IF !ISSQLGET(cTable,cCampo,oGet:VarGet())
+   oGet:KeyBoard(VK_F6)
+   RETURN .T.
+  ENDIF
+
+  IF oSay<>NIL
+   oSay:Refresh(.T.)
+  ENDIF
+
+RETURN .T.
+// EOF

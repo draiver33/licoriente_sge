@@ -1,0 +1,159 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPEQUIPOSPOS}
+TABLE     :=DPEQUIPOSPOS
+SELECT    :=EPV_SERIEF,EPV_NUMERO,EPV_IMPFIS,EPV_IP,EPV_MODIMP,RDV_BASE    
+INNER     :=LEFT  JOIN VIEW_RDVXSERIEFISCAL ON EPV_SERIEF=RDM_SERFIS LEFT  JOIN VIEW_RDVMENSUAL   ON RDM_CODSUC=RDV_CODSUC AND RDM_SERFIS=RDV_SERFIS AND RDM_FECHA=RDV_FECHA LEFT  JOIN VIEW_RDDMENSUAL   ON  RDM_CODSUC AND RDM_CODSUC=RDD_CODSUC AND RDM_SERFIS=RDD_SERFIS AND RDM_FECHA=RDD_FECHA 
+ORDER BY  :=EPV_SERIEF
+GROUP BY  :=
+WIDTH     :=700
+HEIGHT    :=320
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15400959
+COLORPANE2:=14285053
+FREEZE    :=0
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=EJECUTAR("DPDOCCLI_Z",1)
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPEQUIPOSPOS",2,IIF(oCursor:Eof(),NIL,oCursor:EPV_SERIEF),oDpLbx:uData1)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPEQUIPOSPOS",3,oCursor:EPV_SERIEF,oDpLbx:uData1)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Configurar
+BTN05_BMP    :=CONFIG.BMP
+BTN05_ACTION :=EJECUTAR("DPPOSDEF",oCursor:EPV_IP  )
+BTN05_WHEN   :=
+BTN05_TOOLTIP:=Configurar Punto de Venta 
+BTN05_MESSAGE:=Configurar Punto de Venta 
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPEQUIPOSPOS")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+
+// Acceso
+BTN09_BMP    :=xunlock.BMP
+// BTN09_ACTION :=EJECUTAR("DPTABXUSU",oCursor:CLC_CODIGO,oCursor:CLC_DESCRI,"DPCLICLA","Usuarios por "+GetFromVar("DPCLICLA"))
+BTN09_ACTION :=EJECUTAR("DPTABXUSU",oCursor:EPV_SERIEF,oDp:DPEQUIPOSPOS,"DPEQUIPOSPOS")
+
+BTN09_WHEN   :=oDp:lPermisos
+BTN09_TOOLTIP:=Usuarios Autorizados
+BTN09_MESSAGE:=Usuarios Autorizados
+BTN09_TYPE   :=OTHER  
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN11_BMP    :=xTOP.BMP
+BTN11_ACTION :=oBrw:GoTop()
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Primer Registro
+BTN11_TYPE   :=TOP
+
+// Avance de Pagina
+BTN12_BMP    :=xSIG.BMP
+BTN12_ACTION :=oBrw:PageDown()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Avance de Página
+BTN12_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN13_BMP    :=xANT.BMP
+BTN13_ACTION :=oBrw:PageUp()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xFIN.BMP
+BTN14_ACTION :=oBrw:GoBottom()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Ultimo Registro
+BTN14_TYPE   :=BOTTOM
+
+//
+BTN15_BMP    :=xSALIR.BMP
+BTN15_ACTION :=oWnd:End()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Cerrar
+BTN15_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Serie Fiscal
+COL02_HEADER:=Número de Ticket
+COL03_HEADER:=Serial de la Impresora
+COL04_HEADER:=IP del PC
+COL04_WIDTH :=120
+COL05_HEADER:=Impresora
+COL05_WIDTH :=90

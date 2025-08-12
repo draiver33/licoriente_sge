@@ -1,0 +1,14 @@
+PRO_SITUAC	Situación	COMBOBOX	C					T						F	F	F		"Activo"	T	
+PRO_MTOVEN	% Accionario	GET	N					T	999.99					F	F	F			T	
+PRO_DIR1	Direccion Linea 1	GET	C					T						F	F	F			T	
+PRO_DIR2	Direccion Linea 2	GET	C					T						F	F	F			T	
+PRO_DIR3	Direccion Linea 3	GET	C					T						F	F	F			T	
+PRO_AREA	Código de Area	GET	C					T	9999					F	F	F			T	
+PRO_TEL1	Teléfono 1	GET	C					T	9999999					F	F	F			T	
+PRO_TEL2	Teléfono 2	GET	C					T	9999999					F	F	F			T	
+PRO_CELUL1	Celular 1	GET	C					T	9999-9999999					F	F	F			T	
+PRO_CELUL2	Celular 2	GET	C					T	9999-9999999					F	F	F			T	
+PRO_EMAIL	Correo Electrónico E-Mail	GET	C					T						F	F	F			T	
+PRO_CONESP	Contribuyente especial	COMBOBOX	C					T						F	F	F		"No"	T	
+PRO_OBS1	Comentario 1	GET	C					T						F	F	F			T	
+PRO_OBS2	Comentario 2	GET	C					T						F	F	F			T		

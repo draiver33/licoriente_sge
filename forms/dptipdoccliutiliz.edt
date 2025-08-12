@@ -1,0 +1,10 @@
+TMDICHILD|1|0|0|479|443|15724527|0|1|1|Utilización de Producto por Tipo de Documento|
+TGROUP|5|48|4|460|73|15724527|0|2|1|Tipo de Documento|
+TSAY|5|66|16|56|20|15724527|0|2|1|Código:|
+TSAY|10|90|16|56|14|15724527|0|2|1|Nombre:|
+TSAY|15|64|84|164|20|16744448|16777215|2|1|FAV|
+TSAY|20|86|84|308|23|16744448|16777215|2|1|Factura de Venta|
+TXBROWSE|5|128|8|456|272|16777215|0|3|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Verdana",0,-12,.F.,0,.F.}

@@ -1,0 +1,32 @@
+// Programa   : DPDOCRECDIG
+// Fecha/Hora : 10/02/2012 12:21:23
+// Propósito  : Digitalizar Recibos de Pago
+// Creado Por : Juan Navas/TJ
+// Llamado por: DPRECIBOCLIMNU    
+// Aplicación : Compras
+// Tabla      :
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cNumero)
+   LOCAL nNumMain,cTitle,lReqSca,lReqDig,cWhere,cCodUsu:=""
+
+   // Indica si se Ejecuta según Tipo de Documento
+/*
+   DEFAULT lTipDoc:=.F.,;
+           cTipDoc:="FAC"
+*/
+
+   cWhere:="REC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+           "REC_NUMERO"+GetWhere("=",cNumero)
+
+   nNumMain:=SQLGET("DPRECIBOSCLI","REC_FILMAI",cWhere)
+
+//   cTitle  :=cTipDoc+" "+cNumero
+
+   nNumMain:=EJECUTAR("DPFILEEMPMAIN",nNumMain,cTitle,"DPRECIBOSCLI",NIL,NIL,lReqSca)
+
+   SQLUPDATE("DPRECIBOSCLI","REC_FILMAI",nNumMain,cWhere)
+
+RETURN nNumMain
+// EOF

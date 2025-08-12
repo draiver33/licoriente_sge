@@ -1,0 +1,31 @@
+// "NAME": "dpdoccligetnumfis"
+// "DESCRIPTION": "Devuelve Ultimo Número de Control Fiscal, Compara con el Ultimo Número Indicado en la Serie"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPFACTURAV"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.06.23"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(cCodSuc,cSerie,cModFis)
+    LOCAL cNumero:="",lZero:=.T.,nLen:=10,cNumAnt:="",cWhere:=""
+
+    DEFAULT cCodSuc:=oDp:cSucursal,;
+            cSerie :=SQLGET("DPSERIEFISCAL","SFI_LETRA","SFI_LETRA"+GetWhere("<>","")+" AND SFI_ACTIVO=1 ORDER BY SFI_LETRA")
+
+    cNumAnt:=SQLGET("DPSERIEFISCAL","SFI_NUMERO","SFI_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+                                                 "SFI_LETRA" +GetWhere("=",cSerie) +" AND "+;
+                                                 "SFI_MODELO"+GetWhere("=",cModFis)+" AND SFI_ACTIVO=1")
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",cCodSuc)+" AND "+;
+            "DOC_SERFIS"+GetWhere("=",cSerie )+" AND "+;
+            "DOC_NUMFIS"+GetWhere("<>",""    )+" AND "+;
+            "DOC_MODFIS"+GetWhere("=",cModFis)+" AND "+;
+            "DOC_TIPTRA"+GetWhere("=","D"    )
+
+    cNumero:=SQLINCREMENTAL("DPDOCCLI","DOC_NUMFIS",cWhere,NIL,cNumAnt,lZero,nLen)
+
+    cNumero:=IF(cNumero>cNumAnt,cNumero,cNumAnt)
+
+RETURN cNumero
+//EOF

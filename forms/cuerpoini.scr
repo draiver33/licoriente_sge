@@ -1,0 +1,5 @@
+  // Relación Encabezado Cuerpo
+  cSqlCuerpo:="SELECT * FROM <cCuerpo> WHERE {WHERE} "
+  oCursorC  :=<cVar>:LinkTable("<cCuerpo>",cSqlCuerpo )
+  // Clave para Validar el Cuerpo
+  // oCursorC:cPrimary:=oCursorC:FieldName(1) // Debe Ser Cambiado

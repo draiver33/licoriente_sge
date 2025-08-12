@@ -1,0 +1,172 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :={oDp:DPVISTAS}
+TABLE     :=DPVISTAS
+SELECT    :=VIS_VISTA,VIS_NOMBRE,VIS_DSN,VIS_TABLE,VIS_ACTIVO,VIS_FECHA,VIS_HORA   
+WHERE     :=
+ORDER BY  :=VIS_VISTA
+GROUP BY  :=
+WIDTH :=1134
+HEIGHT:=612
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=14671839
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPVISTAS",1,IIF(oCursor:Eof(),NIL,oCursor:VIS_VISTA))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=SCRRUN("DPVISTAS",2,IIF(oCursor:Eof(),NIL,oCursor:VIS_VISTA))
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPVISTAS",3,oCursor:VIS_VISTA)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// Browse
+BTN05_BMP    :=xBROWSE.BMP
+BTN05_ACTION :=SCRRUN("VIEWVISTA",oCursor:VIS_VISTA)
+BTN05_WHEN   :=!oCursor:Eof()
+BTN05_TOOLTIP:=Visualizar Contenido
+BTN05_MESSAGE:=Visualizar Contenido
+BTN05_TYPE   :=OTHER
+
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPVISTAS")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+
+BTN09_BMP    :=OPTIONS.BMP
+BTN09_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN09_WHEN   :=.T.
+BTN09_TOOLTIP:=Opciones de Contenidos Comunes
+BTN09_MESSAGE:=Opciones de Contenidos Comunes
+BTN09_TYPE   :=OTHER
+
+
+//filtro
+BTN10_BMP    :=FILTRAR.BMP
+BTN10_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN10_WHEN   :=!oCursor:Eof()
+BTN10_TOOLTIP:=Filtrar Registros
+BTN10_MESSAGE:=Filtrar Registros
+BTN10_TYPE   :=OTHER
+
+
+// Browse
+BTN11_BMP    :=DATABASE.BMP
+BTN11_ACTION :=SCRRUN("DPVISTASTRUCT",oCursor:VIS_VISTA)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Visualizar Estructura
+BTN11_MESSAGE:=Visualizar Estructura
+BTN11_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN12_BMP    :=xTOP.BMP
+BTN12_ACTION :=oBrw:GoTop()
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Primer Registro
+BTN12_TYPE   :=TOP
+
+// Avance de Pagina
+BTN13_BMP    :=xSIG.BMP
+BTN13_ACTION :=oBrw:PageDown()
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Avance de Página
+BTN13_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN14_BMP    :=xANT.BMP
+BTN14_ACTION :=oBrw:PageUp()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Avance de Página
+BTN14_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN15_BMP    :=xFIN.BMP
+BTN15_ACTION :=oBrw:GoBottom()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Ultimo Registro
+BTN15_TYPE   :=BOTTOM
+
+//
+BTN16_BMP    :=xSALIR.BMP
+BTN16_ACTION :=oWnd:End()
+BTN16_WHEN   :=.T.
+BTN16_TOOLTIP:=Cerrar
+BTN16_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Vista
+COL01_WIDTH :=141
+COL02_HEADER:=Descripción
+COL03_HEADER:=DSN Asignado
+COL03_WIDTH :=120
+COL04_HEADER:=Tabla Origen
+COL04_WIDTH :=120
+COL05_HEADER:=Activo
+COL05_VIEW  :=2
+COL06_HEADER:=Fecha
+COL07_HEADER:=Hora

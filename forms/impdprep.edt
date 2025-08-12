@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|427|192|15724527|0|1|1|Importar [1] Programas(s) |
+TSAY|5|54|8|360|18|15724527|0|2|1|Registros:|
+TMETER|5|16|8|384|32|16777215|0|1|1||
+TBUTTON|5|80|204|98|28|15724527|0|3|1|Iniciar|
+TBUTTON|10|80|304|98|28|15724527|0|3|1|Cerrar|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-11,.F.,400,.F.}

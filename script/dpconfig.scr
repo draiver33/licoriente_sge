@@ -1,0 +1,1821 @@
+// "NAME": "dpconfig"
+// "DESCRIPTION": "Configurar Empresa"
+// "CATEGORY": "Configuracion"
+// "DEPENDS": ["APLDEF"]
+// "DATA": ["DPDATASET"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+
+FUNC MAIN()
+
+  LOCAL oBtn,oFont,oData,nClrText:=CLR_BLUE,oTable,lH400,nAt
+  LOCAL aTipPer:={"Jurídica" ,"Natural","Gobierno","Consejo Comunal"}
+  LOCAL aTipCon:={"Ordinario","Especial","Formal"}
+  LOCAL aTipCaj:={},aCaja:={},aCajas :=ASQL("SELECT CAJ_CODIGO,CAJ_NOMBRE FROM DPCAJA WHERE CAJ_ACTIVO=1")
+  LOCAL aInvFor:={"Estandar","Servicios","Tallas","Licores","Computación","Restaurant","Importador"}
+  LOCAL aUndSer:=ASQL("SELECT UND_CODIGO FROM DPUNDMED WHERE UND_CANUND=1")
+  LOCAL aTipIva:=ASQL("SELECT TIP_CODIGO FROM DPIVATIP WHERE TIP_ACTIVO=1")
+
+  LOCAL aCuando:={"Registro","Pago"}
+  LOCAL aUndMed:={},aTablas:={},I,aPrecios:={}
+  LOCAL aLibFis:={"Local","Excel","Internet"}
+
+//oDp:aVarVistas:=EJECUTAR("GETVARVISTAS") // Obtiene las Variables de las Vistas
+
+  IF TYPE("oCnf")="O" .AND. oCnf:oWnd:hWnd>0
+     SysRefresh(.T.)
+     RETURN .T.
+  ENDIF
+
+  DEFAULT oDp:cRif        :=SPACE(10),;
+          oDp:dFchIniReg  :=CTOD(""),;
+          oDp:dFchFinReg  :=CTOD(""),;
+          oDp:dFchInCalF  :=FCHINIMES(oDp:dFecha),;
+          oDp:cWeb        :=SPACE(250),;
+          oDp:cTipIva     :="GN"
+
+  AADD(aTablas,"DPTABMON")
+  AADD(aTablas,"DPCAJA")
+  AADD(aTablas,"DPPRECIOTIP")
+
+// oDp:ltracer:=.ft.
+
+  IF Empty(aCajas)
+     SQLUPDATE("DPCAJA","CAJ_ACTIVO",.T.,"CAJ_ACTIVO"+GetWhere("=",.F.)+" LIMIT 1")
+     aCajas :=ASQL("SELECT CAJ_CODIGO,CAJ_NOMBRE FROM DPCAJA WHERE CAJ_ACTIVO=1")
+  ENDIF
+
+
+  DEFAULT oDp:lLib_Vta_CXC:=.F.
+
+// oDp:lDpXbase:=.t.
+
+  FOR I=1 TO LEN(aTablas)
+    IF COUNT(aTablas[I])=0
+      MensajeErr("Es necesario Registrar datos en Tabla : "+GetFromVar("{oDp:"+aTablas[I]+"}"))
+      RETURN .F.
+    ENDIF
+  NEXT I
+
+  IF Empty(aCajas)
+     MensajeErr("Es necesario Indicar Registros en: "+oDp:DPCAJA)
+     RETURN .F.
+  ENDIF
+
+// Nuevos Tipos de Formularios *EYNG*05102017
+    AADD(aInvFor,"Repuestos")
+    //AADD(aInvFor,"Oficina Contable")
+    //AADD(aInvFor,"Taller Automotriz")
+
+  CURSORWAIT()
+
+// Lista de Precios
+  aPrecios:=ASQL("SELECT TPP_CODIGO FROM DPPRECIOTIP ORDER BY TPP_CODIGO ")
+  AEVAL(aPrecios,{|a,n|aPrecios[n]:=a[1] })
+
+  aUndMed:=ASQL("SELECT UND_CODIGO FROM DPUNDMED ORDER BY UND_CANUND ")
+
+  AEVAL(aUndMed,{|a,n|aUndMed[n]:=a[1] })
+  AEVAL(aCajas ,{|a,n|AADD(aTipCaj,a[1]),AADD(aCaja,a[2])})
+  AEVAL(aUndSer,{|a,n|aUndSer[n]:=a[1]})
+
+  DEFAULT oDp:cTipCon:=aTipCon[1]
+
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+  oData:=DATASET("CONFIG","ALL")
+
+  oCnf:=DPEDIT():New("Configuración de la Empresa","DPCONFIG.edt","oCnf",.F.)
+  oCnf:cFileChm     :="CAPITULO4.CHM"
+  oCnf:cTopic       :="DPCONFIG"
+  oCnf:aCajas       :=ACLONE(aCajas)
+  oCnf:lMsgBar      :=.F.
+
+  oCnf:lSpanish :=oData:Get("lSpanish",oDp:lSpanish) // Formato Numérico en Español
+  oCnf:cDir1    :=oData:Get("cDir1" ,oDp:cDir1)           // Direccion 1
+  oCnf:cDir2    :=oData:Get("cDir2" ,oDp:cDir2)           // Direccion 2
+  oCnf:cDir3    :=oData:Get("cDir3" ,oDp:cDir3)           // Direccion 3
+  oCnf:cDir4    :=oData:Get("cDir4" ,oDp:cDir4)           // Direccion 4
+
+  oCnf:cCiudad  :=oData:Get("cCiudad",oDp:cCiudad)        // Ciudad
+
+  oCnf:lInvXSuc:=oData:Get("lInvXSuc",oDp:lInvXSuc)
+  oCnf:lProXSuc:=oData:Get("lProXSuc",oDp:lProXSuc)
+  oCnf:lCliXSuc:=oData:Get("lCliXSuc",oDp:lCliXSuc)
+
+
+
+  oCnf:cTel1    :=oData:Get("cTel1" ,oDp:cTel1)           // Tel‚fono 1
+  oCnf:cTel2    :=oData:Get("cTel2" ,oDp:cTel2)           // Tel‚fono 2
+  oCnf:cTel3    :=oData:Get("cTel3" ,oDp:cTel3)           // Tel‚fono 3
+  oCnf:cTel4    :=oData:Get("cTel4" ,oDp:cTel4)           // Tel‚fono 4
+
+  oCnf:cRif      :=oData:Get("cRif"      ,PADR(oDp:cRif,14))        // Rif
+  oCnf:cNit      :=oData:Get("cNit"      ,SPACE(14))       // NIT
+  oCnf:cMintra   :=oData:Get("cMintra"   ,SPACE(14))       // Ministerio del Trabajo
+  oCnf:cSSO      :=oData:Get("cSSO"      ,SPACE(14))       // Seguro Social
+  oCnf:cTipPer   :=oData:Get("cTipPer"   ,oDp:cTipPer)     // Persona
+  oCnf:cTipCon   :=oData:Get("cTipCon"   ,oDp:cTipCon)     // Contribuyente
+  oCnf:cCaja     :=oData:Get("cTipCon"   ,oDp:cCaja      )     // Caja
+  oCnf:cBilletes :=oData:Get("cBilletes" ,oDp:cBilletes  )     // Billetes
+  oCnf:cMoneda   :=oData:Get("cMoneda"   ,oDp:cMoneda    )     // Moneda
+  oCnf:cMonedaExt:=oData:Get("cMonedaExt",oDp:cMonedaExt )     // Moneda Extranjera
+  oCnf:dFchIniReg:=oData:Get("dFchIniReg",oDp:dFchIniReg )     // Fecha de Registro de la Empresa
+  oCnf:dFchFinReg:=oData:Get("dFchFinReg",oDp:dFchFinReg )     // Fecha de Registro de la Empresa
+  oCnf:dFchInCalF:=oData:Get("dFchInCalF",oDp:dFchInCalF )     // Fecha de Inicio Calendario Fiscal
+
+  oCnf:cWeb      :=PADR(oData:Get("cWeb" ,oDp:cWeb       ),40) // Página Web
+  oCnf:lRifCli   :=oData:Get("lRifCli"   ,oDp:lRifCli    )     // Rif utilizado para generar codigo del Cliente
+  oCnf:lRifPro   :=oData:Get("lRifPro"   ,oDp:lRifPro    )     // Rif utilizado para Generar Codigo del Proveedor
+  oCnf:lAutRif   :=oData:Get("lAutRif"   ,oDp:lAutRif    )     // Rif Automático.
+  oCnf:cMetodoCos:=oData:Get("cMetodoCos",oDp:cMetodoCos )     // Metodo Costo
+  oCnf:cUndMed   :=oData:Get("cUndMed"   ,oDp:cUndMed    )     // Unidad de Medida por Defecto
+  oCnf:cPrecio   :=oData:Get("cPrecio"   ,oDp:cPrecio    )     // Precio de Venta por Defecto
+  oCnf:nMClrPane :=oData:Get("nMClrPane" ,oDp:nMenuItemClrPane    ) // Color del Menú en Cada Empresa
+
+// Impuesto a las Transferencias Financieras (antes)Débito Bancario
+  oCnf:nDebBanc  :=oData:Get("nDebBanc" ,oDp:nDebBanc )    // D‚bito Bancario
+  oCnf:cCtaIdb   :=oData:Get("cCtaIdb"  ,oDp:cCtaIdb  )    // Cuenta D‚bito Bancario
+  oCnf:dIdbIni   :=oData:Get("dIdbIni"  ,oDp:dIdbIni  )    // Inicio Debito Bancario
+  oCnf:dIdbFin   :=oData:Get("dIdbFin"  ,oDp:dIdbFin  )    // Fin    Debito Bancario
+
+// Retenciones IVA
+  oCnf:lRetIva_A  :=oData:Get("lRetIva_A"          ,oDp:lRetIva_A  )  // Retención de IVA. Automático
+  oCnf:cRetIva_C  :=oData:Get("cRetIva_C"          ,oDp:cRetIva_C  )  // Retención de IVA. Automático
+  oCnf:lAutoSeniat:=oData:Get("lAutoSeniat"        ,oDp:lAutoSeniat)  // Revisión Automática Seniat
+  oCnf:lRetIva_M  :=oData:Get("lRetIva_M"          ,oDp:lRetIva_M  )  // Retención de IVA Infinitas o Mensuales
+  oCnf:nRTIUT     :=oData:Get("nRTIUT"             ,oDp:nRTIUT     )  // Unidades Tributarias para el mintimo de retención de IVA
+  oCnf:lRetIvaMul :=oData:Get("lRetIvaMul"         ,oDp:lRetIvaMul )  // Retención de IVA Multiples
+  oCnf:lRTItodos  :=oData:Get("lRTItodos "         ,oDp:lRTItodos  )  // Aplicar RTI en todas las compras
+
+// Retenciones ISLR
+  oCnf:lRetIslr_A :=oData:Get("lRetIslr_A"         ,oDp:lRetIslr_A )  // Retención de ISLR Automático
+  oCnf:cRetIslr_C :=oData:Get("cRetIslr_C"         ,oDp:cRetIslr_C )  // Cuando se Aplica??? Cuando se Registra o Paga.
+  oCnf:lRetIslr_Cer:=oData:Get("lRetIslr_Cer"      ,oDp:lRetIslr_Cer) // Retención de ISLR en Cero
+
+// Libro de Ventas
+  oCnf:lLib_Vta_CXC:=oData:Get("lLib_Vta_CXC"      ,oDp:lLib_Vta_CXC)  // Generar libro ventas si no tiene facturas pendientes
+
+  oCnf:cLib_Vta_Org :=oData:Get("cLib_Vta_ORG" ,oDp:cLib_Vta_Org )  // Origen de Libro de Ventas
+  oCnf:cLib_Com_Org :=oData:Get("cLib_Com_ORG" ,oDp:cLib_Com_Org )  // Origen de Compras de Ventas
+  oCnf:cLib_Inv_Org :=oData:Get("cLib_Inv_ORG" ,oDp:cLib_Inv_Org )  // Origen de Compras de Inventarios
+  oCnf:cRet_Nom_Org :=oData:Get("cRet_Nom_ORG" ,oDp:cRet_Nom_Org )  // Origen de Retenciones de Nómina
+  oCnf:cRet_Isr_Org :=oData:Get("cRet_Isr_ORG" ,oDp:cRet_Isr_Org )  // Origen de Retenciones de Pagos
+  oCnf:cCaj_Itf_Org :=oData:Get("cCaj_Itf_ORG" ,oDp:cCaj_Itf_Org )  // Origen de Impuestos Transacciones Financieras
+  oCnf:cRet_Isr_Org :=oData:Get("cRet_Isr_ORG" ,oDp:cRet_Isr_Org  )  // Origen de Retenciones de ISLR
+
+  oCnf:cLib_Vta_Xls :=oData:Get("cLib_Vta_Xls" ,oDp:cLib_Vta_Xls  )  // Modelo XLS,Origen de Libro de Ventas
+  oCnf:cLib_Com_Xls :=oData:Get("cLib_Com_Xls" ,oDp:cLib_Com_Xls  )  // Modelo XLS,Origen de Compras de Ventas
+  oCnf:cLib_Inv_Xls :=oData:Get("cLib_Inv_Xls" ,oDp:cLib_Inv_Xls  )  // Modelo XLS,Origen de Compras de Inventaris
+  oCnf:cRet_Nom_Xls :=oData:Get("cRet_Nom_Xls" ,oDp:cRet_Nom_Xls  )  // Modelo XLS,Origen de Compras de Inventaris
+  oCnf:cCaj_Itf_Xls :=oData:Get("cCaj_Itf_Xls" ,oDp:cCaj_Itf_Xls  )  // Modelo XLS,Origen de Impuesto Transacciones Financieras
+  oCnf:cRet_Isr_Xls :=oData:Get("cRet_Isr_Xls" ,oDp:cRet_Isr_Xls  )  // Modelo XLS, Retenciones de XLS
+
+  oCnf:cRifIva_ISLR :=oData:Get("cRifIva_ISLR" ,oDp:cRifIva_ISLR )  // Modelo XLS, Retenciones de XLS
+
+// Impuesto a las Transferencias Financieras (antes)Débito Bancario
+  oCnf:nDebBanc  :=oData:Get("nDebBanc" ,oDp:nDebBanc )    // D‚bito Bancario
+  oCnf:cCtaIdb   :=oData:Get("cCtaIdb"  ,oDp:cCtaIdb  )    // Cuenta D‚bito Bancario
+  oCnf:dIdbIni   :=oData:Get("dIdbIni"  ,oDp:dIdbIni  )    // Inicio Debito Bancario
+
+// Calculo de Precios
+  oCnf:cCalPrecio :=oData:Get("cCalPrecio"  ,oDp:cCalPrecio )   // Método para Calcular Precio
+  oCnf:nRedondeo  :=oData:Get("nRedondeo"   ,oDp:nRedondeo  )  // Redondeo
+  oCnf:cForInv    :=oData:Get("cForInv"     ,oDp:cForInv    )
+  oCnf:cForInv    :=IIF( Empty(oCnf:cForInv),aInvFor[1] , oCnf:cForInv )
+  oCnf:lInvAut    :=oData:Get("lInvAut"     ,oDp:lInvAut )
+  oCnf:nInvLen    :=oData:Get("nInvLen"     ,oDp:nInvLen ) // Longitud del Código Automático
+  oCnf:lInvConsol :=oData:Get("lInvConsol"  ,oDp:lInvConsol )  // Consolida Inventarios
+  oCnf:lCosProHis :=oData:Get("lCosProHis"  ,oDp:lCosProHis )  // Costo Promedio Histórico
+  oCnf:lCosProCom :=oData:Get("lCosProCom"  ,oDp:lCosProCom )  // Costo Promedio Solo en Compras
+
+  oCnf:lIdSucMemo :=oData:Get("lIdSucMemo"  ,oDp:lIdSucMemo )  // Usar Codigo de Sucursal como ID Memo
+  oCnf:cUndSer    :=oData:Get("cUndSer"     ,oDp:cUndSer    )  // Unidad de Medida para los Seriales
+  oCnf:lDateSrv   :=oData:Get("lDateSrv"    ,oDp:lDateSrv   )  // Obtiene la Fecha del Servidor de la Base de Datos
+  oCnf:cCalPrecio2:=oCnf:cCalPrecio
+
+// Conteo Físico,Entrada
+  oCnf:cCodEnt   :=oData:Get("cCodEnt"    ,oDp:cCodEnt    )
+  oCnf:cCodSal   :=oData:Get("cCodSal"    ,oDp:cCodSal    )
+
+// Productos para el Personal
+  oCnf:cCodEntPer:=oData:Get("cCodEntPer"    ,oDp:cCodEntPer )
+  oCnf:cCodSalPer:=oData:Get("cCodSalPer"    ,oDp:cCodSalPer )
+
+// Activos
+  oCnf:lActAut    :=oData:Get("lActAut"    ,oDp:lActAut     )
+  oCnf:nActLen    :=oData:Get("nActLen"    ,oDp:nActLen     ) // Longitud del Código Automático
+
+  IF oDp:nVersion>=6
+
+     DEFAULT oDp:nActIpcDias:=30,;
+             oDp:lActMensual:=.T.,;
+             oDp:cContActoGr:="A"
+
+     oCnf:nActIpcDias:=oData:Get("nActIpcDias",oDp:nActIpcDias ) // Dias para Descargar IPC
+     oCnf:lActMensual:=oData:Get("lActMensual",oDp:lActMensual ) // Depreciación Mensual
+     oCnf:cContActoGr:=oData:Get("cContActoGr",oDp:cContActoGr ) // Contabilizar por Activo o Grupo se Activos
+
+  ENDIF
+
+// Seriales
+  oCnf:cSerialLen :=oData:Get("cSerialLen"  , oDp:cSerialLen  )
+  oCnf:cSerialCant:=oData:Get("cSerialCant" , oDp:cSerialCant )
+  oCnf:cSerialSep :=oData:Get("cSerialSep"  , oDp:cSerialSep  )
+  oCnf:lSerialZero:=oData:Get("lSerialZero" , oDp:lSerialZero )
+
+// Reconversion Monetaria
+  oCnf:dFchIniRec:=oData:Get("dFchIniRec"     ,oDp:dFchIniRec )
+  oCnf:dFchFinRec:=oData:Get("dFchFinRec"     ,oDp:dFchFinRec )
+  oCnf:cCtaMonRec:=oData:Get("cCtaMonRec"     ,oDp:cCtaMonRec )
+
+// Contabilizacion
+  //oCnf:nCbteIncrem :=1
+
+  IF oDp:nVersion>=6
+
+     DEFAULT oDp:lCbteNumEdit:=.F.,;
+             oDp:nCbteIncrem :=1 ,;
+             oDp:cCbtePicture:="999999999",;
+             oDp:lEjerIncrem :=.T.
+
+     oCnf:lCbteNumEdit:=oData:Get("lCbteNumEdit",oDp:lCbteNumEdit ) // Numero Editable
+     oCnf:nCbteIncrem :=oData:Get("nCbteIncrem" ,oDp:nCbteIncrem  ) // Forma para Incrementador de Comprobantes. Uno Numero Fijo. 2Incrementa por Transaccion
+     oCnf:cCbtePicture:=oData:Get("cCbtePicture",oDp:cCbtePicture ) // Formato del Numero del comprobante
+     oCnf:lEjerIncrem :=oData:Get("lEjerIncrem",oDp:lEjerIncrem   ) // Incrementador de Ejercicios, Si incrementa por Numero o por Año del Ejercicio
+
+  ENDIF
+
+// Contabilización Resumidas se desactivo del SETFOLDER
+  IF oDp:nVersion>=6
+      oCnf:lCbteRes  :=oData:Get("lCbteRes"  ,oDp:cCbteRes   )  // Asientos Resumidos
+      oCnf:lResInv   :=oData:Get("lResInv"   ,oDp:lResInv    )  // Resumir Inventario
+      oCnf:lResCom   :=oData:Get("lResCom"   ,oDp:lResCom    )  // Resumir Compras
+      oCnf:lResVen   :=oData:Get("lResVen"   ,oDp:lResVen    )  // Resumir Ventas
+      oCnf:lResCaj   :=oData:Get("lResCaj"   ,oDp:lResCaj    )  // Resumir Caja
+      oCnf:lResBco   :=oData:Get("lResBco"   ,oDp:lResBco    )  // Resumir Banco
+      oCnf:lResAct   :=oData:Get("lResAct"   ,oDp:lResAct    )  // Resumir Activos
+      oCnf:lCbteInc  :=oData:Get("lCbteInc"  ,oDp:lCbteInc   )  // Incrementar Comprobante
+      oCnf:lVtaPag   :=oData:Get("lVtaPag"   ,oDp:lVtaPag    )  // Venta Con pago el Contado
+      oCnf:lComPag   :=oData:Get("lComPag"   ,oDp:lComPag    )  // Compra Con pago el Contado
+   ENDIF
+
+
+
+// Impuesto Licores
+  nAt:=ASCAN(aCajas,{|a,n|a[1]=oDp:cCaja})
+  oCnf:cRif    :=PADR(oCnf:cRif,14)
+  oCnf:cCajaSel:=aCajas[MAX(nAt,1),2]
+
+  oData:End(.F.)
+
+// Lee Impuestos a licores
+  oData:=DATASET("LICORES","ALL")
+
+  oCnf:nImpProd:=oData:Get("nImpProd"     ,oDp:nImpProd)
+  oCnf:nImpExpe:=oData:Get("nImpExpe"     ,oDp:nImpExpe)
+  oCnf:nImpBand:=oData:Get("nImpBand"     ,oDp:nImpBand)
+
+  oCnf:lConFchDec:=oDaTa:Get("lConFchDec",oDp:lConFchDec )  // Contabilizar en Fecha de Declaración
+
+
+  oCnf:dFchIniReg:=CTOO(oCnf:dFchIniReg,"D")    // Fecha de Registro de la Empresa
+  oCnf:dFchFinReg:=CTOO(oCnf:dFchFinReg,"D")
+
+  oCnf:dFchInCalF:=CTOO(oCnf:dFchInCalF,"D")   // Fecha de Inicio Calendario Fiscal y Deberes Formales
+  oCnf:dFchInCalF:=IF(Empty(oCnf:dFchInCalF),FCHINIMES(oDp:dFecha),oCnf:dFchInCalF)
+  oData:End(.F.)
+
+  oCnf:CreateWindow()
+
+//  oCnf:ODPCTA     :=oCnf:ViewTable("DPCTA","CTA_DESCRI","CTA_CODIGO","CCTAIDB")
+
+  @ 6.8, 1.0 FOLDER oCnf:oFolder ITEMS "Empresa","Tributos","Otros","Seriales","Transacciones de Productos","Activos Fijos","Contabilización",;
+                    "I.T.F."
+
+// Empresa
+  SETFOLDER( 1)
+
+  @12,1 GROUP oGrp TO 4, 21.5 PROMPT "Periodo de Constitución"
+
+  @12,1 GROUP oGrp TO 4, 21.5 PROMPT "[ Inicio Calendario Fiscal ]"
+
+
+  @ 30,1  BUTTON oCnf:oBtnRif PROMPT " > " PIXEL;
+                                   ACTION oCnf:VALRIF() CANCEL;
+                                   WHEN !Empty(oCnf:oCRIF)
+
+  // Campo : DEM_DIR1
+  // Uso   : Direccion 1
+  @ 1.0, 1.0 GET oCnf:oCDIR1    VAR oCnf:cDIR1
+
+  oCnf:oCDIR1  :cMsg    :="Dirección 1"
+  oCnf:oCDIR1  :cToolTip:="Dirección 1"
+
+  @ oCnf:oCDIR1  :nTop-08,oCnf:oCDIR1  :nLeft SAY "Dirección" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+
+  // Campo : DEM_DIR2
+  // Uso   : Direccion 2
+  @ 2.8, 1.0 GET oCnf:oCDIR2    VAR oCnf:cDIR2
+
+    oCnf:ocDIR2  :cMsg    :="Dirección 2"
+    oCnf:ocDIR2  :cToolTip:="Dirección 2"
+
+  // Campo : cDIR3
+  // Uso   : Direccion 3
+  @ 4.6, 1.0 GET oCnf:oCDIR3    VAR oCnf:CDIR3
+
+  oCnf:ocDIR3  :cMsg    :="Dirección 3"
+  oCnf:ocDIR3  :cToolTip:="Dirección 3"
+
+  // Campo : cDIR4
+  // Uso   : Direccion 4
+  @ 4.6, 1.0 GET oCnf:oCDIR4    VAR oCnf:CDIR4
+
+  oCnf:ocDIR4  :cMsg    :="Dirección 4"
+  oCnf:ocDIR4  :cToolTip:="Dirección 4"
+
+
+  // Campo : CIUDAD
+  @ 2.8,15.0 GET oCNF:oCiudad  VAR oCNF:cCiudad
+
+  oCNF:oCiudad:cMsg    :="Ciudad"
+  oCNF:oCiudad:cToolTip:="Ciudad"
+
+
+  // Campo : cTEL1
+  // Uso   : Telefono 1
+  @ 6.4, 1.0 GET oCnf:ocTEL1    VAR oCnf:cTEL1
+
+  oCnf:ocTEL1  :cMsg    :="Teléfono 1"
+  oCnf:ocTEL1  :cToolTip:="Teléfono 1"
+
+  @ oCnf:ocTEL1  :nTop-08,oCnf:ocTEL1  :nLeft SAY "Teléfonos" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+  // Campo : cTEL2
+  // Uso   : Telefono 2
+  @ 07.2, 1.0 GET oCnf:ocTEL2    VAR oCnf:cTEL2
+
+
+    oCnf:ocTEL2  :cMsg    :="Teléfono 2"
+    oCnf:ocTEL2  :cToolTip:="Teléfono 2"
+
+
+  // Campo : cTEL3
+  // Uso   : Telefono 3
+  @ 08.0, 1.0 GET oCnf:ocTEL3    VAR oCnf:cTEL3
+
+  oCnf:ocTEL3:cMsg    :="Teléfono 3"
+  oCnf:ocTEL3:cToolTip:="Teléfono 3"
+
+
+  // Campo : cTEL4
+  // Uso   : Telefono 3
+  @ 08.0, 1.0 GET oCnf:ocTEL4   VAR oCnf:cTEL4
+
+  oCnf:ocTEL4:cMsg    :="Teléfono 4"
+  oCnf:ocTEL4:cToolTip:="Teléfono 4"
+
+
+  // Campo : CRIF
+  // Uso   : RIF
+  @ 08.0,15.0 GET oCNF:oCRIF     VAR oCNF:CRIF VALID oCNF:VALGETRIF()
+
+  oCNF:oCRIF   :cMsg    :="RIF/CIF"
+  oCNF:oCRIF   :cToolTip:="RIF/CIF"
+
+  @ oCNF:oCRIF   :nTop-08,oCNF:oCRIF   :nLeft SAY "RIF/CIF" PIXEL;
+                         SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+// Fecha Inicio del Registro(Constitución) de la Empresa
+
+  @ 0,1    BMPGET oCnf:oFchIniReg  VAR oCnf:dFchIniReg ;
+           PICTURE oDp:cFormatoFecha;
+           NAME "BITMAPS\Calendar.bmp";
+           ACTION LbxDate(oCnf:oFchIniReg ,oCnf:dFchIniReg);
+           SIZE 41,10
+
+// Fecha Fin del Registro(Constitución) de la Empresa
+
+  @ 0,1    BMPGET oCnf:oFchFinReg  VAR oCnf:dFchFinReg ;
+           PICTURE oDp:cFormatoFecha;
+           NAME "BITMAPS\Calendar.bmp";
+           ACTION LbxDate(oCnf:oFchFinReg ,oCnf:dFchFinReg);
+           SIZE 41,10
+
+// Fecha de Inicio Calendario Fiscal
+
+  @ 0,1    BMPGET oCnf:oFchInCalF  VAR oCnf:dFchInCalF ;
+           PICTURE oDp:cFormatoFecha;
+           NAME "BITMAPS\Calendar.bmp";
+           ACTION LbxDate(oCnf:oFchInCalF ,oCnf:dFchInCalF);
+           SIZE 41,10
+
+  oCnf:oFchInCalF:cMsg    :="Inicio del Calendario Fiscal"
+  oCnf:oFchInCalF:cToolTip:=oCnf:oFchInCalF:cToolTip
+
+  // Campo : CBILLETES
+  // Uso   : Billetes
+  @ 2.8,15.0 GET oCNF:oCBILLETES  VAR oCNF:CBILLETES
+
+  oCNF:oCBILLETES:cMsg    :="Distribución Monetaria"
+  oCNF:oCBILLETES:cToolTip:=oCNF:oCBILLETES:cToolTip
+
+  @ oCNF:oCBILLETES:nTop-08,oCNF:oCBILLETES:nLeft SAY "Distribución Monetaria" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+
+  // Pagina Web
+
+  @ 2.8,15.0 GET oCNF:oWeb VAR oCNF:cWeb
+
+  // Campo : Tipo de Persona
+  // Uso   : Tipo de Persona
+  @ 1,1 COMBOBOX oCnf:oTipPer  VAR oCnf:cTipPer  ITEMS aTipPer
+
+  ComboIni(oCnf:oTipPer )
+
+  oCnf:oTipPer:cMsg    :="Tipo de Persona"
+  oCnf:oTipPer:cToolTip:="Tipo de Persona"
+
+  @ 1,1 SAY "Tipo de Persona:"
+
+  // Campo : Tipo de Contribuyente
+  // Uso   : Tipo de Contribuyente
+  @ 0,1 COMBOBOX oCnf:oTipCon  VAR oCnf:cTipCon  ITEMS aTipCon
+
+  ComboIni(oCnf:oTipCon )
+
+  oCnf:oTipPer:cMsg    :="Tipo de Contribuyente"
+  oCnf:oTipPer:cToolTip:="Tipo de Contribuyente"
+
+  @ 0,1 SAY "Contribuyente:"
+
+  @ 0,1 SAY "Moneda Nacional:"
+
+  @ 1.6, 06.0 COMBOBOX oCnf:oMoneda VAR oCnf:cMoneda ITEMS oDp:aMonedas;
+         WHEN LEN(oDp:aMonedas)>1
+
+  ComboIni(oCnf:oMoneda)
+
+  @ 0,1 SAY "Moneda Extranjera:"
+
+  @ 1.6, 06.0 COMBOBOX oCnf:oMonedaExt VAR oCnf:cMonedaExt ITEMS oDp:aMonedas;
+         WHEN LEN(oDp:aMonedas)>1;
+         VALID oCnf:cMonedaExt<>oCnf:cMoneda
+
+  ComboIni(oCnf:oMonedaExt)
+
+  // Campo : Caja
+  // Uso   : Caja por Defecto
+
+  @ 2,30 SAY "Caja para Ingreso/Egresos:"
+
+  @ 1,1 COMBOBOX oCnf:oCaja  VAR oCnf:cCajaSel    ITEMS aCaja
+
+  ComboIni(oCnf:oCaja )
+
+  oCnf:oCaja:cMsg    :="Caja de Trabajo"
+  oCnf:oCaja:cToolTip:="Caja de Trabajo"
+
+  ComboIni(oCnf:oCaja)
+
+
+  @ oCNF:oCiudad:nTop-08,oCNF:oCiudad:nLeft SAY "Ciudad" PIXEL;
+                          SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+  @ 1,1 SAY "Página Web"
+  @ 1,1 SAY "Inicio"
+  @ 1,1 SAY "Fin"
+
+  @ 01,1 CHECKBOX oCnf:lRifCli  PROMPT ANSITOOEM("Generar Código del Cliente Según RIF")
+  @ 02,1 CHECKBOX oCnf:lRifPro  PROMPT ANSITOOEM("Generar Código del Proveedor Según RIF")
+  @ 02,1 CHECKBOX oCnf:lAutRif  PROMPT ANSITOOEM("Verificación Automática del RIF")
+  @ 10,1 CHECKBOX oCnf:lDateSrv PROMPT ANSITOOEM("Obtener Fecha y Hora desde el Servidor ")
+  @ 11,1 CHECKBOX oCnf:lSpanish PROMPT ANSITOOEM("Formato Numérico en Español en Reportes y Browse ");
+         WHEN oDp:nVersion>=6
+
+  // Campo : Unidad de Medida por defecto
+  // Uso   : Unidad de Medida por defecto
+
+  @ 5,1 COMBOBOX oCnf:oUndMed  VAR oCnf:cUndMed  ITEMS aUndMed
+
+  ComboIni(oCnf:oUndMed )
+
+  oCnf:oUndMed:cMsg    :="Unidad de Medida por defecto"
+  oCnf:oUndMed:cToolTip:="Unidad de Medida por defecto"
+
+  @ 1,1 SAY oDp:xDPUNDMED
+
+
+  // Campo : Precio de Venta por Defecto
+  // Uso   : Precio de Venta por Defecto
+
+  @ 5,1 COMBOBOX oCnf:oPrecio  VAR oCnf:cPrecio  ITEMS aPrecios
+
+  ComboIni(oCnf:oPrecio )
+
+  oCnf:oPrecio:cMsg    :="Precio de Venta por Defecto"
+  oCnf:oPrecio:cToolTip:="Precio de Venta por Defecto"
+
+
+  @ 15,1 SAY oCnf:oColor2 PROMPT "Color del Menú"
+
+  @ 15,1 BMPGET oCnf:oMClrPane VAR oCnf:nMClrPane NAME "BITMAPS\COLORS.BMP";
+                                SIZE 50,10;
+                                ACTION (oCnf:oColor2:SelColor(),;
+                                        oCnf:oMClrPane:VarPut(oCnf:oColor2:nClrPane,.T.),;
+                                        oCnf:PINTARMENU());
+                                VALID (oCnf:PINTARMENU(),.T.)
+
+
+  @ 2,1 SAY oDp:xDPPRECIOTIP
+
+
+  // Campo : NNIT
+  // Uso   : Código SIC/NAICS/DUNS/Licencia Licores
+
+  @ 5.95,19.0 GET oCNF:oNNIT     VAR oCNF:CNIT SIZE NIL,10
+
+  IF oCnf:cForInv<>"Licores"
+    @ oCNF:oNNIT   :nTop-08,oCNF:oNNIT   :nLeft SAY "SIC/NAICS/DUNS" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+    oCNF:oNNIT   :cMsg    :="Sistema de Numeración D&B de Datos Universales"
+    oCNF:oNNIT   :cToolTip:="Código de Clasificación Industrial"
+
+// Numero DUNS : "Sistema de Numeración D&B de Datos Universales"
+// Numero SIC  : "Standard Industrial Classification"
+  ELSE
+
+    @ oCNF:oNNIT   :nTop-08,oCNF:oNNIT   :nLeft SAY "Licencia" PIXEL;
+                            SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+    oCNF:oNNIT   :cMsg    :="Número de Licencia de Licores"
+    oCNF:oNNIT   :cToolTip:="Número de Licencia de Licores"
+  ENDIF
+
+// @10,20 SAY "Inicio"+CRLF+"Calendario Fiscal"
+// @11,20 SAY "Inicio"+CRLF+"Contribuyente especial"
+
+
+// Tributos
+  SETFOLDER( 2)
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "Retenciones de IVA"
+
+  @ 01,1 CHECKBOX oCnf:lRetIva_A  PROMPT ANSITOOEM("Retención de IVA  Automático");
+                                  WHEN LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+
+  @ 6,20 SAY "IMPORTANTE: Aplicar Retenciones Multiples requiere numeración Unica"
+
+// Retenciones Mensuales o unicas
+  @ 03,1 CHECKBOX oCnf:lRetIva_M  PROMPT ANSITOOEM("Numeración Mensual sinó será Unica");
+                                  WHEN LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+// Retenciones de IVA Multiples
+  @ 03,1 CHECKBOX oCnf:lRetIvaMul PROMPT ANSITOOEM("Multi-Retenciones");
+                                  WHEN LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+// Retenciones de IVA Multiples
+  @ 03,1 CHECKBOX oCnf:lRTItodos PROMPT ANSITOOEM("Aplicar en Todas las Compras");
+                                  WHEN LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+
+// Unidades Tributarias BASE
+  @ 03,1 GET oCnf:nRTIUT PICTURE "9999";
+             SPINNER;
+             RIGHT;
+             VALID (oCnf:nRTIUT>=0);
+             WHEN LEFT(oCnf:cTipCon,1)="E" .AND. !oCnf:lRTItodos UPDATE
+
+  @ 0,0 SAY "Aplicar a Partir de U.T.:" RIGHT
+
+  @ 10,1 CHECKBOX oCnf:lAutoSeniat PROMPT ANSITOOEM("Revisión Automatica Seniat para Retenciones de IVA.");
+         WHEN LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+
+  @ 0,0 SAY "Aplicar Cuando:" RIGHT
+
+  // Cuando se Aplica
+
+  @ 1,1 COMBOBOX oCnf:oRetIva_C  VAR oCnf:cRetIva_C;
+        ITEMS aCuando;
+        WHEN oCnf:lRetIva_A .AND. LEFT(oCnf:cTipCon,1)="E" UPDATE
+
+
+  ComboIni(oCnf:oRetIva_C )
+
+  oCnf:oRetIva_C:cMsg    :="Cuando se Registra"
+  oCnf:oRetIva_C:cToolTip:="Cuando se Registra"
+
+
+  // RETENCIONES DE ISLR
+
+  @ 5,1 GROUP oGrp TO 4, 21.5 PROMPT "[ Retenciones de ISLR ]"
+
+  @ 02,1 CHECKBOX oCnf:lRetIslr_A PROMPT ANSITOOEM("Retención de ISRL Automático")
+  @ 03,1 CHECKBOX oCnf:lRetIslr_Cer PROMPT ANSITOOEM("Hacer Retención de ISRL con Monto Cero 0.00")
+
+
+  // Libro de Ventas
+  @ 02,1 CHECKBOX oCnf:lLib_Vta_CXC PROMPT ANSITOOEM("Libro de Ventas No se genera si hay Facturas por Cobrar")
+
+
+  // XML ISLR PAGOS
+
+  @ 11,1 SAY "XML Pagos:" RIGHT
+
+  @ 11,1 COMBOBOX oCnf:oRet_Isr_Org VAR oCnf:cRet_Isr_Org  ITEMS aLibFis;
+         ON CHANGE (oCnf:oRet_Isr_Xls:ForWhen(.T.),.T.)
+
+  @ 11,06 BMPGET oCnf:oRet_Isr_Xls   VAR oCnf:cRet_Isr_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cRet_Isr_Xls,oCnf:oRet_Isr_Xls);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cRet_Isr_Xls,oCnf:oRet_Isr_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cRet_Isr_Org)
+
+
+  // XML ISLR NOMINA
+
+  @ 12,1 SAY "XML Nómina:" RIGHT
+
+  @ 12,1 COMBOBOX oCnf:oRet_Nom_Org VAR oCnf:cRet_Nom_Org  ITEMS aLibFis;
+         ON CHANGE (oCnf:oRet_Nom_Xls:ForWhen(.T.),.T.)
+
+  @ 12,06 BMPGET oCnf:oRet_Nom_Xls   VAR oCnf:cRet_Nom_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cRet_Nom_Xls,oCnf:oRet_Nom_Xls);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cRet_Nom_Xls,oCnf:oRet_Nom_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cRet_Nom_Org)
+
+
+  // Campo : Origen del Libros Fiscales
+
+  @ 9,1 GROUP oGrp TO 10, 21.5 PROMPT "[ Origen de Libros Fiscales ]"
+
+  @ 13,1 SAY "Inventario:" RIGHT
+  @ 14,1 SAY "Compras:"    RIGHT
+  @ 15,1 SAY "Ventas:"     RIGHT
+
+
+  @ 13,1 COMBOBOX oCnf:oLib_Inv_Org VAR oCnf:cLib_Inv_Org  ITEMS aLibFis;
+         ON CHANGE (oCnf:oLib_Inv_Xls:ForWhen(.T.),.T.)
+
+  @ 13,06 BMPGET oCnf:oLib_Inv_Xls   VAR oCnf:cLib_Inv_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cLib_Inv_Xls,oCnf:oLib_Inv_Xls);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cLib_Inv_Xls,oCnf:oLib_Inv_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cLib_Inv_Org)
+
+  @ 14,1 COMBOBOX oCnf:oLib_Com_Org VAR oCnf:cLib_Com_Org  ITEMS aLibFis
+
+
+  @ 14,06 BMPGET oCnf:oLib_com_Xls   VAR oCnf:cLib_com_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cLib_com_Xls,oCnf:oLib_com_Xls);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cLib_com_Xls,oCnf:oLib_com_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cLib_com_Org)
+
+  @ 15,1 COMBOBOX oCnf:oLib_Vta_Org VAR oCnf:cLib_Vta_Org  ITEMS aLibFis
+
+  @ 15,06 BMPGET oCnf:oLib_vta_Xls   VAR oCnf:cLib_vta_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cLib_vta_Xls,oCnf:oLib_Vta_Org);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cLib_vta_Xls,oCnf:oLib_vta_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cLib_vta_Org)
+
+// Proveedor del Recepto de Pago de IVA e Impuestos
+
+  @ 14,06 BMPGET oCnf:oRifIva_ISLR;
+                 VAR   oCnf:cRifIva_ISLR;
+                 VALID oCnf:FindRifPro();
+                 NAME "BITMAPS\FIND.BMP";
+                 ACTION (oDpLbx:=DpLbx("dpproveedor_receptor_tributario.lbx",NIL,NIL),;
+                         oDpLbx:GetValue("PRO_RIF",oCnf:oRifIva_ISLR));
+                 SIZE 48,10
+
+  @ 14,2 SAY oCnf:oProNombre PROMPT SQLGET("DPPROVEEDOR","PRO_NOMBRE","PRO_RIF"+GetWhere("=",oCnf:cRifIva_ISLR));
+            UPDATE
+
+  @ 15,1 SAY "RIF del (Ente Pago IVA/ISRL)"
+
+  SETFOLDER( 3)
+
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT " Método para Calcular Precios de Venta "
+
+  //
+  // Campo : Método para Calcular Precio
+  // Uso   : Tipo de Persona
+  //
+  @ 3,1 COMBOBOX oCnf:oCalPrecio  VAR oCnf:cCalPrecio  ITEMS {"Precio - % de Utilidad","Costo + % de Utilidad "};
+        ON CHANGE oCnf:oSayCos:Refresh(.T.)
+
+  ComboIni(oCnf:oCalPrecio)
+
+  oCnf:oTipPer:cMsg    :="Método para Calcular Precios de Venta"
+  oCnf:oTipPer:cToolTip:="Método para Calcular Precios de Venta"
+
+  @ 4,20 SAY "Nivel de Redondeo de Precio:"+CRLF+;
+         "Expresión:"+TRAN(123456790.1234,"9,999,999,999.9999")
+
+  @ 4,20 GET oCnf:oRedondeo VAR oCnf:nRedondeo PICT "99" SPINNER;
+         VALID oCnf:nRedondeo>-20 .AND. oCnf:nRedondeo<20;
+         ON CHANGE oCnf:oSayRed:Refresh(.T.)
+
+  @ 4,21 SAY oCnf:oSayRed PROMPT "Redondeado:"+CRLF+TRAN(DPROUND(123456790.1234,oCnf:nRedondeo),"9,999,999,999.9999") RIGHT
+
+  @ 4,21 SAY oCnf:oSayCos PROMPT "Costo: 100 + 20% ="+TRAN(DPCALPRECIO(100,20,oCnf:cCalPrecio),"999.99")
+
+
+  @ 6,1 GROUP oGrp TO 8, 21.5 PROMPT "Impuesto al Licor"
+
+  @ 5,2 SAY "Produción:" SIZE NIL,9
+
+  @ 5,2 GET oCnf:oImpProd VAR oCnf:nImpProd PICT "99.9999";
+        VALID oCnf:nImpProd>=0;
+        RIGHT
+
+  oCnf:oImpProd:cMsg    :="Impuesto Sobre Producción"
+  oCnf:oImpProd:cToolTip:="Impuesto Sobre Producción"
+
+  @ 5,20 SAY "Expendio:" SIZE NIL,9
+
+  @ 5,25 GET oCnf:oImpExpe VAR oCnf:nImpExpe PICT "9.9999";
+         VALID oCnf:nImpExpe>=0;
+         RIGHT
+
+  oCnf:oImpExpe:cMsg    :="Impuesto Sobre Expendio"
+  oCnf:oImpExpe:cToolTip:="Impuesto Sobre EXpendio"
+
+  @ 5,20 SAY "Banda:" SIZE NIL,9
+
+  @ 5,25 GET oCnf:oImpBand VAR oCnf:nImpBand PICT "9.9999";
+         VALID oCnf:nImpBand>=0;
+         RIGHT
+
+  oCnf:oImpBand:cMsg    :="Impuesto Sobre Banda"
+  oCnf:oImpBand:cToolTip:="Impuesto Sobre Banda"
+
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT " Configurar Productos "
+
+  @ 09,1 CHECKBOX oCnf:lCosProHis  PROMPT ANSITOOEM("Costo Promedio Histórico")
+  @ 02,1 CHECKBOX oCnf:lInvAut     PROMPT ANSITOOEM("Código Incremental")
+  @ 09,1 CHECKBOX oCnf:lCosProCom  PROMPT ANSITOOEM("Costo Promedio según Entradas");
+                  WHEN !oCnf:lCosProHis
+
+  @ 8,20 GET oCnf:oInvLen VAR oCnf:nInvLen PICT "99" SPINNER;
+         VALID oCnf:nInvLen>1 .AND. oCnf:nInvLen<=20;
+         WHEN oCnf:lInvAut
+
+  @ 10,1 CHECKBOX oCnf:lIdSucMemo  PROMPT ANSITOOEM("Código de Sucursal como ID en DPMEMO")
+
+  // Campo : Seleccionar Formularios para Productos
+  // Uso   : Tipo de Persona
+
+  @ 3,1 COMBOBOX oCnf:oForInv  VAR oCnf:cForInv  ITEMS aInvFor
+
+  ComboIni(oCnf:oForInv)
+
+  oCnf:oForInv:cMsg    :="Seleccionar Formulario de Productos"
+  oCnf:oForInv:cToolTip:="Seleccionar Formulario de Productos"
+
+  @ 5,20 SAY "Formulario:" SIZE NIL,9
+
+  @ 6,20 SAY "Longitud"+CRLF+"Código:" SIZE NIL,9
+
+  @ 0,0 SAY "Unidad Productos"+CRLF+"Serializados"
+
+  @ 0,0 COMBOBOX oCnf:oUndSer VAR oCnf:cUndSer    ITEMS aUndSer
+
+  ComboIni(oCnf:oUndSer )
+
+
+// Seriales
+  SETFOLDER( 4)
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT " Datos de Impresión "
+
+  @ 1,1 SAY "Longitud: "          SIZE NIL,9 RIGHT
+  @ 2,1 SAY "Seriales por Línea:" SIZE NIL,9 RIGHT
+  @ 3,1 SAY "Separador:"          SIZE NIL,9 RIGHT
+
+  @ 1,20 GET oCnf:cSerialLen;
+         PICTURE "99";
+         SPINNER;
+         RIGHT;
+         VALID oCnf:cSerialLen>0
+
+  @ 2,20 GET oCnf:cSerialCant;
+         PICTURE "99";
+         SPINNER;
+         RIGHT;
+         VALID oCnf:cSerialCant>0
+
+  @ 3,20 GET oCnf:cSerialSep
+
+  @ 9,1 CHECKBOX oCnf:lSerialZero PROMPT ANSITOOEM("Cero hacia la Izquierda")
+
+
+// Transacciones de Productos
+  SETFOLDER( 5)
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "Conteo Físico"
+
+  @ 5,1 SAY "Entrada: " SIZE NIL,9
+  @ 6,1 SAY "Salida : " SIZE NIL,9
+
+  // Campo : cCodEnt
+  // Uso   : Ingreso por Inventario Físico
+
+  @ 6.0, 0.0 BMPGET oCnf:oConEnt;
+             VAR    oCnf:cCodEnt;
+             VALID  oCnf:VALINVTRA(oCnf:cCodEnt,oCnf:oConEnt,oCnf:oSayEnt);
+             NAME  "BITMAPS\FIND.BMP";
+             ACTION oCnf:LISTINVTRAN(oCnf:oConEnt);
+             WHEN .t. ;
+             SIZE 80,10
+
+
+  @ 6,2 SAY oCnf:oSayEnt PROMPT SQLGET("DPINVTRAN","TAB_DESCRI","TAB_CODIGO"+GetWhere("=",oCnf:cCodEnt))
+
+
+  // Campo : cCodSal
+  // Uso   : Egreso por Inventario Físico
+
+  @ 6.0, 0.0 BMPGET oCnf:oConSal;
+             VAR    oCnf:cCodSal;
+             VALID  oCnf:VALINVTRA(oCnf:cCodSal,oCnf:oConSal,oCnf:oSaySal);
+             NAME  "BITMAPS\FIND.BMP";
+             ACTION oCnf:LISTINVTRAN(oCnf:oConSal);
+             WHEN .t. ;
+             SIZE 80,10
+
+
+  @ 6,2 SAY oCnf:oSaySal PROMPT SQLGET("DPINVTRAN","TAB_DESCRI","TAB_CODIGO"+GetWhere("=",oCnf:cCodSal))
+
+
+
+  @ 3,1 GROUP oGrp TO 4, 21.5 PROMPT "Dotación y Reintegro de Productos para el personal"
+
+  @ 5,1 SAY "Entrada: " SIZE NIL,9
+  @ 6,1 SAY "Salida : " SIZE NIL,9
+
+
+  // Campo : cCodEntPer
+  // Uso   : Ingreso de productos al inventario para el Personal
+
+  @ 10.0, 0.0 BMPGET oCnf:oConEntPer;
+             VAR    oCnf:cCodEntPer;
+             VALID  oCnf:VALINVTRA(oCnf:cCodEntPer,oCnf:oConEntPer,oCnf:oSayEntPer);
+             NAME  "BITMAPS\FIND.BMP";
+             ACTION oCnf:LISTINVTRAN(oCnf:oConEntPer);
+             WHEN .t. ;
+             SIZE 80,10
+
+
+  @ 10,2 SAY oCnf:oSayEntPer PROMPT SQLGET("DPINVTRAN","TAB_DESCRI","TAB_CODIGO"+GetWhere("=",oCnf:cCodEntPer))
+
+
+  // Campo : cCodSalPer
+  // Uso   : Egreso de productos al inventario para el Personal
+
+  @ 11, 0.0 BMPGET oCnf:oConSalPer;
+             VAR    oCnf:cCodSalPer;
+             VALID  oCnf:VALINVTRA(oCnf:cCodSalPer,oCnf:oConSalPer,oCnf:oSaySalPer);
+             NAME  "BITMAPS\FIND.BMP";
+             ACTION oCnf:LISTINVTRAN(oCnf:oConSalPer);
+             WHEN .t. ;
+             SIZE 80,10
+
+
+  @ 11,2 SAY oCnf:oSaySalPer PROMPT SQLGET("DPINVTRAN","TAB_DESCRI","TAB_CODIGO"+GetWhere("=",oCnf:cCodSalPer))
+
+/*
+  //
+  // Reconversión Monetaria, Fecha Inicial
+  //
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "Periodo"
+
+  @ 1,1 SAY "Desde: "  SIZE NIL,9 RIGHT
+
+  @ 2,1 SAY "Hasta: "  SIZE NIL,9 RIGHT
+
+  //Fechas Sugeridas Para la Reconversion
+  @ 6,1 SAY "Fechas Sugeridas Para la Reconversion "  SIZE NIL,9 RIGHT
+  @ 6,1 SAY "Fecha Inicio Reconversion 01/01/2008 "  SIZE NIL,9 RIGHT
+  @ 7,1 SAY "Fecha Fin Reconversion 30/06/2008 "  SIZE NIL,9 RIGHT
+
+
+  @ 2.8,10.0 BMPGET oCnf:oFchIniRec VAR oCnf:dFchIniRec;
+                    NAME "BITMAPS\Calendar.bmp";
+                    ACTION LbxDate(oCnf:oFchIniRec,oCnf:dFchIniRec)
+
+  oCnf:oFchIniRec:cMsg    :="Fecha Inicial de la reconversión monetaria"
+  oCnf:oFchIniRec:cToolTip:=oCnf:oFchIniRec:cMsg
+
+  // Reconversión Monetaria, Fecha Final
+
+  @ 3.8,10.0 BMPGET oCnf:oFchFinRec VAR oCnf:dFchFinRec;
+                    NAME "BITMAPS\Calendar.bmp";
+                    ACTION LbxDate(oCnf:oFchFinRec,oCnf:dFchFinRec)
+
+  oCnf:oFchFinRec:cMsg    :="Fecha Final de la reconversión monetaria"
+  oCnf:oFchFinRec:cToolTip:=oCnf:oFchFinRec:cMsg
+
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "Cuenta Diferencial de Asientos"
+
+  //
+  // Campo : CtaMonRec
+  // Uso   : Cuenta Contable Diferencial Contable
+  //
+  @ 6.0, 0.0 BMPGET oCnf:oCtaMonRec;
+             VAR    oCnf:cCtaMonRec;
+             VALID  oCnf:VALCUENTA(oCnf:cCtaMonRec,oCnf:oCtaMonRec);
+             NAME  "BITMAPS\FIND.BMP";
+             ACTION oCnf:LISTCTA(oCnf:oCtaMonRec);
+             WHEN .t. ;
+             SIZE 80,10
+
+  oCnf:oCtaMonRec:cMsg    :="Cuenta Contable "
+  oCnf:oCtaMonRec:cToolTip:="CUENTA Contable "
+
+  @ 1,20 SAY  oCnf:oCtaRec PROMPT SPACE(40)
+
+  oCnf:SAY_CTA(oCnf:cCtaMonRec,oCnf:oCtaRec)
+
+
+*/
+
+
+// Activos Fijos
+  SETFOLDER( 6)
+
+  @ 1,1 SAY "Longitud"+CRLF+"Código:" SIZE NIL,9
+
+  @ 2,1 CHECKBOX oCnf:lActAut    PROMPT ANSITOOEM("Código Automático")
+
+  @ 8,20 GET oCnf:oActLen VAR oCnf:nActLen PICT "99" SPINNER;
+         VALID oCnf:nActLen>1 .AND. oCnf:nActLen<=20;
+         WHEN oCnf:lActAut
+
+
+
+/* version 60
+  // Activos Fijos
+  SETFOLDER( 6)
+
+
+  @ 2,1 GROUP oGrp TO 4, 21.5 PROMPT " Activos "
+
+  @ 1,1 SAY "Longitud"+CRLF+"Código:" SIZE NIL,9
+  @ 2,1 SAY "Días"+CRLF+"Descarga IPC:" SIZE NIL,9
+
+
+
+  @ 2,1 CHECKBOX oCnf:lActAut    PROMPT ANSITOOEM("Código AutoIncremental")
+
+  @ 8,20 GET oCnf:oActLen VAR oCnf:nActLen PICT "99" SPINNER;
+         VALID oCnf:nActLen>1 .AND. oCnf:nActLen<=20;
+         WHEN oCnf:lActAut
+
+  @ 7,20 CHECKBOX oCnf:cContActoGr PROMPT ANSITOOEM("Contabilizar por Activo(tildado) o Grupo se Activos(des-tildado)")
+
+
+  @ 2,1 CHECKBOX oCnf:lActMensual PROMPT ANSITOOEM("Depreciación Mensual")
+
+
+  @ 2,1 GET oCnf:nActIpcDias PICTURE "9999" RIGHT SPINNER
+*/
+
+
+//Contabilización
+  SETFOLDER( 7)
+
+  IF oDp:nVersion>=6
+
+  @ 7,20 CHECKBOX oCnf:lConFchDec  PROMPT ANSITOOEM("Contabilizar por Fecha de Declaración Compras/Ventas")
+
+// Método de Costo
+
+  @ 0,0 SAY "Método para Costo de Venta"
+
+  @ 0,0 COMBOBOX oCnf:oMetodoCos  VAR oCnf:cMetodoCos    ITEMS {"Periódico","Contínuo"}
+
+  ComboIni(oCnf:oMetodoCos )
+
+  oCnf:oMetodoCos:cMsg    :="Método de Costo"
+  oCnf:oMetodoCos:cToolTip:="Método de Costo"
+
+  ComboIni(oCnf:oMetodoCos)
+
+  @ 7,20 CHECKBOX oCnf:lCbteNumEdit  PROMPT ANSITOOEM("Numero del Comprobante Editable")
+
+  @ 1, 10 GROUP oGroup TO 2,80 PROMPT "Numeración del Comprobante"
+
+  @ 02,10  RADIO oCnf:oCbteIncrem VAR oCnf:nCbteIncrem;
+            ITEMS "&Unico y Fijo", ANSITOOEM("&Incrementador/Proceso"),ANSITOOEM("&Incrementador/Transacción"),ANSITOOEM("&Incrementador/Aplicación") SIZE 60, 13
+
+  @ 12,0 SAY "Formato Comprobante"
+
+  @ 7,20 GET oCnf:oCbtePicture VAR oCnf:cCbtePicture
+
+  @ 7,20 CHECKBOX oCnf:lEjerIncrem PROMPT ANSITOOEM("Número Ejercicio Según Año")
+
+  ELSE
+
+  @ 7,20 CHECKBOX oCnf:lConFchDec  PROMPT ANSITOOEM("Contabilizar por Fecha de Declaración Compras/Ventas")
+
+// Método de Costo
+
+  @ 0,0 SAY "Método para Costo de Venta"
+
+  @ 0,0 COMBOBOX oCnf:oMetodoCos  VAR oCnf:cMetodoCos    ITEMS {"Periódico","Contínuo"}
+
+  ComboIni(oCnf:oMetodoCos )
+
+  oCnf:oMetodoCos:cMsg    :="Método de Costo"
+  oCnf:oMetodoCos:cToolTip:="Método de Costo"
+
+  ComboIni(oCnf:oMetodoCos)
+
+  ENDIF
+
+
+/*
+   // Contabilizacion anterior asientos resumidos, etc.
+   @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "Asientos Resumidos"
+
+   @ 7,20 CHECKBOX oCnf:lCbteRes PROMPT ANSITOOEM("Asientos Contables Resumidos")
+
+   @ 7,20 CHECKBOX oCnf:lResInv PROMPT ANSITOOEM("Resumir Inventario");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lResCom PROMPT ANSITOOEM("Resumir Compras");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lResVen PROMPT ANSITOOEM("Resumir Ventas");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lResCaj PROMPT ANSITOOEM("Resumir Cajas");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lResBco PROMPT ANSITOOEM("Resumir Banco");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lResAct PROMPT ANSITOOEM("Resumir Activos Fijos");
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lCbteInc PROMPT ANSITOOEM("Incrementar Comprobante")
+
+   @ 7,20 CHECKBOX oCnf:lVtaPag  PROMPT ANSITOOEM('Resumir Venta con pago "Contado"');
+                   WHEN oCnf:lCbteRes
+
+   @ 7,20 CHECKBOX oCnf:lComPag  PROMPT ANSITOOEM('Resumir Compra con pago "Contado"');
+                   WHEN oCnf:lCbteRes
+*/
+
+
+// Sucursales
+  SETFOLDER( 8)
+
+/*
+  //  JN 23/02/2015, Restringue
+  // Restriccion de Sucursales
+  @ 04,1 CHECKBOX oCnf:lInvXSuc  PROMPT ANSITOOEM("Restricción de Productos por Sucursal ")
+  @ 05,1 CHECKBOX oCnf:lProXSuc  PROMPT ANSITOOEM("Restricción de Proveedores por Sucursal")
+  @ 06,1 CHECKBOX oCnf:lCliXSuc  PROMPT ANSITOOEM("Restricción de Clientes por Sucursal")
+
+  @ 07,1 CHECKBOX oCnf:lInvConsol  PROMPT ANSITOOEM("Inventario Consolidado en "+GetFromVar("{oDp:DPSUCURSAL}"))
+
+*/
+
+//  ITF
+  SETFOLDER(8)
+
+  @ 1,1 GROUP oGrp TO 4, 21.5 PROMPT "[ Periodo ]"
+
+  // Campo : ITF
+  // Uso   :
+  @ 2.8,15.0 GET oCNF:oDebBanc  VAR oCNF:nDebBanc RIGHT PICT "999.99"
+
+  oCNF:oDebBanc:cMsg    :="% Impuesto a las Transacciones Financieras"
+  oCNF:oDebBanc:cToolTip:=oCNF:oDebBanc:cToolTip
+
+
+  @ 1,1 SAY "% Aporte" PIXEL;
+        SIZE NIL,7 FONT oFont COLOR nClrText,NIL
+
+  @ 1,1 SAY "Desde:"
+  @ 2,1 SAY "Hasta:"
+
+
+
+  @ 3.8,10.0 BMPGET oCnf:oIdbIni VAR oCnf:dIdbIni;
+                    NAME "BITMAPS\Calendar.bmp";
+                    ACTION LbxDate(oCnf:oIdbIni,oCnf:dIdbIni)
+
+  oCnf:oIdbIni:cMsg    :="Fecha Inicial del (I.T.F)"
+  oCnf:oIdbIni:cToolTip:=oCnf:oIdbIni:cMsg
+
+  // Fin debito Bancario
+
+
+  @ 3.8,10.0 BMPGET oCnf:oIdbFin VAR oCnf:dIdbFin;
+                    NAME "BITMAPS\Calendar.bmp";
+                    ACTION LbxDate(oCnf:oIdbFin,oCnf:dIdbFin);
+                    VALID  MensajeErr("Fecha Inicial debe ser Superior a la Fecha Final",;
+                                      NIL,{||!oCnf:dIdbIni>oCnf:dIdbFin})
+
+  oCnf:oIdbFin:cMsg    :="Fecha Final del Periodo para el (I.T.F)"
+  oCnf:oIdbFin:cToolTip:=OCnf:oIdbFin:cMsg
+
+
+  // ITF Efectivo
+
+  @ 7,1 GROUP oGrp TO 8, 21.5 PROMPT "[ Origen Declaración ]"
+
+  @ 12,1 SAY "Origen:"
+
+  @ 12,1 COMBOBOX oCnf:oCaj_Itf_Org VAR oCnf:cCaj_Itf_Org  ITEMS aLibFis;
+         ON CHANGE (oCnf:oCaj_Itf_Xls:ForWhen(.T.),.T.)
+
+  @ 12,06 BMPGET oCnf:oCaj_Itf_Xls   VAR oCnf:cCaj_Itf_Xls;
+                 VALID oCnf:DEFXLSVALID(oCnf:cCaj_Itf_Xls,oCnf:oCaj_Itf_Xls);
+                 NAME "BITMAPS\FIND.BMP"         ;
+                 ACTION oCnf:DEFLBXXLS(oCnf:cCaj_Itf_Xls,oCnf:oCaj_Itf_Xls);
+                 SIZE 48,10;
+                 WHEN ("Excel"$oCnf:cCaj_Itf_Org)
+
+
+  @ 1,1 SAY "(I.T.F) Impuesto a las Transacciones Financieras"
+
+  @ 3,1 SAY "Definición Excel:"
+
+  SETFOLDER(0)
+
+/*
+  @09, 33  SBUTTON oBtn ;
+           SIZE 45, 20 FONT oFont;
+           FILE "BITMAPS\XSAVE.BMP" NOBORDER;
+           LEFT PROMPT "Grabar";
+           COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+           ACTION (oCnf:SaveConfig(oCnf))
+
+
+   oBtn:cToolTip:="Grabar Registro"
+   oBtn:cMsg    :=oBtn:cToolTip
+
+   @09, 43 SBUTTON oBtn ;
+           SIZE 45, 20 FONT oFont;
+           FILE "BITMAPS\XCANCEL.BMP" NOBORDER;
+           LEFT PROMPT "Cancelar";
+           COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+           ACTION (oCnf:Close()) CANCEL
+
+   oBtn:lCancel :=.T.
+   oBtn:cToolTip:="Cancelar y Cerrar Formulario "
+   oBtn:cMsg    :=oBtn:cToolTip
+
+*/
+
+  oCnf:Activate({|| ViewDatBar()})
+
+Return nil
+
+
+// Grabar Empresa
+FUNCTION SaveConfig(oCnf)
+  LOCAL oData,nAt,cSqlData,aOld,aNew,I,nAt,cMemo,oTable
+  LOCAL cFile:="DP\CONFIGEMP.TXT",aVars:={}
+  LOCAL cMemoC:=""
+
+  oCnf:cCaja:=oCnf:aCajas[oCnf:oCaja:nAT,1],I,nAt
+
+  CursorWait()
+
+  IF Empty(oCNF:CRIF)
+     oCnf:oCRif:MsgErr("Es necesario Registrar el RIF de la Empresa","")
+     RETURN .F.
+  ENDIF
+
+  IF Empty(oCnf:dFchIniReg)
+
+     oCnf:oFchIniReg:VarPut(oDp:dFchInicio,.T.)
+     oCnf:dFchIniReg:=oDp:dFchInicio
+
+     oCnf:oFchIniReg:MsgErr("Fecha Inicio del Registro Mercantil no puede estar Vacio")
+
+     RETURN .F.
+
+  ENDIF
+
+  IF Empty(oCnf:dFchFinReg)
+     oCnf:oFchFinReg:MsgErr("Fecha de Culminación del Registro Mercantil")
+     RETURN .F.
+  ENDIF
+
+  IF oCnf:dFchIniReg>=oCnf:dFchFinReg
+     MsgObj(oCnf:oFchIniReg,"Fecha de Inicio del Registro Mercantil debe ser Inferior"+CRLF+;
+                            "que la Fecha de Inicio "+DTOC(oCnf:dFchIniReg))
+     RETURN .F.
+  ENDIF
+
+//FCHFINMES(oLibCom:dDesde)
+
+  IF Empty(oCnf:dFchInCalF)
+
+     oCnf:oFchInCalF:VarPut(oDp:dFecha,.T.)
+     oCnf:dFchInCalF:=FCHINIMES(oDp:dFecha)
+
+     oCnf:oFchInCalF:MsgErr("Fecha Inicio de Calendario Fiscal y Deberes"+CRLF+;
+                            "Formales no puede estar Vacio")
+
+     RETURN .F.
+
+  ENDIF
+
+// Retencion de IVA Automatica
+  IF !oCnf:lRetIva_A
+     oCnf:lAutoSeniat:=.F.
+  ENDIF
+
+
+  IF oCnf:cUndSer<>oDp:cUndSer
+
+     MsgRun("Actualizando Transacciones de Productos Serializados","Por favor Espere...",;
+            {||SQLUPDATE("DPMOVINV,DPINV","MOV_UNDMED",oCnf:cUndSer,"MOV_CODIGO=INV_CODIGO AND INV_METCOS='S' "+;
+                " AND MOV_UNDMED"+GetWhere("=",oDp:cUndSer)) } )
+
+  ENDIF
+
+  oData   :=DATASET("CONFIG","ALL") // ,,,,,.F.)
+  cSqlData:=oDp:cSql
+  aOld:=ASQL(cSqlData)
+
+
+
+  oCnf:cRif:=STRTRAN(oCnf:cRif,"-","") // Quitamos los guiones al RIF
+
+// ViewArray(aVars
+  oData:Set("cDir1"     ,oCnf:cDir1    )       // Direccion 1
+  oData:Set("cDir2"     ,oCnf:cDir2    )       // Direccion 2
+  oData:Set("cDir3"     ,oCnf:cDir3    )       // Direccion 3
+  oData:Set("cDir4"     ,oCnf:cDir4    )       // Direccion 4
+
+
+  oData:Set("cCiudad"   ,oCnf:cCiudad  )       // Ciudad
+  oData:Set("cTel1"     ,oCnf:cTel1    )       // Teléfono 1
+  oData:Set("cTel2"     ,oCnf:cTel2    )       // Teléfono 2
+  oData:Set("cTel3"     ,oCnf:cTel3    )       // Teléfono 3
+  oData:Set("cTel4"     ,oCnf:cTel4    )       // Teléfono 4
+
+  oData:Set("dFchIniReg",oCnf:dFchIniReg) // Fecha de Inicio del Registro(Constitución)
+  oData:Set("dFchFinReg",oCnf:dFchFinReg) // Fecha Fin del Registro(Constitución)
+  oData:Set("dFchInCalF",oCnf:dFchInCalF) // Fecha de Inicio Calendario Fiscal y Deberes Formales
+
+
+  oData:Set("lRifCli"   ,oCnf:lRifCli  )
+  oData:Set("lRifPro"   ,oCnf:lRifPro  )
+  oData:Set("lAutRif"   ,oCnf:lAutRif  )
+  oData:Set("lSpanish"  ,oCnf:lSpanish )
+
+  oData:Set("cWeb"      ,oCnf:cWeb    )       // Página Web
+
+  oData:Set("cRif     " ,oCnf:cRif       )  // Rif
+  oData:Set("cMintra  " ,oCnf:cMintra    )  // Ministerio del Trabajo
+  oData:Set("cSSO     " ,oCnf:cSSO       )  // Seguro Social
+  oData:Set("cBilletes" ,oCnf:cBilletes  )  // Billetes
+  oData:Set("cNit     " ,oCnf:cNit       )  // NIT
+  oData:Set("cTipPer"   ,oCnf:cTipPer    )  // Persona
+  oData:Set("cTipCon"   ,oCnf:cTipCon    )  // Contribuyente
+  oData:Set("cCaja"     ,oCnf:cCaja      )  // Caja
+  oData:Set("cMetodoCos",oCnf:cMetodoCos )  // Metodo Costo
+  oData:Set("cUndSer"   ,oCnf:cUndSer    )  // Medida para Seriales
+  oData:Set("cMoneda"   ,oCnf:cMoneda    )  // Moneda Nacional
+  oData:Set("cMonedaExt",oCnf:cMonedaExt )  // Moneda Extranjera
+  oData:Set("cUndMed"   ,oCnf:cUndMed    )  // Unidad de Medida
+  oData:Set("cPrecio"   ,LEFT(oCnf:cPrecio,1))  // Precio de Venta por Defecto
+
+// Contabilizar en Fecha de Declaración
+  oDaTa:Set("lConFchDec",oCnf:lConFchDec )  // Contabilizar en Fecha de Declaración
+
+  oData:Set("nMClrPane" ,oCnf:nMClrPane  )  // Color del Menú en Cada Empresa
+
+// ITF
+  oData:Set("nDebBanc" ,oCnf:nDebBanc )   // D‚bito Bancario
+  oData:Set("cCtaIdb"  ,oCnf:cCtaIdb  )   // Cuenta D‚bito Bancario
+  oData:Set("dIdbIni"  ,oCnf:dIdbIni  )   // Inicio Debito Bancario
+  oData:Set("dIdbFin"  ,oCnf:dIdbFin  )   // Fin    Debito Bancario
+
+  oData:Set("cCalPrecio"   ,oCnf:cCalPrecio   ) // Método para Calcular Precio
+  oData:Set("nRedondeo"    ,oCnf:nRedondeo    ) // Redondeo
+  oData:Set("lInvConsol"   ,oCnf:lInvConsol   ) // Inventario Consolidado
+  oData:Set("cForInv"      ,oCnf:cForInv      ) // Formulario
+  oData:Set("lInvAut"      ,oCnf:lInvAut      )
+  oData:Set("nInvLen"      ,oCnf:nInvLen      ) // Longitud del Código Automático
+
+//Restrigir Sucursales
+  oData:Set("lInvXSuc"     , oCnf:lInvXSuc      )
+  oData:Set("lProXSuc"     , oCnf:lProXSuc      )
+  oData:Set("lCliXSuc"     , oCnf:lCliXSuc      )
+
+  oCnf:lInvXSuc:=oData:Get("lInvXSuc",oDp:lInvXSuc)
+  oCnf:lProXSuc:=oData:Get("lProXSuc",oDp:lProXSuc)
+  oCnf:lCliXSuc:=oData:Get("lCliXSuc",oDp:lCliXSuc)
+
+  oData:Set("lActAut"      ,oCnf:lActAut      )
+  oData:Set("nActLen"      ,oCnf:nActLen      ) // Longitud del Código Automático
+
+  IF oDp:nVersion>=6
+     oData:Set("lActMensual"  ,oCnf:lActMensual  ) // Depreciación Mensual
+     oData:Set("cContActoGr",oCnf:cContActoGr    ) // Contabilizar por Activo o Grupo se Activos
+  ENDIF
+
+
+  oData:Set("lCosProCom"   ,oCnf:lCosProCom ) // Costo Promedio Solo en Compras
+  oData:Set("lCosProHis"   ,oCnf:lCosProHis ) // Costo Promedio Histórico
+  oDaTa:Set("lIdSucMemo"   ,oCnf:lIdSucMemo ) // Asumir Codigo de Sucursal como ID DPMEMO
+
+// Seriales
+  oData:Set("cSerialLen"  ,oCnf:cSerialLen  )
+  oData:Set("cSerialCant" ,oCnf:cSerialCant )
+  oData:Set("cSerialSep"  ,oCnf:cSerialSep  )
+  oData:Set("lSerialZero" ,oCnf:lSerialZero )
+
+// Reconversión Monetaria
+  oData:Set("dFchIniRec"  , oCnf:dFchIniRec )
+  oData:Set("dFchFinRec"  , oCnf:dFchFinRec )
+  oData:Set("cCtaMonRec"  , oCnf:cCtaMonRec )
+
+  oData:Set("cCodSal"     , oCnf:cCodSal    )
+  oData:Set("cCodEnt"     , oCnf:cCodEnt    )
+
+// Retenciones IVA
+  oData:SET("lRetIva_A"  ,oCnf:lRetIva_A  )  // Retención de IVA Automático
+  oData:SET("lDateSrv"   ,oCnf:lDateSrv   )  // Obtener la Fecha desde la Base de Datos
+  oData:SET("cRetIva_C"  ,oCnf:cRetIva_C  )  // Retención de IVA. Automático
+  oData:SET("lAutoSeniat",oCnf:lAutoSeniat)  // Revisión Automática Seniat
+  oData:SET("lRetIva_M"  ,oCnf:lRetIva_M  )  // Retención de IVA unicas o Mensuales
+  oData:SET("nRTIUT"     ,oCnf:nRTIUT     )  // Unidades Tributarias para el minima para aplicar retención de IVA
+  oData:SET("lRetIvaMul" ,oCnf:lRetIvaMul )  // Retención de IVA Multiples
+  oData:SET("lRTItodos"  ,oCnf:lRTItodos  )  // Aplicar RTI en todas las compras
+
+// Retenciones ISLR
+  oData:SET("lRetIslr_A"  ,oCnf:lRetIslr_A   )  // Retención de ISLR Automático
+  oData:SET("cRetIslr_C"  ,oCnf:cRetIslr_C   )  // Cuando se Aplica??? Cuando se Registra o Paga.
+  oData:SET("lRetIslr_Cer",oCnf:lRetIslr_Cer )  // Retención de ISLR en Cero
+
+// Libro de Ventas
+  oData:SET("lLib_Vta_CXC",oCnf:lLib_Vta_CXC)
+
+  oData:Set("cLib_Vta_Xls" ,oCnf:cLib_Vta_Xls  )  // Modelo XLS,Origen de Libro de Ventas
+  oData:Set("cLib_Com_Xls" ,oCnf:cLib_Com_Xls  )  // Modelo XLS,Origen de Compras de Ventas
+  oData:Set("cLib_Inv_Xls" ,oCnf:cLib_Inv_Xls  )  // Modelo XLS,Origen de  Compras de Inventaris
+  oData:Set("cCaj_Itf_Xls" ,oCnf:cCaj_Itf_Xls  )  // Modelo XLS,Origen de Impuesto Transacciones Financieras
+  oData:Set("cRet_Nom_Xls" ,oCnf:cRet_Nom_Xls  )  // Modelo XLS,Origen de Retenciones de Nómina
+
+// RIF del Seniat
+//oData:Set("cRifIva_ISLR" ,oCnf:cRifIva_ISLR  )  // RIF del Seniat
+
+  oData:Set("cLib_Vta_ORG" ,oCnf:cLib_Vta_Org )  // Origen de Libro de Ventas
+  oData:Set("cLib_Com_ORG" ,oCnf:cLib_Com_Org )  // Origen de Compras de Ventas
+  oData:Set("cLib_Inv_ORG" ,oCnf:cLib_Inv_Org )  // Origen de Compras de Inventarios
+  oData:Set("cRet_Nom_ORG" ,oCnf:cRet_Nom_Org )  // Origen de Retenciones de Nómina
+  oData:Set("cCaj_Itf_ORG" ,oCnf:cCaj_Itf_Org )  // Origen de Impuestos Transacciones Financieras
+
+  oData:SET("cCodEntPer",oCnf:cCodEntPer )
+  oData:SET("cCodSalPer",oCnf:cCodSalPer )
+
+
+// Contabilizacion
+  IF oDp:nVersion>=6
+     oData:Set("lCbteNumEdit",oCnf:lCbteNumEdit ) // Numero Editable
+     oData:Set("nCbteIncrem",oCnf:nCbteIncrem )   // Forma para Incrementador de Comprobantes. Uno Numero Fijo. 2Incrementa por Transaccion
+     oData:Set("cCbtePicture",oCnf:cCbtePicture ) // Formato del Numero del comprobante
+     oData:Set("lEjerIncrem",oCnf:lEjerIncrem )   // Incrementador de Ejercicios, Si incrementa por Numero o por Año del Ejercicio
+  ENDIF
+
+
+  oData:Save()
+  oData:End(.T.)
+
+  oData:=DATASET("LICORES","ALL")
+
+  oData:Set("nImpProd" , oCnf:nImpProd )
+  oData:Set("nImpExpe" , oCnf:nImpExpe )
+  oData:Set("nImpBand" , oCnf:nImpBand )
+
+
+  //Contabilización Resumida se desactivo en SETFOLDER(7)
+/*
+  oData:Set("lCbteRes"  ,oCnf:lCbteRes   )
+  oData:Set("lResInv"   ,oCnf:lResInv    )  // Resumir Inventario
+  oData:Set("lResCom"   ,oCnf:lResCom    )  // Resumir Compras
+  oData:Set("lResVen"   ,oCnf:lResVen    )  // Resumir Ventas
+  oData:Set("lResCaj"   ,oCnf:lResCaj    )  // Resumir Caja
+  oData:Set("lResBco"   ,oCnf:lResBco    )  // Resumir Banco
+  oData:Set("lResAct"   ,oCnf:lResAct    )  // Resumir Activos
+  oData:Set("lCbteInc"  ,oCnf:lCbteInc   )  // Incrementar Comprobante
+  oData:Set("lVtaPag"   ,oCnf:lVtaPag    )  // Venta Con pago el Contado
+  oData:Set("lComPag"   ,oCnf:lComPag    )  // Compra con pago de contado
+
+*/
+
+  oData:Save()
+  oData:End()
+
+  cMemo:=""
+  aNew :=ASQL(cSqlData)
+
+  AEVAL(aOld,{|a,n| cMemo:=cMemo+IIF(Empty(cMemo),"",CRLF)+ALLTRIM(a[1])+"="})
+
+  cMemo:=""
+  FOR I=1 TO LEN(aOld)
+     nAt:=ASCAN(aNew,{|a,n| aOld[I,1]=a[1]})
+     IF nAt>0 .AND. !(ALLTRIM(aOld[I,2])==ALLTRIM(aNew[nAt,2]))
+        cMemo:=cMemo+IF(Empty(cMemo),"",CRLF)+ALLTRIM(aNew[I,1])+"="+ALLTRIM(aOld[I,2])+CHR(9)+ALLTRIM(aNew[nAt,2])
+     ENDIF
+  NEXT I
+
+  cMemoC:=MemoRead(cFile)
+  aVars :=_VECTOR(STRTRAN(cMemoC,CRLF,CHR(10)),CHR(10))
+
+  AEVAL(aVars,{|a,n| a:=_VECTOR(a,"="),aVars[n]:=ALLTRIM(a[1])})
+  AEVAL(aOld ,{|a,n| AADD(aNew,a)})
+  AEVAL(aNew ,{|a,n|aNew[n,1]:=ALLTRIM(a[1])})
+
+  FOR I=1 TO LEN(aNew)
+
+    nAt:=ASCAN(aVars,{|a,n| a=aNew[I,1] })
+
+    IF nAt=0
+      cMemoC:=cMemoC+IIF(Empty(cMemoC),"",CRLF)+aNew[I,1]+" = "
+    ENDIF
+
+  NEXT I
+
+  IF MemoRead(cFile)<>cMemoC
+
+     DPWRITE(cFile,cMemoC)
+     MsgMemo(cFile+" incluye nuevas Variables recuerda asignarle descripción")
+
+
+  ENDIF
+
+  IF !Empty(cMemo)
+
+     oTable:=OpenTable("SELECT * FROM DPAUDITAELIMOD",.F.)
+     oTable:AppendBlank()
+     oTable:Replace("AEM_TABLA" ,"CONFIGEMP"  )
+     oTable:Replace("AEM_CLAVE" ,"CONFIGEMP"  )
+     oTable:Replace("AEM_KEY"   ,"CONFIGEMP"  )
+     oTable:Replace("AEM_OPCION","M"          )
+     oTable:Replace("AEM_FECHA" ,oDp:dFecha   )
+     oTable:Replace("AEM_HORA"  ,TIME()       )
+     oTable:Replace("AEM_MEMO"  ,cMemo        )
+     oTable:Replace("AEM_ESTACI",oDp:cPcName  )
+     oTable:Replace("AEM_IP"    ,oDp:cIpLocal )
+     oTable:Replace("AEM_USUARI",oDp:cUsuario )
+     oTable:Commit()
+     oTable:End()
+
+  ENDIF
+
+/*
+  // Cambia el Codigo del Tesoro Nacional y Cambian todos los Codigo Incluyendo Asientos Contables
+
+  IF ALLTRIM(oCnf:cRifIva_ISLR)<>ALLTRIM(oDp:cRifIva_ISLR)  // RIF del Seniat
+
+     oDp:cCodAnt     :=EJECUTAR("GETCODSENIAT")
+     oDp:cRifIva_ISLR:=oCnf:cRifIva_ISLR
+     oDp:cCodigo     :=EJECUTAR("GETCODSENIAT")
+
+     IF !Empty(oDp:cCodigo)
+       oDp:aTipDoc:=_VECTOR("F30,F28,XML,F26,PRT")
+       oDp:cWhere:=GETWHEREOR("DOC_TIPDOC",oDp:aTipDoc)
+       SQLUPDATE("DPDOCPRO"  ,"DOC_CODIGO",oDp:cCodigo,oDp:cWhere)
+       SQLUPDATE("DPCBTEPAGO","PAG_CODIGO",oDp:cCodigo,"PAG_CODIGO"+GetWhere("=",oDp:cCodAnt))
+       SQLUPDATE("DPASIENTOS","PAG_CODAUX",oDp:cCodigo,"PAG_CODAUX"+GetWhere("=",oDp:cCodAnt)+" AND MOC_ORIGEN"+GetWhere("=","COM"))
+
+//? "FALTA MODIFICAR LOS ASIENTOS CONTABLES"
+     ENDIF
+
+  ENDIF
+*/
+
+// fin de Pista de Auditoría
+  SQLUPDATE("DPEMPRESA","EMP_RIF",oCnf:cRif,"EMP_CODIGO"+GetWhere("=",oDp:cCodEmp))
+
+  EJECUTAR("DPLOADCNF")
+//EJECUTAR("CHKVARVISTAS")   // Revisa las Variables de las Vistas
+
+  EJECUTAR("DPGENCALFISCSV") // Genera Calendario Fiscal
+  EJECUTAR("DPTIPCXPGENCAL") // Genera Calendario de Obligaciones
+
+  oCnf:Close()
+
+//EJECUTAR("FCH_RANGO",oDp:cTipoNom,oDp:dFecha,oDp:cOtraNom)
+  EJECUTAR("DPBARMSG")
+
+  EJECUTAR("DPRUNEMP",oDp:cCodEmp,NIL,.T.)
+
+  IF oCnf:cCalPrecio2<>oCnf:cCalPrecio .AND. COUNT("DPINV")>0
+      MensajeErr("Ha cambiado el Método para Calcular Precios de Venta"+CRLF+;
+                 "Es necesario Recalcular los Precios de Venta")
+
+      EJECUTAR("INVCALPRECIO")
+
+  ENDIF
+  oDp:aExcluye:={}
+
+  EJECUTAR("DPINVSETALLSUC") // Asiga las Sucursales a Todos los productos
+  EJECUTAR("DPCLISETALLSUC") // Asiga las Sucursales a Todos los Cliente
+  EJECUTAR("DPPROSETALLSUC") // Asiga las Sucursales a Todos los proveedores
+
+  EJECUTAR("DPBUILDWHERE")
+
+//EJECUTAR("DPCONFIGMNU")
+
+RETURN .T.
+
+// Visualizar
+
+FUNCTION SAY_CTA(cCta,oSay)
+   cCta:=SQLGET("DPCTA","CTA_DESCRI","CTA_CODIGO"+GetWhere("=",cCta))
+   oSay:SETTEXT(cCta)
+RETURN .T.
+
+FUNCTION PUTCTA()
+RETURN .T.
+
+FUNCTION VALCUENTA(cCta,oGet,oSay)
+
+  LOCAL lFound:=ISSQLGET("DPCTA","CTA_CODIGO",cCta)
+
+  oCnf:SAY_CTA(oCnf:cCtaMonRec,oCnf:oCtaRec)
+
+  IF !lFound
+     EVAL(oGet:bAction)
+     RETURN .T.
+  ENDIF
+
+RETURN lFound
+
+
+FUNCTION LISTCTA(oGet)
+  LOCAL oDpLbx
+
+  oDpLbx:=DpLbx("DPCTAACT",,,,"CTA_CODIGO",oGet)
+
+RETURN .T.
+
+FUNCTION LISTINVTRAN(oGet)
+  LOCAL oDpLbx
+
+  oDpLbx:=DpLbx("DPINVTRAN",,,,"TAB_CODIGO",oGet)
+
+RETURN .T.
+
+FUNCTION VALINVTRA(cCod,oGet,oSay)
+
+  LOCAL lFound:=ISSQLGET("DPINVTRAN","TAB_CODIGO",cCod)
+
+
+  oCnf:SAY_INVTRA(cCod,oSay)
+
+  IF !lFound
+     EVAL(oGet:bAction)
+     RETURN .T.
+  ENDIF
+
+RETURN lFound
+
+// Visualizar
+FUNCTION SAY_INVTRA(cCod,oSay)
+
+   LOCAL cCta:=SQLGET("DPINVTRAN","TAB_DESCRI","TAB_CODIGO"+GetWhere("=",cCod))
+
+   oSay:SETTEXT(cCta)
+
+RETURN .T.
+
+// Barra de Botones
+FUNCTION ViewDatBar()
+   LOCAL oCursor,oBar,oBtn,oFont,
+   LOCAL oDlg:=oCnf:oDlg
+
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSAVE.BMP",NIL,"BITMAPS\XSAVEG.BMP";
+           ACTION oCnf:SaveConfig(oCnf)
+
+
+   oCnf:oBtnSave:=oBtn
+
+
+   IF oDp:nVersion>=5
+
+     DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\CONFIG.BMP";
+          ACTION EJECUTAR("MYDPCONFIG")
+
+     oBtn:cToolTip:="Configuración Personalizada"
+
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\adjuntar.BMP";
+            ACTION EJECUTAR("EMPRESAADJ")
+
+     oBtn:cToolTip:="Adjuntar Archivos"
+
+   ENDIF
+
+     DEFINE BUTTON oBtn;
+            OF oBar;
+            NOBORDER;
+            FONT oFont;
+            FILENAME "BITMAPS\AUDITORIA.BMP";
+            ACTION EJECUTAR("DPAUDITAEMC",NIL,"CONFIGEMP")
+
+      oBtn:cToolTip:="Consulta de Auditoría por Campo"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\MENU.BMP";
+          ACTION EJECUTAR("DPCONFIGMNU")
+
+   oBtn:cToolTip:="Menú de Opciones Complementarias"
+
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oCnf:Close()
+
+  oBar:SetColor(CLR_BLACK,15724527)
+
+  @ 0.5,40 SAY " Empresa: " OF oBar BORDER SIZE 80,20
+
+  @ 0.5,55 SAY oCnf:oEmpresa PROMPT " "+oDp:cEmpresa+" " OF oBar BORDER SIZE 440,20
+
+  AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+  oCnf:oBar:=oBar
+
+  oCnf:oColor2:SetColor(NIL,oCnf:nMClrPane)
+
+
+RETURN .T.
+
+FUNCTION VAL_RIF()
+
+  oCnf:cRif:=STRTRAN(oCnf:cRif,"-","") // Quitamos los guiones al RIF
+
+RETURN oCnf:VALRIF()
+
+FUNCTION VALRIF()
+
+  LOCAL oDp:aRif:={},lOk:=.T.
+  LOCAL cRif   :=ALLTRIM(oCnf:CRIF)
+  LOCAL cIni   :=LEFT(cRif,1)
+  LOCAL cTipPer:=""
+
+  IF ISDIGIT(oCnf:CRIF)
+    oCnf:CRIF:=STRZERO(VAL(oCnf:CRIF),8)
+    oCnf:oCRIF:VarPut(oCnf:CRIF,.T.)
+  ENDIF
+
+  cTipPer:="N"
+  cTipPer:=IIF(cIni="J" .or. cIni="j","J",cTipPer)
+  cTipper:=IIF(cIni="G" .or. cIni="g","G",cTipPer)
+
+  oCnf:oTipPer:Select(MAX(AT(cTipPer,"JNG"),1))
+
+  IF cTipPer="G"
+    oCnf:oTipCon:Select(4) // Ente Público
+  ENDIF
+
+  oDp:cSeniatErr:=""
+
+  MsgRun("Verificando RIF "+oCnf:CRIF,"Por Favor, Espere",;
+         {|| lOk:=EJECUTAR("VALRIFSENIAT",oCnf:CRIF,!ISDIGIT(cRif),ISDIGIT(cRif)) })
+
+
+  IF !lOk .AND. ISDIGIT(oCnf:CRIF)
+
+    MsgRun("Verificando RIF "+oCnf:CRIF,"Por Favor, Espere",;
+            {||lOk:=EJECUTAR("RIFVAUTODET",oCnf:CRIF,oCnf:oCRIF)})
+
+  ENDIF
+
+  IF lOk
+
+        oCnf:oEmpresa:SetText(oDp:aRif[1])
+
+       SQLUPDATE("DPEMPRESA","EMP_NOMBRE",oDp:aRif[1],"EMP_CODIGO"+GetWhere("=",oDp:cCodEmp))
+
+        oDp:oFrameDp:SetText(oDp:cDpSys+" ["+ALLTRIM(oDp:aRif[1])+"]")
+
+        IF LEFT(oDp:aRif[3],1)="C"
+           oCnf:oTipCon:Select(1)
+           oCnf:oTipCon:VarPut("Ordinario",.T.)
+        ENDIF
+
+        IF LEFT(oDp:aRif[3],1)="E"
+           oCnf:oTipCon:Select(2)
+           oCnf:oTipCon:VarPut("Especial",.T.)
+        ENDIF
+
+        IF oDp:cCodEmp="0000"
+            SQLUPDATE("DPCONFIG","CON_EMPRES",oDp:aRif[1])
+       ENDIF
+
+       oCnf:oBtnSave:ForWhen(.T.)
+
+  ENDIF
+
+RETURN lOk
+
+// Validación del RIF
+FUNCTION VALGETRIF()
+   LOCAL lResp:=.F.
+
+   IF oCnf:lAutRif .AND. EJECUTAR("DPVALRIF",oCnf:cRif,.T.,oCnf:oCRif)
+     EVAL(oCnf:oBtnRif:bAction)
+   ENDIF
+
+   lResp:=oCnf:VAL_RIF()
+
+RETURN lResp
+
+FUNCTION PINTARMENU()
+  oDp:nMenuItemClrPane:=oCnf:oColor2:nClrPane
+  EJECUTAR("APLDEF")
+RETURN NIL
+
+// Valida Definición Xls
+FUNCTION DEFXLSVALID(cDefXls,oGet)
+  LOCAL lResp:=.T.
+
+  lResp:=!Empty(SQLGET("DPIMPRXLS","IXL_DESCRI","IXL_CODIGO"+GetWhere("=",cDefXls)))
+
+  IF !lResp
+    oGet:KeyBoard(VK_F6)
+  ENDIF
+
+RETURN lResp
+
+FUNCTION DEFLBXXLS(cDefXls,oGet)
+   LOCAL uValue
+
+   uValue:=EJECUTAR("REPBDLIST","DPIMPRXLS",{"IXL_CODIGO","IXL_DESCRI"},.T.,NIL,NIL,NIL,cDefXls,NIL,NIL,NIL,oGet)
+
+   IF !Empty(uValue)
+     oGet:VarPut(uValue,.T.)
+     oGet:Refresh(.T.)
+   ENDIF
+
+RETURN .T.
+
+FUNCTION FINDRIFPRO()
+
+  IF !ISSQLGET("DPPROVEEDOR","PRO_RIF",oCnf:cRifIva_ISLR)
+     oCnf:oRifIva_ISLR:KeyBoard(VK_F6)
+  ENDIF
+
+  oCnf:oProNombre:Refresh(.T.)
+
+RETURN .T.
+//EOF()

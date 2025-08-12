@@ -1,0 +1,1500 @@
+// "NAME": "dpfacturav"
+// "DESCRIPTION": "Factura de Venta"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["APLVTA"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "Constant.ch"
+#INCLUDE "SAYREF.CH"
+
+FUNC MAIN(cTipDoc,cNumero,lView,cLetra)
+  LOCAL bEstado,oGrid,oCol,oSayDesc,oSayRef,oFont,oFontB,oFontG,cInvCod:="0000000000"
+  LOCAL I,aData:={},aMonedas:={},aExt:={".EDT",".SCG",".BRW"},cExcluye:=""
+  LOCAL cSql,cScope,cRif,cModFis:="",cTitle:="",cFileEdt,cFileScg,cFileBrw
+  LOCAL nHeight:=620,nWidth:=1300
+
+  DEFAULT cTipDoc:="FAV",;
+          lView  :=.F.
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0, oDp:nFont
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0, oDp:nFont BOLD
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0, oDp:nFontG
+
+    EJECUTAR("INVGETUNDMED","",.T.)
+
+    //Modificado para Obtener el Modelo Fiscal del Tipo de Documento
+    IF !Empty(cLetra)
+      cModFis:=UPPER(ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_SERIEF","TDC_TIPO"+GetWhere("=",cTipDoc))))
+    ELSE
+      cModFis:=UPPER(ALLTRIM(SQLGET("DPTIPDOCCLI"  ,"TDC_SERIEF","TDC_TIPO"  +GetWhere("=",cTipDoc))))
+      cLetra :=UPPER(ALLTRIM(SQLGET("DPSERIEFISCAL","SFI_LETRA" ,"SFI_MODELO"+GetWhere("=",cModFis))))
+    ENDIF
+
+    IF Empty(oDp:aUndMed)
+      MensajeErr("No hay Unidades de Medida, Necesario para el Cuerpo del Documento ")
+      RETURN .F.
+    ENDIF
+
+    IF Empty(oDp:aMonedas)
+      IF !Empty(oDp:cMoneda)
+        SQLUPDATE("DPTABMON","MON_ACTIVO",.T.,"MON_CODIGO"+GetWhere("=",oDp:cMoneda))
+      ENDIF
+
+      MensajeErr("No hay Divisas definidas o Activas, Necesarias para documentos del cliente")
+      DPLBX("DPTABMON.LBX")
+      RETURN .F.
+    ENDIF
+
+/*
+    //Comentado para NO Obtener el Numero de la Serie Fiscal de un Browser *EYNG*31082017
+    IF Empty(cLetra) .AND. SQLGET("DPTIPDOCCLI","TDC_LIBVTA","TDC_TIPO"+GetWhere("=",cTipDoc))
+      IF EJECUTAR("BRDOCCLISERFIS",NIL,oDp:cSucursal,NIL,NIL,NIL,NIL,cTipDoc)
+        RETURN .F.
+      ENDIF
+    ENDIF
+*/
+
+    IF !EJECUTAR("DPPRIVVTALEE",cTipDoc,.T.) // Lee los Privilegios del Usuario
+      RETURN .F.
+    ENDIF
+
+    cTitle:=oDp:Get(cTipDoc+"Titulo")
+
+    IF !Empty(cModFis)
+      cModFis:=ALLTRIM(cModFis)
+      cTitle :=cTitle+" [ Serie "+cModFis+" ]"
+    ENDIF
+
+    oDp:dFchIniDoc:=CTOD(SPACE(8))
+    oDp:dFchFinDoc:=CTOD(SPACE(8))
+
+    cFileEdt:="FORMS\DPDOCCLI_"+cTipDoc+aExt[1]
+    cFileScg:="FORMS\DPDOCCLI_"+cTipDoc+aExt[2]
+    cFileBrw:="FORMS\DPDOCCLI_"+cTipDoc+aExt[3]
+
+    DOCENC(cTitle,"oDocCli",cFileEdt)
+
+    cScope:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc      )+" AND "+;
+            "DOC_TIPTRA"+GetWhere("=","D"          )+" AND "+;
+            "DOC_DOCORG"+GetWhere("=","V"          )+;
+            IIF(Empty(cNumero),""," AND DOC_NUMERO"+GetWhere("=",cNumero))
+
+    IF !Empty(cNumero) .AND. lView
+      oDocCli:lMod:=.F.
+      oDocCli:lInc:=.F.
+      oDocCli:lEli:=.F.
+    ENDIF
+
+    oDocCli:cTitle_:=cTitle
+    oDocCli:lBar:=.T.
+    oDocCli:SetScope(cScope)
+    oDocCli:cScopeFind:=cScope
+
+    oDocCli:ADD("DOC_NUMGTR","")
+
+    //oDocCli:SetTable("DPDOCCLI","DOC_NUMERO",cScope, NIL, NIL,NIL,"DOC_NUMERO")
+    oDocCli:SetTable("DPDOCCLI","DOC_NUMERO")
+    oDocCli:cWhereRecord:=cScope
+
+    oDocCli:cNomDoc    :=ALLTRIM(cTitle)
+    oDocCli:nPar_CxC   :=0
+    oDocCli:cValCodCli :=""
+    oDocCli:aPrecios   :={}
+    oDocCli:lPar_IVA   :=.T.
+    oDocCli:lPar_Condic:=.T.
+    oDocCli:DOC_FACAFE :=""
+    oDocCli:DOC_ORIGEN :="V"
+    oDocCli:cTerceros  :="N" // NO requiere Terceros
+    oDocCli:lSelCodSuc :=.F. // Seleccionar Codigo Sucursal
+    oDocCli:lImportAut :=.F.
+    oDocCli:lIsProdAutm:=.T. // Indica si Tiene Productos Automáticos
+    oDocCli:cNumTar    :=""  // Número de Tarea Automática
+    oDocCli:lDpEquiv   :=(COUNT("DPEQUIV","WHERE 1=1 LIMIT 1")>0)  // Indica si tiene Equivalente para Agregar Barra
+    oDocCli:cTdoc      :=cTipDoc
+    oDocCli:lValCodCli :=.F. // Activa los demas controles luego que sea Validado el Cliente
+    oDocCli:cWhereCli  :="CLI_SITUAC='A' OR CLI_SITUAC='C' OR CLI_SITUAC='Activo'"
+
+    oDocCli:nDocValCam :=1
+
+    //Agregar en Clausula Where Para Actualizar el Registro
+    oDocCli:cScope_Update:="DOC_TIPTRA"+GetWhere("=","D")+" AND "+;
+                           "DOC_DOCORG"+GetWhere("=","V")
+
+    //oDocCli:lPar_AutoImp_:=oDocCli:lPar_AutoImp
+    oDocCli:nValCam:=1
+
+    oDocCli:CCG_RIF   :=""
+    oDocCli:CCG_NOMBRE:=""
+
+    oDocCli:cNumero :=""
+    oDocCli:cLetra  :=cLetra   // Letra del Modelo Fiscal
+    oDocCli:cModFis :=cModFis  // Modelo Fiscal
+    oDocCli:cNumFis :=""
+    oDocCli:cFileEdt:=cFileEdt
+    oDocCli:cFileScg:=cFileScg
+    oDocCli:cFileBrw:=cFileBrw
+
+    oDocCli:cInvCod:=cInvCod
+
+    STORE "" TO oDocCli:CCG_DIR1,oDocCli:CCG_DIR2,oDocCli:CCG_TEL1
+
+    oDocCli:DOC_DESTIN:="N"
+    oDocCli:bEstado   := {||EJECUTAR("DPDOCCLIEDO",oDocCli:DOC_CODSUC,oDocCli:cTipDoc,;
+                                                 oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,;
+                                                 NIL,oDocCli:DOC_CXC,oDocCli:DOC_NETO,oDocCli)}
+
+    oDocCli:cVeces := 0
+
+    EJECUTAR("DPDOCCLIPAR",oDocCli,cTipDoc)
+
+    //Decreto 22/12/2016
+    oDocCli:lLimite    :=.F.  // Documento con Limites
+    oDocCli:lPagEle    :=.F.  // Pago en formas electrónica
+    oDocCli:nLimite    :=0    // Limite del Monto
+    oDocCli:cTipPer    :="N"  // Personas Naturales
+    oDocCli:nIvaGN     :=0    // Iva Aplicado
+    oDocCli:cTitleCli  :=nil  // Titulo Ventana de Clientes
+    oDocCli:dDesdeLim  :=CTOD("")
+    oDocCli:dHastaLim  :=CTOD("")
+    oDocCli:cTipIvaLim :=""
+
+    oDocCli:cPrimary:="DOC_CODSUC,DOC_TIPDOC,DOC_NUMERO"
+
+    //oDocCli:lMsgBar:=.F.
+
+    oDocCli:Windows(0,0,nHeight,nWidth)
+
+    cScope:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",cTipDoc)      +" AND "+;
+            "DOC_TIPTRA"+GetWhere("=","D")
+
+    //Obtiene Numero de Documento Cuando No es Impresora Epson
+    IF oDocCli:nEpson=0
+      oDocCli:SetIncremental("DOC_NUMERO",cScope,oDp:Get(cTipDoc+"NUMERO"))
+    ENDIF
+
+    oDocCli:SetMemo("DOC_NUMMEM","Descripción Amplia")
+    oDocCli:SetAdjuntos("DOC_FILMAI") // Vinculo con DPFILEEMP
+
+    oDocCli:AddBtnEdit("CLIENTE.BMP","Crear Cliente","(oDocCli:nOption=1 .OR. oDocCli:nOption=3 )",;
+                       "EJECUTAR('DPCREACLI',oDocCli:oDOC_CODIGO)","OTHER")
+
+/*
+//Aqui se detiene en el paso a paso y me saca del sistema
+    IF oDp:Get(cTipDoc+"LCreaCli")
+
+      //oDocCli:AddBtnEdit("RETIVA.BMP","Validar RIF","(oDocCli:nOption=1 .OR. oDocCli:nOption=3 )","oDocCli:VALRIF()","OTHER")
+    ENDIF
+*/
+
+    oDocCli:AddBtnEdit("xpeople2.bmp","Cliente Genérico","(oDocCli:nOption=1 .OR. oDocCli:nOption=3) .AND. oDocCli:DOC_CODIGO=STRZERO(0,10)",;
+                                       "EJECUTAR('DPCLIENTESCERO',oDocCli,oDocCli:oDoc_CODIGO)","CLI")
+
+    //Se Agrego Boton para Aplicar Descuento de IVA GN *EYNG*19092017
+    IF (cTipDoc="FAV" .OR. cTipDoc="CRE" .OR. cTipDoc="DEV") .AND. oDp:dFecha<=CTOD("31/12/2017")
+      oDocCli:AddBtnEdit("iva_menos.bmp","Descuento de IVA","(oDocCli:nOption=1 .OR. oDocCli:nOption=3 )","oDocCli:DESCUENTO_IVA()","OTHER")
+    ENDIF
+
+/*
+    oDocCli:AddBtn("xexpediente.bmp","Expedientes (Ctrl-A)","(oDocCli:nOption=0)",;
+                   "EJECUTAR('DPDOCCLIEXP',NIL,oDocCli:DOC_CODSUC,;
+                                               oDocCli:DOC_TIPDOC,;
+                                               oDocCli:DOC_CODIGO,;
+                                               oDocCli:DOC_NUMERO,;
+                                               'Expedientes '+oDocCli:cTitle)","CLI",,STR(DP_CTRL_A))
+*/
+
+    oDocCli:AddBtn("favoritos.bmp","Agregar como Favorito (Ctrl-F)","(oDocCli:nOption=0)",;
+                     "EJECUTAR('DPDOCCLIFAV',oDocCli:cTitle    ,;
+                                             oDocCli:DOC_CODSUC,;
+                                             oDocCli:DOC_TIPDOC,;
+                                             oDocCli:DOC_CODIGO,;
+                                             oDocCli:DOC_NUMERO,;
+                                             oDocCli:cNomDoc   ,;
+                                             oDocCli:oWnd      )","CLI",,STR(DP_CTRL_F))
+
+
+    IF oDp:cForInv="Licores"
+      oDocCli:AddBtn("Licores34x34.bmp","Existencia de Licores","(oDocCli:nOption=0)",;
+                     [EJECUTAR("brw_licexifis","INV_CODIGO<>'"+oDocCli:cInvCod+"'",oDp:cSucursal,NIL,NIL,oDocCli:DOC_FECHA,NIL,400 )],"CLI")
+
+    ENDIF
+
+
+
+    oDocCli:AddBtn("MENU.bmp","Menú de Opciones (Ctrl-O)","(oDocCli:nOption=0)",;
+                      "EJECUTAR('DPDOCCLIMNU',oDocCli:DOC_CODSUC ,;
+                                              oDocCli:DOC_NUMERO ,;
+                                              oDocCli:DOC_CODIGO ,;
+                                              oDocCli:cNomDoc , oDocCli:DOC_TIPDOC , oDocCli  )","CLI",,STR(DP_CTRL_O))
+
+
+    IF oDp:cTipCon = "E"
+      oDocCli:AddBtn("%.bmp","Percepción IGTF","(oDocCli:nOption=0)",;
+                     "EJECUTAR('erp_igtdoccli',oDocCli:DOC_CODSUC,;
+                                               oDocCli:DOC_TIPDOC,;
+                                               oDocCli:DOC_CODIGO,;
+                                               oDocCli:DOC_NUMERO,;
+                                               .F.)","CLI")
+
+
+    ENDIF
+
+    IF oDp:Get(cTipDoc+"RETISR")
+      oDocCli:AddBtn("RETISLR.bmp","Retención ISLR","(oDocCli:nOption=0)",;
+                     "EJECUTAR('DPDOCISLR',oDocCli:DOC_CODSUC,;
+                                           oDocCli:DOC_TIPDOC,;
+                                           oDocCli:DOC_CODIGO,;
+                                           oDocCli:DOC_NUMERO,;
+                                           oDocCli:cNomDoc   ,'V',;
+                                           oDocCli:DOC_NETO)","CLI")
+    ENDIF
+
+    IF oDp:Get(cTipDoc+"RETIVA")
+      oDocCli:AddBtn("RETIVA.bmp","Retención de IVA","(oDocCli:nOption=0)",;
+                      "EJECUTAR('DPDOCCLIRTI' ,oDocCli:DOC_CODSUC,;
+                                               oDocCli:DOC_TIPDOC,;
+                                               oDocCli:DOC_CODIGO,;
+                                               oDocCli:DOC_NUMERO,;
+                                               oDocCli:cNomDoc     )","CLI")
+    ENDIF
+
+    IF oDocCli:lPar_REQDIG
+      oDocCli:AddBtn("ADJUNTAR.BMP","Digitalización","(oDocCli:nOption=0)",;
+                     "EJECUTAR([DPDOCCLIDIG],oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,.F.)","CLI")
+    ENDIF
+
+    oDocCli:AddBtn("EMAIL.BMP","Enviar en Formato HTML por Correo","(oDocCli:nOption=0)",;
+                   "oDocCli:DOCCLIMAIL(.F.)","CLI")
+
+    //Bloque para Agregar Boton de Exportacion Directa
+    oDocCli:cTipExp:=SQLGET("DPTIPDOCCLI","TDC_DOCDES,TDC_DESCRI","TDC_TIPO"+GetWhere("=",oDocCli:DOC_TIPDOC))
+
+    IF !Empty(oDocCli:cTipExp)
+
+      CursorWait()
+      oDocCli:AddBtn("EXPORTDOCUM.BMP","Exportar Documento","(oDocCli:nOption=0)",;
+                     "EJECUTAR([DPDOCCLIEXPMNU],oDocCli:DOC_CODSUC,;
+                                                oDocCli:DOC_TIPDOC,;
+                                                oDocCli:DOC_NUMERO,;
+                                                oDocCli:cTipExp   ,;
+                                                .F.,.F.)","CLI")
+
+    ENDIF
+
+    //oDocCli:AddBtn("PDF.BMP","Enviar en Formato PDF por Correo","(oDocCli:nOption=0)","oDocCli:PRINTER_PDF(.T.)","CLI")
+
+    IF oDp:Get(cTipDoc+"PAGOS")
+    
+      oDocCli:AddBtn("RECPAGO.bmp","Recepción de Pagos (Ctrl-R)","(oDocCli:nOption=0)","oDocCli:RECIBO()","CLI",,STR(DP_CTRL_O))
+
+      //oDocCli:AddBtn("RECPAGO.bmp","Recepción de Pagos (Ctrl-R)","(oDocCli:nOption=0)",;
+      //               "EJECUTAR('ERP_DOCCLIPAG',oDp:cSucursal,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,'Ticket')","OTHER")
+
+
+
+/*
+      oDocCli:AddBtn("RECPAGO.bmp","Recepción de Pagos (Ctrl-R)","(oDocCli:nOption=0)",;
+                     "EJECUTAR('DPDOCCLIMNU',oDocCli:DOC_CODSUC,oDocCli:DOC_NUMERO,oDocCli:DOC_CODIGO,;
+                                             oDocCli:cNomDoc,oDocCli:DOC_TIPDOC,oDocCli,'RECIBO' )","CLI",,STR(DP_CTRL_O))
+*/
+
+
+    ENDIF
+
+    IF oDp:Get(cTipDoc+"CXC")<>0
+      oDocCli:AddBtn("CONTABILIZAR.bmp","Contabilizar","(oDocCli:nOption=0)",;
+                     "EJECUTAR('DPDOCCLICONTAB',oDocCli)","CLI")
+    ENDIF
+
+    IF oDp:cForInv="Licores"
+      oDocCli:AddBtn("transportista.BMP","Registros de Entrega","(oDocCli:nOption=0)",;
+                     "EJECUTAR('BRW_FAVFCHENT',oDocCli:DOC_NUMERO)","CLI")
+    ENDIF
+
+    oDocCli:cList:=NIL
+
+    @ 1.0,06 GROUP oDocCli:oGroup TO 10,10
+    @ 1.0,06 SAYREF oSayRef PROMPT "Neto:" RIGHT SIZE 42,12 FONT oFontB RIGHT
+
+    SayAction(oSayRef,{||oDocCli:TOTALIZAR()})
+
+    @ 1.0,06 FOLDER oDocCli:oFolder ITEMS cTitle,"Otros Valores" OF oDocCli:oDlg SIZE 490,61
+
+    SETFOLDER( 1)
+
+    // Nombre del Cliente
+    @ 1.0,06 SAY oSayRef PROMPT oDocCli:cNameCli+":" SIZE 42,12 FONT oFontB RIGHT
+    SayAction(oSayRef,{||oDocCli:CONCLIENTE()})
+
+    // Nombre del Vendedor
+    @ 1.0,06 SAY oSayRef PROMPT oDocCli:cNameVen+":" SIZE 42,12 FONT oFontB RIGHT
+    SayAction(oSayRef,{||oDocCli:CONVENDEDOR()})
+
+    // Moneda
+    @ 1.0,06 SAY oSayRef PROMPT oDocCli:cNameMon+":" SIZE 42,12 FONT oFontB RIGHT
+    SayAction(oSayRef,{||DpLbx("DPTABMON.LBX")})
+
+    // Descuento
+    @ 1.0,06 SAY oSayDesc PROMPT "Descuento:" SIZE 42,12 FONT oFontB RIGHT
+    SayAction(oSayDesc,{||oDocCli:RUNDESC()})
+
+    @ 1.0,06 SAY "Condición:" RIGHT SIZE 42,20
+    @ 1.0,06 SAY "Plazo:"     RIGHT SIZE 42,20
+    @ 1.0,06 SAY "Número:"    RIGHT
+    @ 1.0,06 SAY "Fecha:"     RIGHT
+    @ 1.0,06 SAY "Estado:"    RIGHT
+
+    @ 1.0,06 BMPGET oDocCli:oDOC_CODIGO VAR oDocCli:DOC_CODIGO;
+                    VALID oDocCli:VALCODCLI();
+                    NAME "BITMAPS\CLIENTE2.BMP";
+                    ACTION (oDpLbx:=DpLbx("DPCLIENTES",oDocCli:cTitleCli,oDocCli:cWhereCli,NIL,NIL,NIL,NIL,NIL,NIL,oDocCli:oDOC_CODIGO),;
+                            oDpLbx:GetValue("CLI_CODIGO",oDocCli:oDOC_CODIGO));
+                    WHEN (AccessField("DPDOCCLI","DOC_CODIGO",oDocCli:nOption);
+                         .AND. oDocCli:nOption!=0 ;
+                         .AND. oDocCli:lPar_CodCli;
+                         .AND. oDocCli:lEditCli   ;
+                         .AND. IIF(oDocCli:nOption=3 .AND. !oDocCli:lPar_CamCodCli,.F.,.T.));
+                    SIZE 48,10
+
+    oDocCli:oDOC_CODIGO:cToolTip:="Indique Código  F6:Catálogo"
+    oDocCli:oDOC_CODIGO:cMsg    :=oDocCli:oDOC_CODIGO:cToolTip
+
+    @ 1.0,06 BMPGET oDocCli:oDOC_CODVEN VAR oDocCli:DOC_CODVEN;
+                    VALID CERO(oDocCli:DOC_CODVEN,NIL,.T.) .AND. oDocCli:DOCCODVEN();
+                    NAME "BITMAPS\VENDEDORES2.BMP";
+                    ACTION (oDpLbx:=DpLbx("DPVENDEDOR",NIL,"VEN_SITUAC='A'",NIL,NIL,NIL,NIL,NIL,NIL,oDocCli:oDOC_CODVEN,oDocCli:oWnd),;
+                            oDpLbx:GetValue("VEN_CODIGO",oDocCli:oDOC_CODVEN));
+                    WHEN (AccessField("DPDOCCLI","DOC_CODVEN",oDocCli:nOption);
+                         .AND. oDocCli:lValCodCli ;
+                         .AND. oDocCli:nOption!=0 .AND. oDocCli:lPar_CodVen);
+                    SIZE 28,10
+
+    @ 1.0,06 BMPGET oDocCli:oDOC_CODTER VAR oDocCli:DOC_CODTER;
+                    VALID oDocCli:DOCCODTER();
+                    NAME "BITMAPS\VENDEDORES2.BMP";
+                    ACTION (oDpLbx:=DpLbx("DPTERCEROS",NIL,"TDC_ACTIVO=1"),;
+                            oDpLbx:GetValue("TDC_CODIGO",oDocCli:oDOC_CODTER));
+                    WHEN (AccessField("DPDOCCLI","DOC_CODTER",oDocCli:nOption);
+                         .AND. oDocCli:lValCodCli ;
+                         .AND. oDocCli:nOption!=0 .AND. oDocCli:lPar_CodTer .AND. !oDocCli:cTerceros="N");
+                    SIZE 28,10
+
+    @ 1.0,06 COMBOBOX oDocCli:oDOC_CODMON VAR oDocCli:DOC_CODMON ITEMS oDp:aMonedas;
+                      VALID EJECUTAR("DPDOCCLIVALCAM",oDocCli);
+                      ON CHANGE EJECUTAR("DPDOCCLIVALCAM",oDocCli);
+                      WHEN (oDocCli:lPar_Moneda .AND. AccessField("DPDOCCLI","DOC_CODMON",oDocCli:nOption);
+                           .AND. oDocCli:lValCodCli ;
+                           .AND. oDocCli:nOption!=0 .AND. oDocCli:lPar_SelMon);
+                      SIZE 100,NIL
+
+    ComboIni(oDocCli:oDOC_CODMON)
+
+    @ 1.0,06 GET oDocCli:oDOC_DCTO VAR oDocCli:DOC_DCTO PICTURE "999.99";
+             VALID EJECUTAR("DPDOCCLIVALDES",oDocCli:DOC_DCTO,oDocCli);
+             WHEN (AccessField("DPDOCCLI","DOC_DCTO",oDocCli:nOption);
+                  .AND. oDocCli:lValCodCli ;
+                  .AND. oDocCli:nOption!=0.AND. oDocCli:nPar_Desc>0 .AND. EMPTY(oDocCli:DOC_DESCCO));
+             SIZE 20,10 RIGHT
+
+    @ 1.0,06 BMPGET oDocCli:oDOC_CONDIC VAR oDocCli:DOC_CONDIC;
+             NAME "BITMAPS\XFIND2.BMP";
+             ACTION (oDpLbx:=DpLbx("DPCONDPAGO",NIL,NIL,NIL,NIL,NIL,NIL,NIL,NIL,oDocCli:oDOC_CONDIC,oDocCli:oWnd),;
+                     oDpLbx:GetValue("CPG_CODIGO",oDocCli:oDOC_CONDIC));
+             VALID oDocCli:VALCONDIC();
+             WHEN (AccessField("DPDOCCLI","DOC_CONDIC",oDocCli:nOption);
+                  .AND. oDocCli:lValCodCli ;
+                  .AND. oDocCli:nOption!=0 .AND. oDocCli:lPar_Cond);
+             SIZE 20,10
+
+    @ 1.0,06 GET oDocCli:oDOC_PLAZO  VAR oDocCli:DOC_PLAZO PICT "999";
+             VALID MensajeErr("Plazo no Permitido",NIL,{||oDocCli:DOC_PLAZO<=oDocCli:nPar_MaxDias});
+             WHEN (AccessField("DPDOCCLI","DOC_PLAZO",oDocCli:nOption);
+                  .AND. oDocCli:lValCodCli ;
+                  .AND. oDocCli:nOption!=0 .AND. oDocCli:nPar_MaxDias>0);
+             SIZE 18,10 RIGHT
+
+    @ 1.0,06 SAY oDocCli:oCliNombre PROMPT EJECUTAR("VTACLINOMBRE",oDocCli) SIZE 140,09
+
+    @ 1.0,06 SAY oDocCli:oVenNombre ;
+             PROMPT MYSQLGET("DPVENDEDOR","VEN_NOMBRE","VEN_CODIGO"+GetWhere("=",oDocCli:DOC_CODVEN));
+             SIZE 120,09
+
+    @ 1.0,06 GET oDocCli:oDOC_NUMERO VAR oDocCli:DOC_NUMERO;
+             VALID CERO(oDocCli:DOC_NUMERO) .AND. EJECUTAR("DPDOCCLIVALNUM",oDocCli);
+             WHEN oDocCli:Crea_Cons(oDocCli:cTipDoc) .AND. (AccessField("DPDOCCLI","DOC_NUMERO",oDocCli:nOption);
+                  .AND. oDocCli:lValCodCli ;
+                  .AND. oDocCli:nOption!=0 .AND. oDocCli:lPar_EditNum);
+             SIZE 35,10
+
+    @ 1.0,06 BMPGET oDocCli:oDOC_FECHA  VAR oDocCli:DOC_FECHA;
+             PICTURE oDp:cFormatoFecha;
+             NAME "BITMAPS\Calendar.bmp";
+             ACTION LbxDate(oDocCli:oDOC_FECHA ,oDocCli:DOC_FECHA);
+             VALID (EJECUTAR("DPVALFECHA",oDocCli:DOC_FECHA,oDocCli:lPar_ValFch,.T.) .AND.;
+                    EJECUTAR("DPDOCCLIVALCAM",oDocCli));
+             WHEN (AccessField("DPDOCMOV","DOC_FECHA",oDocCli:nOption);
+                  .AND. oDocCli:lValCodCli ;
+                  .AND. oDocCli:nOption!=0.AND. oDocCli:lPar_Fecha);
+             SIZE 41,10
+
+    @ 1.0,06 SAY oDocCli:oEstado PROMPT EVAL(oDocCli:bEstado)
+
+    @ 1.0,06 SAY oDocCli:oTerNombre ;
+             PROMPT SQLGET("DPTERCEROS","TDC_NOMBRE","TDC_CODIGO"+GetWhere("=",oDocCli:DOC_CODTER)) ;
+             SIZE 120,09
+
+    // Nombre del Tercero
+    @ 1.0,06 SAY oSayRef PROMPT oDp:xDPTERCEROS+":" SIZE 42,12 FONT oFontB RIGHT
+    SayAction(oSayRef,{||oDocCli:CONTERCEROS()})
+
+    @ 1.0,06 SAY "Sucursal:" RIGHT
+    @ 1.0,06 SAY oDocCli:oDOC_SUCCLI  PROMPT oDocCli:DOC_SUCCLI
+
+    IF oDocCli:lPar_LibVta
+      @ 1.0,06 SAY "# Fiscal:" RIGHT
+      @ 1.0,06 SAY oDocCli:oDOC_NUMFIS PROMPT oDocCli:DOC_SERFIS+"-"+oDocCli:DOC_NUMFIS
+    ENDIF
+
+    // Moneda
+    @ 1.0,06 GET oDocCli:oDOC_VALCAM  VAR oDocCli:DOC_VALCAM PICTURE oDp:cPictValCam;
+             VALID EJECUTAR("DPDOCCLIVALCAM",oDocCli);
+             WHEN oDocCli:ValCam() .AND. (AccessField("DPDOCCLI","DOC_VALCAM",oDocCli:nOption);
+                  .AND. oDocCli:nOption!=0 .AND. oDocCli:lValCodCli;
+                  .AND. !(LEFT(oDocCli:DOC_CODMON,3)=oDp:cMoneda) .AND. oDocCli:lPar_ValCam);
+             SIZE 18,10 RIGHT
+
+    SETFOLDER( 2)
+    oDocCli:oScroll:=oDocCli:SCROLLGET("DPDOCCLI",oDocCli:cFileScg,cExcluye)
+
+    IF oDocCli:IsDef("oScroll")
+      oDocCli:oScroll:SetEdit(.F.)
+    ENDIF
+
+    //Dimensiones
+    IIF(Empty(oDp:cModeVideo),oDocCli:oScroll:SetColSize(180,250,298),oDocCli:oScroll:SetColSize(230,290,320))
+
+    oDocCli:oScroll:SetColorHead(CLR_BLACK,16763025,oFontB)
+    oDocCli:oScroll:SetColor(16775408,        0,1,16770764,oFontB)
+    oDocCli:oScroll:SetColor(16775408,CLR_BLACK,3,16770764,oFontB)
+    oDocCli:oScroll:SetColor(16775408,CLR_BLACK,2,16770764,oFont)
+
+    SETFOLDER( 0)
+    @ 1.0,06 SAY oDocCli:oProducto PROMPT SPACE(40)
+    @ 1.0,06 SAY oDocCli:oNeto     PROMPT TRAN(oDocCli:DOC_NETO,"99,999,999,999,999,999.99") RIGHT
+
+    @ 1.0,06 SAY "I.V.A.:" RIGHT SIZE 42,12
+    @ 1.0,06 SAY oDocCli:oIVA PROMPT TRAN(oDocCli:nIva,"99,999,999,999,999,999.99") RIGHT
+
+    cSql:="SELECT "+SELECTFROM("DPMOVINV",.F.)+;
+          ",IF(MOV_NUMMEM>0 AND MEM_DESCRI<>'',MEM_DESCRI,INV_DESCRI) AS INV_DESCRI "+;
+          "FROM DPMOVINV "+;
+          "INNER JOIN DPINV  ON MOV_CODIGO=INV_CODIGO "+;
+          "LEFT  JOIN DPMEMO ON MOV_NUMMEM=MEM_NUMERO "
+
+  //cScope:="MOV_TIPDOC"+GetWhere("=",cTipDoc)+" AND MOV_APLORG='V' AND MOV_INVACT=1 AND MOV_TIPO='I'"
+    cScope:="MOV_APLORG='V' AND MOV_INVACT=1 AND MOV_TIPO='I'"
+
+    oGrid:=oDocCli:GridEdit("DPMOVINV","DOC_CODSUC,DOC_TIPDOC,DOC_NUMERO","MOV_CODSUC,MOV_TIPDOC,MOV_DOCUME",cSql,cScope)
+
+    oGrid:cImport:=0
+    oGrid:cTipDoc:=""
+    oGrid:cNumDoc:=""
+    oGrid:cAsoTip:=""
+    oGrid:cNumGtr:="" // Numero de Guia para Documentos Importados
+    oGrid:nCxUnd :="" // Necesario para las Und Med Variable
+    oGrid:cPreReg:="" // Requiere Precio Regulado
+    oGrid:cCodBar:="" // Código de Barra
+    oGrid:cTipCom:="" // Tipo de Componentes
+    oGrid:nPrecio:=0  // Precio
+    oGrid:nPreMon:=0  // Precio En Divisa
+    oGrid:lImport:=.F.
+    oGrid:lPesado:=.F. // Indica si el Producto requiere Peso Variable
+
+    oGrid:cScript:="DPFACTURAV"
+    oGrid:aSize  := {180,4,nWidth-25,nHeight-300}
+    oGrid:cCodBar:= "" // Codigo de Barra para DPCAPAPRECIOS
+
+    oGrid:lTotal  :=.T.
+    oGrid:aCodReco:={}
+    oGrid:aTallas :={}
+    oGrid:lComent :=.F.
+    oGrid:lMulti  :=.F. // si multiplica MOV_CXUND*MOV_CANTID*MOV_PRECIO (Caso Unidad de Medida Variable)
+
+    oGrid:nClrPane1   :=16775408
+    oGrid:nClrPane2   :=16770764
+    oGrid:nClrPaneH   :=16763025
+    oGrid:nClrTextH   :=0
+    oGrid:nRecSelColor:=16763025 // 16763283
+    oGrid:nIva        :=0        // Iva para los Precios
+    oGrid:cTipIva     :=""
+    oGrid:lTallas     :=.F.
+    oGrid:cTallas     :=""
+    oGrid:nExiste     :=0
+    oGrid:nLotes      :=0        // Cantidad del Lote
+    oGrid:nCostoLote  :=0        // Costo de Lotes
+    oGrid:nPrecioLote :=0        // Precio del Lote
+    oGrid:aComponentes:={}
+    oGrid:lDcto       :=.F.      // el ITEM es un descuento
+    oGrid:lTransp     :=.F.      // Transporte
+    oGrid:oFont       :=oFont
+    oGrid:oFontH      :=oFontB
+    oGrid:bWhen       :="!EMPTY(oDocCli:DOC_CODIGO) .AND. !Empty(oDocCli:DOC_CODVEN) .AND. oDocCli:lValCodCli"
+    oGrid:bValid      :="!EMPTY(oDocCli:DOC_NUMERO)"
+    oGrid:cItem       :="MOV_ITEM"
+    oGrid:cLoad       :="GRIDLOAD"
+    oGrid:cPresave    :="GRIDPRESAVE"
+    oGrid:cPostSave   :="GRIDPOSTSAVE"
+    oGrid:cPreDelete  :="GRIDPREDELETE"
+    oGrid:cPostDelete :="GRIDPOSTDELETE"
+    oGrid:cIdMemo     :=oDp:cIdMemo
+    oGrid:lBar        :=.F.
+
+    oGrid:SetMemo("MOV_NUMMEM","Descripción Amplia",1,1,100,200)
+    oGrid:SetAdjuntos("MOV_FILMAI")
+
+    oGrid:cUtiliz :="" // Utilización del Producto
+    oGrid:oItem   :=NIL
+    oGrid:aUndMed :={}
+    oGrid:aEsquema:={}
+
+    oGrid:lInc:=oDoc:lIncItem
+    oGrid:lCon:=oDoc:lConItem
+    oGrid:lMod:=oDoc:lModItem
+    oGrid:lEli:=oDoc:lEliItem
+
+    oGrid:AddBtn("IMPORTAR.BMP","Importar (Ctrl-I)","oGrid:nOption=1",;
+                  [EJECUTAR("DPDOCCLIMNUIMP",oDocCli)],"IMP",STR(DP_CTRL_I))
+
+    oGrid:AddBtn("GRUPOS2.BMP","Grupos (Ctrl-G)","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [EJECUTAR("GRIDGRUPOS"  ,oGrid)],"GRU",STR(DP_CTRL_G))
+
+    oGrid:AddBtn("MARCA2.BMP","Marcas (Ctrl-K)","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [EJECUTAR("GRIDMARCAS"  ,oGrid)],"MAR",STR(DP_CTRL_T))
+
+    oGrid:AddBtn("XFIND2.BMP","Buscar (Ctrl-B)","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [EJECUTAR("GRIDBUSCAINV",oGrid)],"BUS",STR(DP_CTRL_B))
+
+    oGrid:AddBtn("MEMO2.BMP","Agregar Comentario","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [EJECUTAR("GRIDADDMEMO",oGrid)],"BUS",STR(DP_CTRL_B))
+
+    oGrid:AddBtn("COMPONENTE.BMP","Editar Componentes","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [EJECUTAR("GRIDEDITCOMP",oGrid)],"BUS",STR(DP_CTRL_B))
+
+    oGrid:AddBtn("PRODUCTO2.BMP","Listar Productos con Lotes","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [oGrid:BRLOTESDIS()],"LOT",NIL)
+
+    IF oDp:lInvConsol .AND. !Empty(oDp:cWhereExi)
+      oGrid:AddBtn("SUCURSAL.BMP","Existencia x "+GetFromVar("{oDp:xDPSUCURSAL}"),"oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                    [EJECUTAR("DPEXIXSUC",oGrid:MOV_CODIGO)],"SUC")
+    ENDIF
+
+    oGrid:AddBtn("VENDEDORES2.BMP","Vendedor","oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                  [oGrid:GRIDCODVEN()],"VEN")
+
+    oGrid:AddBtn("centrodecosto2.bmp","Asignación de "+oDp:xDPCENCOS,"oGrid:nOption=1 .OR. oGrid:nOption=3",;
+                 "oDocCli:SETCENCOS()","CENCOS")
+
+    oGrid:AddBtn("DESCUENTO2.BMP","Descuentos","oGrid:nOption=1 .OR. oGrid:nOption=3 ",;
+                 [EJECUTAR("DPDOCDESCITEM",oGrid,oGRID:MOV_CANTID*oGRID:MOV_PRECIO,oGrid:MOV_CDESC,!oGrid:nOption=0)],"OTR")
+
+    oGrid:cMetodo     :="P"
+    oGrid:cAlmacen    :=""
+    oGrid:cCadena     :=""
+    oGrid:bChange     :='oDocCli:oProducto:SetText(oDocCli:cNameInv+": "+oGrid:INV_DESCRI)'
+    oGrid:nMaxDesc    :=0 // Descuento M ximo Seg£n Precios de Venta
+    oGrid:cInvDescri  :=SPACE(40)
+    oGrid:nCosto      :=0
+    oGrid:lMulti      :=.F.
+    oGrid:cExp        :=""
+    oGrid:nHeaderLines:=2
+
+    oDp:oGrid        :=oGrid
+
+    // Renglón Almacen
+    IF oDocCli:lPar_Almace .AND.  oDocCli:lPar_DocAlm .AND. oDp:nAlmacen>1
+      oCol:=oGrid:AddCol("MOV_CODALM")
+      oCol:cTitle   :="Cód"+CRLF+"Alm."
+      oCol:nWidth   :=44
+      oCol:cListBox :="DPALMACEN.LBX"
+      oCol:bRunOff  :={||EJECUTAR("DPALMACEN",2,oGrid:MOV_CODALM)}
+      oCol:nEditType:=EDIT_GET_BUTTON
+      oCol:bValid   :={||oGrid:VMOV_CODALM(oGrid:MOV_CODALM)}
+      oCol:cMsgValid:="Almacén no Existe"
+    ENDIF
+
+    // Renglón Código
+    oCol:=oGrid:AddCol("MOV_CODIGO")
+    oCol:cTitle   :="Código"+CRLF+"Producto"
+    oCol:nWidth   :=120
+    IF DocCli:lDpEquiv
+      oCol:cListBox:="DPINVEQUIV.LBX"
+    ELSE
+      oCol:cListBox:="DPINV.LBX"
+    ENDIF
+    oCol:cWhereListBox:="INV_ESTADO"+GetWhere("=","A")+" AND "+;
+                        "(INV_APLICA"+GetWhere("=","V")+" OR INV_APLICA"+GetWhere("=","T")+")"+;
+                        IIF(!Empty(oDoc:cWhereInv)," AND ","")+;
+                        oDoc:cWhereInv
+    oCol:lItems   :=.T.
+    oCol:bRunOff  :={||EJECUTAR("DPINVCON",NIL,oGrid:MOV_CODIGO)}
+    oCol:nEditType:=EDIT_GET_BUTTON
+    oCol:bValid   :={||oGrid:cCadena:=oGrid:MOV_CODIGO,oGrid:VMOV_CODIGO(oGrid:MOV_CODIGO)}
+    oCol:cMsgValid:="Producto no Existe"
+    oCol:bPostEdit:='oGrid:ColCalc("INV_DESCRI")'
+
+    // Renglón Descripción
+    oCol:=oGrid:AddCol("INV_DESCRI")
+    oCol:cTitle   :="Descripción"
+    oCol:nWidth   :=430+IIF(oDocCli:lPar_Almace .AND. oDocCli:lPar_DocAlm .AND. oDp:nAlmacen>1,-4,34)+IIF(oDocCli:nPar_ItemDesc>0,0,30)-120
+    oCol:bValid   :={||oGrid:VINV_DESCRI(oGrid:INV_DESCRI)}
+    oCol:bWhen    :=".F."
+    oCol:bCalc :={||oGrid:cInvDescri}
+
+    // Renglón Medida
+    oCol:=oGrid:AddCol("MOV_UNDMED")
+    oCol:cTitle   :=FIELDLABEL("DPMOVINV","MOV_UNDMED")
+    oCol:nWidth   :=IIF(Empty(oDp:cModeVideo),50,60)
+    oCol:aItems    :={||oGrid:BuildUndMed(.T.)}
+    oCol:aItemsData:={||oGrid:BuildUndMed(.F.)}
+    oCol:bValid   :={||oGrid:VMOV_UNDMED(oGrid:MOV_UNDMED)}
+    oCol:bWhen    :="!EMPTY(oGrid:MOV_CODIGO) .AND. !(oGrid:cMetodo='C') .AND. !oGrid:lTallas  .AND. !(oGrid:cUtiliz$'HS')"
+    oCol:bPostEdit:={||EJECUTAR("VTAGRIDEXISTE",oGrid,.T.) }
+
+   // Renglón Cantidad
+    oCol:=oGrid:AddCol("MOV_CANTID")
+    oCol:cTitle   :=FIELDLABEL("DPMOVINV","MOV_CANTID")
+    oCol:cPicture :=oDp:cPictCanUnd 
+    oCol:nWidth   :=70
+    oCol:bValid   :={||oGrid:VMOV_CANTID()}
+    oCol:cMsgValid:="Cantidad debe ser Mayor que Cero"
+    oCol:bWhen    :=IIF(oDocCli:nPar_InvFis<>0,"!EMPTY(oGrid:MOV_CODIGO) .AND. !oGrid:cMetodo$'SC' .AND. !oGrid:lTallas .AND. !oGrid:lDcto .AND. !oGrid:lTransp .AND. Empty(oGrid:MOV_EXPRES)",;
+                    "!EMPTY(oGrid:MOV_CODIGO) .AND. !oGrid:lTallas .AND. !oGrid:lDcto .AND. !oGrid:lTransp .AND. Empty(oGrid:MOV_EXPRES) ")+;
+                    " "
+    oCol:bPostEdit:='oGrid:ColCalc("MOV_PRECIOMON"),oGrid:ColCalc("MOV_TOTAL"),oGrid:ColCalc("MOV_TOTALMON")'
+    oCol:lTotal   :=.T.
+
+    // CantxUnd
+    oCol:=oGrid:AddCol("MOV_CXUND")
+    oCol:cTitle   :=FIELDLABEL("DPMOVINV","MOV_CXUND")
+    oCol:nWidth   :=60
+    oCol:bWhen    :="oGrid:lPesado"
+
+    // Renglón Precio
+    oCol:=oGrid:AddCol("MOV_PRECIO")
+    oCol:cTitle   :="Precio de Venta"+CRLF+oDp:cMoneda
+    oCol:cPicture :=RIGHT(oDp:cPictPrecio, LEN(oDp:cPictPrecio)-7)
+    oCol:nWidth   :=105
+    oCol:bValid   :="oGrid:VMOV_PRECIO()"
+    oCol:bWhen    :="!EMPTY(oGrid:MOV_CANTID) .AND. oDocCli:lPar_Precio .AND. oGrid:nPrecioLote=0 .AND. !oGrid:lDcto .AND. !oGrid:lTransp .AND. !oGrid:cPreReg=[S]"
+    oCol:bPostEdit:='oGrid:ColCalc("MOV_PRECIOMON"),oGrid:ColCalc("MOV_TOTAL"),oGrid:ColCalc("MOV_TOTALMON")'
+
+    // Renglón Precio en Divisa
+    oCol:=oGrid:AddCol("MOV_PRECIOMON")
+    oCol:cTitle   :="Precio de Venta"+CRLF+"C/IVA  "+LEFT(oDocCli:DOC_CODMON,3)
+    oCol:cPicture :=RIGHT(oDp:cPictPrecio, LEN(oDp:cPictPrecio)-7)
+    oCol:nWidth   :=105
+    //oCol:bValid   :="oGrid:VMOV_PRECIOMON()"
+    oCol:bWhen    :=".F."
+    oCol:bCalc    :={|nTotalPre|nTotalPre:=((oGrid:MOV_PRECIO*((oGrid:MOV_IVA/100)+1))/oDocCli:DOC_VALCAM)} 
+    oCol:bPostEdit:='oGrid:ColCalc("MOV_TOTAL"),oGrid:ColCalc("MOV_TOTALMON")'
+
+/*
+    oCol:bCalc    :={|nTotalPre|nTotalPre:=((oGrid:MOV_PRECIO*((oGrid:MOV_IVA/100)+1)+(oGrid:MOV_IMPOTR/oGrid:MOV_CANTID))/oDocCli:DOC_VALCAM)} 
+     MOV_PRECIOMON=ROUND( ((MOV_PRECIO*((MOV_IVA/100)+1))+(MOV_IMPOTR/MOV_CANTID))/10.96 , 2)
+*/
+
+
+/*
+    // Lista de Precios
+    oCol:=oGrid:AddCol("MOV_LISTA")
+    oCol:cTitle   :="Lista"
+    oCol:nWidth   :=39
+    oCol:bWhen    :=".F."
+*/ 
+
+    // Renglón Descuento
+    IF oDocCli:nPar_ItemDesc >0
+      oCol:=oGrid:AddCol("MOV_DESCUE")
+      oCol:cTitle   :="%D."
+      oCol:cPicture :="999.99" 
+      oCol:nWidth   :=50
+      IF oDp:cModeloPos="Farmacia"
+        oCol:cListBox :={||oGrid:DESC_CASC(oGRID:MOV_CANTID*oGRID:MOV_COSTO)}
+        oCol:nEditType:=EDIT_GET_BUTTON
+      ENDIF
+      oCol:bValid   :={||oGrid:VMOV_DESCUE()}
+      oCol:cMsgValid:="Descuento Debe ser Positivo"
+      oCol:bWhen    :="!EMPTY(oGrid:MOV_CODIGO) .AND. (oDocCli:nPar_ItemDesc>0 .AND. !oGrid:lTransp) .OR. oGrid:lDcto "
+      oCol:bPostEdit:='oGrid:ColCalc("MOV_TOTAL"),oGrid:ColCalc("MOV_TOTALMON")'
+    ENDIF
+
+    // Renglón Total
+    oCol:=oGrid:AddCol("MOV_TOTAL")
+    oCol:cTitle   :="Total por Item"+CRLF+oDp:cMoneda
+    oCol:cPicture :=oDp:cPictTotRen 
+    oCol:nWidth   :=120+IIF(oDocCli:nPar_ItemDesc>0,0,12)
+    oCol:bValid   :={||oGrid:VMOV_TOTAL(oGrid:MOV_TOTAL)}
+    oCol:bWhen    :=".F."
+    oCol:bCalc    :={|nTotal|nTotal:=IF(oGrid:lPesado,oGRID:MOV_CXUND,oGRID:MOV_CANTID*IIF(!oGrid:lMulti,1,oGRID:MOV_CXUND))*oGRID:MOV_PRECIO,nTotal-PORCEN(nTotal,oGrid:MOV_DESCUE)}
+    //oCol:bPostEdit:='oGrid:ColCalc("MOV_PRECIOMON"),oGrid:ColCalc("MOV_TOTALMON")'
+    oCol:lTotal   :=.T.
+
+    // Suma de Movimiento Total en Valor Cambiario
+    oCol:=oGrid:AddCol("MOV_TOTALMON")
+    oCol:cTitle   :="Total por Item"+CRLF+"C/IVA  "+LEFT(oDocCli:DOC_CODMON,3)
+    oCol:cPicture :=oDp:cPictCosto 
+    oCol:nWidth   :=IIF(Empty(oDp:cModeVideo),80,100)
+    //oCol:bValid   :={||oGrid:VMOV_TOTALMON(oGrid:MOV_TOTALMON)}
+    oCol:bWhen    :=".F."
+    oCol:bCalc    :={|nTotalMon|nTotalMon:=((oGrid:MOV_TOTAL*((oGrid:MOV_IVA/100)+1))/oDocCli:DOC_VALCAM)}
+    oCol:lTotal   :=.T.
+
+
+/*
+    oCol:bCalc    :={|nTotalMon|nTotalMon:=((oGrid:MOV_TOTAL*((oGrid:MOV_IVA/100)+1)+oGrid:MOV_IMPOTR)/oDocCli:DOC_VALCAM)}
+
+    oCol:bCalc    :={|nTotalPre|nTotalPre:=((oGrid:MOV_PRECIO*((oGrid:MOV_IVA/100)+1)+(oGrid:MOV_IMPOTR/oGrid:MOV_CANTID))/oDocCli:DOC_VALCAM)} 
+    oCol:bPostEdit:='oGrid:ColCalc("MOV_TOTAL"),oGrid:ColCalc("MOV_TOTALMON")'
+
+*/
+
+
+
+/*
+oCol:=oGrid:AddCol("MOV_CODALM")
+oCol:cTitle   :=
+oCol:cPicture := 
+oCol:nWidth   :=IIF(Empty(oDp:cModeVideo),50,60)
+oCol:cListBox :=
+oCol:cWhereListBox:=
+oCol:aItems    :=
+oCol:aItemsData:=
+oCol:bRunOff  :=
+oCol:nEditType:=
+oCol:bValid   :=
+oCol:cMsgValid:=
+oCol:bWhen    :=
+oCol:bCalc    :=
+oCol:bPostEdit:=
+oCol:lTotal   :=
+*/
+
+    oGrid:oSayOpc :=oDocCli:oProducto
+
+    oDocCli:Activate({||oDocCli:DOCCLIINI()})
+
+RETURN oDocCli
+
+FUNCTION DOCCLIINI()
+  LOCAL nClrBlink := CLR_YELLOW   // blinking color
+  LOCAL nInterval := 500-100      // blinking interval in milliseconds
+  LOCAL nStop     := 0            // blinking limit to stop in milliseconds
+  LOCAL oFontB
+
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+    @360 + IIF(Empty(oDp:cModeVideo),0,160), 1 STSAY oDocCli:oSayMsgErr PROMPT oDocCli:cSayMsgErr OF oDocCli:oDlg PIXEL ;
+               COLORS CLR_HRED SIZE 250, 19 FONT oFontB ;
+               SHADED;
+               BLINK nClrBlink, nInterval, nStop
+
+    oDocCli:oScroll:oBrw:SetColor(NIL,16775408)
+
+    oDocCli:oSayMsgErr:Hide()
+    oDocCli:lDocGen  :=.F.
+
+    oDocCli:oScroll:oBrw:Gotop()
+
+    //oDocCli:oDOC_CONDIC:bKeyDown:={|nKey| IIF(nKey=VK_F6, EVAL(oDocCli:oBtnCondic:bAction),NIL)}
+
+RETURN .T.
+
+FUNCTION PREDELETE(oForm,lDelete)
+RETURN EJECUTAR("DPDOCCLIPREDEL",oForm,lDelete)
+
+// PosBorrar
+FUNCTION POSTDELETE()
+RETURN EJECUTAR("DPDOCCLIPOSDEL",oDocCli)
+
+// Cancelar
+FUNCTION CANCEL()
+  LOCAL lResp:=.F.
+    oDocCli:cTitle:=oDocCli:cTitle_
+
+    lResp:=EJECUTAR("DPDOCCLICANCEL",oDocCli)
+
+    IF oDocCli:nRecCount=0
+      oDocCli:nOption:=0
+      oDocCli:Close()
+    ENDIF
+RETURN lResp
+
+// Carga los Datos
+FUNCTION LOAD()
+  LOCAL aControl:={oDocCli:oDOC_CODIGO,oDocCli:oDOC_CODVEN,oDocCli:oDOC_NUMERO,oDocCli:oDOC_FECHA}
+
+    oDocCli:aBtn[1,1]:ForWhen(.T.)
+
+    oDocCli:lValCodCli:=.F.
+
+//? oDocCli:nOption,oDocCli:nDocValCam,oDocCli:DOC_VALCAM,oDocCli:DOC_FECHA
+
+    IF oDocCli:nOption=1
+      IF oDocCli:lEditCli
+        oDocCli:lValCodCli:=.T.
+      ENDIF
+
+      IF oDocCli:nPar_CxC<>0 .AND. (oDocCli:cTipDoc='FAV' .OR. oDocCli:cTipDoc='CRE')
+        IF Empty(oDocCli:cLetra)
+         MensajeErr("Es necesario Indicar la Serie Fiscal")
+         RETURN .F.
+        ENDIF
+
+        oDocCli:DOC_SERFIS:=oDocCli:cLetra
+        oDocCli:DOC_MODFIS:=oDocCli:cModFis
+        oDocCli:DOC_NUMFIS:=EJECUTAR("DPDOCCLIGETNUMFIS",oDocCli:DOC_CODSUC,oDocCli:cLetra,oDocCli:cModFis)
+
+        oDocCli:oDOC_NUMFIS:Refresh(.T.)
+      ENDIF
+    ENDIF
+
+    IF oDocCli:nOption=3
+      AEVAL(aControl,{|o,n| EVAL(o:bValid)})
+      oDocCli:lValCodCli:=.T.
+      oDocCli:oDOC_CODIGO:KeyBoard(13)
+    ENDIF
+
+    IF oDocCli:nEpson=1 .AND. oDocCli:cModFis="EPSON"
+      IF !EJECUTAR("EPSONDLL-LOAD",oDocCli)
+        RETURN .F.
+      ENDIF
+    ELSE
+      IF !EJECUTAR("DPDOCCLILOAD",oDocCli)
+        RETURN .F.
+      ENDIF
+    ENDIF
+RETURN .T.
+
+FUNCTION POSTGRABAR()
+  LOCAL nMontoA
+
+    //ACTUALIZA EL DOCUMENTO AFECTADO SI ES IMPORTADO
+    IF oGrid:cImport = 1 .AND. ( oDocCli:cTdoc="DEV" .OR. oDocCli:cTdoc="CRE" )
+      SQLUPDATE("DPDOCCLI","DOC_FACAFE",oGrid:cNumDoc,"DOC_TIPDOC = '"+oDocCli:cTdoc+"' AND DOC_NUMERO = '"+oDocCli:DOC_NUMERO+"'")
+      SQLUPDATE("DPDOCCLI","DOC_TIPAFE",oGrid:cTipDoc,"DOC_TIPDOC = '"+oDocCli:cTdoc+"' AND DOC_NUMERO = '"+oDocCli:DOC_NUMERO+"'")
+
+      //Se Agrego la Importacion del Numero de Guia de Transporte Asociado al Documento Original ***Si Es importado***
+      SQLUPDATE("DPDOCCLI","DOC_NUMGTR",oGrid:cNumGtr,"DOC_TIPDOC = '"+oDocCli:cTdoc+"' AND DOC_NUMERO = '"+oDocCli:DOC_NUMERO+"'")
+
+      //Se agrego la importacion de la TASA original del documento afectado
+      SQLUPDATE("DPDOCCLI","DOC_VALCAM",oDocCli:DOC_VALCAM,"DOC_TIPDOC = '"+oDocCli:cTdoc+"' AND DOC_NUMERO = '"+oDocCli:DOC_NUMERO+"'")
+
+      oGrid:cImport    := 0
+      oGrid:cTipDoc    :=""
+      oGrid:cNumDoc    :=""
+    ENDIF
+
+    IF oDocCli:DOC_CODIGO=STRZERO(0,10)
+      EJECUTAR("DPCLICEROGRAB",oDocCli)
+    ENDIF
+
+/*
+    //Actualiza el Modelo de la Serie Fiscal
+    SQLUPDATE("DPDOCCLI","DOC_MODFIS",oDocCli:cModSer,"DOC_TIPDOC = '"+oDocCli:DOC_TIPDOC+"' AND DOC_NUMERO = '"+oDocCli:DOC_NUMERO+"'")
+
+    IF oDocCli:nOption=1
+      EJECUTAR("DOCCLICREACEN",oDocCli:DOC_TIPDOC,oDocCli:DOC_NUMERO)
+    ENDIF
+*/
+
+    //Agregado Condicion para Registrar Montos en Clientes con Prepagos *EYNG*18012019
+    IF oDocCli:DOC_TIPDOC="PED" .AND. oDp:lCliPrePag
+      nMontoA:=MYSQLGET("DPCLIENTES","CLI_CAPSUS","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO))
+      SQLUPDATE("DPCLIENTES","CLI_CAPSUS",nMontoA+oDocCli:DOC_NETO,"CLI_CODIGO= '"+oDocCli:DOC_CODIGO+"'")
+    ENDIF
+
+    IF oDocCli:lPar_AutoImp
+      oDocCli:PRINTER()
+    ENDIF
+
+RETURN EJECUTAR("DPDOCCLIPOSGRA",oDocCli)
+
+FUNCTION GRIDLOAD()
+  IF oGrid:nOption=3
+    oDocCli:lValCodCli:=.T.
+  ENDIF
+
+/*
+// Alertar por Item que se supera la cantidad. *EYNG*07122017
+    IF Len(oGrid:oBrw:aArrayData) > oDoc:nItems .AND. oGrid:nOption=1
+      MensajeErr("Se Supera el Nro de Item Permitidos,,,,,, ")
+      RETURN .F.
+    ENDIF
+*/
+RETURN EJECUTAR("VTAGRIDLOAD",oGrid)
+
+// Pregrabar
+FUNCTION GRIDPRESAVE()
+RETURN EJECUTAR("VTAGRIDPRESAVE",oGrid)
+
+// Grabación del Item
+FUNCTION GRIDPOSTSAVE()
+RETURN EJECUTAR("VTAGRIDPOSSAV",oGrid)
+
+// Ejecución Antes de Eliminar el Item
+FUNCTION GRIDPREDELETE()
+RETURN EJECUTAR("VTAGRIDPREDEL",oGrid)
+
+// PostGrabar
+FUNCTION GRIDPOSTDELETE()
+RETURN EJECUTAR("VTAGRIDPOSDEL",oGrid)
+
+// Valida Código de Almacen
+FUNCTION VMOV_CODALM(cCodAlm)
+RETURN EJECUTAR("VTAGRIDVALALM",oGrid)
+
+// Valida Código del Producto
+FUNCTION VMOV_CODIGO(cCodInv)
+  IF oGrid:lComent
+    RETURN .T.
+  ENDIF
+
+  IF !EJECUTAR("VTAGRIDVALCOD",oGrid)
+    RETURN .F.
+  ENDIF
+RETURN .T.
+
+// Valida Descripción del Producto
+FUNCTION VINV_DESCRI(cCodInv)
+RETURN  EJECUTAR("VTAGRIDVALTEX",oGrid)
+
+// Unidad de Medida
+FUNCTION VMOV_UNDMED(cUndMed)
+RETURN EJECUTAR("VTAGRIDVALUND",oGrid,cUndMed,oDocCli:nValCam)
+
+// Valida Cantidad
+FUNCTION VMOV_CANTID()
+RETURN EJECUTAR("VTAGRIDVALCAN",oGrid,oDocCli:nValCam)
+
+// Valida Precio
+FUNCTION VMOV_PRECIO()
+RETURN EJECUTAR("VTAGRIDVALPRE",oGrid)
+
+// Valida Precio en Divisa
+FUNCTION VMOV_PRECIOMON()
+RETURN EJECUTAR("VTAGRIDVALPREMON",oGrid,oDocCli:nValCam)
+
+
+// Valida Descuento
+FUNCTION VMOV_DESCUE()
+RETURN EJECUTAR("VTAGRIDVALDES",oGrid)
+
+// Valida Total en Divisa
+FUNCTION VMOV_TOTALMON()
+RETURN EJECUTAR("VTAGRIDVALTOTMON",oGrid,oDocCli:nValCam)
+
+// Valida Total
+FUNCTION VMOV_TOTAL()
+RETURN EJECUTAR("VTAGRIDVALTOT",oGrid)
+
+// Construye las Opciones
+FUNCTION BuildUndMed(lData)
+  LOCAL aItem:={}
+
+    aItem:=EJECUTAR("INVGETUNDMED",oGrid:MOV_CODIGO,lData,NIL,oGrid)
+
+    oGrid:aUndMed:=ACLONE(aItem) // Unidades de Medida
+
+    IF (EMPTY(oGrid:MOV_UNDMED).AND.!Empty(aItem)) .OR. LEN(aItem)=1
+      oGrid:Set("MOV_UNDMED",aItem[1],.T.)
+    ENDIF
+RETURN aItem
+
+// Realiza el Trabajo de Depuración
+FUNCTION DOCMOVDEPURA()
+RETURN .T.
+
+// Debe Generar el Número del Documento
+FUNCTION BUILDNUMDOC()
+RETURN .T.
+
+//Imprimir
+FUNCTION PRINTER()
+//RETURN EJECUTAR("erp_igtdoccli",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,oDocCli:lDocGen)
+RETURN EJECUTAR("DPFACTURAV_PRINT",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,oDocCli:lDocGen)
+
+//Imprimir PDF
+FUNCTION PRINTER_PDF(lPdf)
+  LOCAL cHora :=MYSQLGET("DPDOCCLI","DOC_HORA",oDocCli:cWhere)
+  LOCAL bBlq,oRep
+  LOCAL cTitle
+
+  DEFAULT lPdf:=.F.
+
+
+    IF !Empty(oDocCli:cModFis) .AND. ("ACLAS"=oDocCli:cModFis .OR. "BEMATECH"=oDocCli:cModFis .OR. "BMC"=oDocCli:cModFis .OR. "OKIDATA"=oDocCli:cModFis .OR. "SAMSUNG"=oDocCli:cModFis)
+      RETURN EJECUTAR("DPDOCCLIIMPFIS",oDocCli:cModFis,oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,.T.,oDocCli:DOC_FECHA,cHora,oDocCli:CCG_NOMBRE,oDocCli:CCG_RIF)
+    ENDIF
+
+    IF !Empty(oDocCli:cModFis) .AND. "EPSON"=oDocCli:cModFis
+      RETURN EJECUTAR("EPSONDLL-PRINT",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,oDocCli:CCG_NOMBRE,oDocCli:CCG_RIF,.T.)
+    ENDIF 
+
+
+    oDp:cDocNumIni:=oDocCli:DOC_NUMERO
+    oDp:cDocNumFin:=oDocCli:DOC_NUMERO
+
+    IF !oDocCli:lDocGen
+      oRep:=REPORTE("DOCCLI"+oDocCli:DOC_TIPDOC,"DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                                                "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC))
+
+    ELSE
+      oRep:=REPORTE("DOCCLIGEN","DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                                "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC),;
+                                ,,oDocCli:cNomDoc)
+    ENDIF
+
+    oDp:oGenRep:aCargo  :=oDocCli:DOC_TIPDOC
+    oRep:aCargo:=oDocCli:DOC_TIPDOC
+
+    IF lPdf
+      oRep:SETCREXPORT() // Solo Muestra los Reportes Crystal para CREXPORT
+
+      oRep:aCargo  :=oDocCli:DOC_TIPDOC
+      oRep:cTipDoc :=oDocCli:DOC_TIPDOC
+      oRep:cCodCli :=oDocCli:DOC_CODIGO
+      oRep:cNumDoc :=oDocCli:DOC_NUMERO
+      oRep:cCodSuc :=oDocCli:DOC_CODSUC
+      oRep:cNomCli :=EVAL(oDocCli:oCliNombre:bSetGet)
+
+      oRep:cFileOut:=oDocCli:DOC_TIPDOC+"-"+oDocCli:DOC_NUMERO+".PDF"
+      oRep:cTitle  :=oDocCli:cNomDoc
+
+      bBlq:=[Errorsys(.t.),EJECUTAR("BRCLIPERMAILPDF",NIL,oDp:oGenRep:cCodCli,NIL,NIL,oDp:oGenRep:cTitle,oDp:oGenRep:cCodSuc,oDp:oGenRep:cTipDoc,oDp:oGenRep:cNumDoc,oDp:oGenRep:cFileOut)]
+    ELSE
+      bBlq:=[SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,"]+oDocCli:cWhere+[")]
+    ENDIF
+
+    oDp:oGenRep:bPostRun:=BLOQUECOD(bBlq) //{|| SQLUPDATE("DPDOCCLI","DOC_IMPRES",.T.,oDocCli:cWhere)}
+RETURN .T.
+
+// Consulta del Documento
+FUNCTION VIEW()
+  LOCAL cFile:="DPXBASE\DPDOCCLI"+oDocCli:cTipDoc+"CON"
+
+    IF FILE(cFile+".DXB")
+      EJECUTAR("DPDOCCLI"+oDocCli:cTipDoc+"CON",oDocCli)
+    ELSE
+      EJECUTAR("DPDOCCLIFAVCON",oDocCli)
+    ENDIF
+RETURN
+
+// Pre-Grabar
+FUNCTION PREGRABAR(oForm,lSave)
+  IF Empty(oGrid:MOV_CODIGO)
+    oForm:aGrids[1]:CancelEdit()
+  ENDIF
+
+  IF oDocCli:nEpson=1 .AND. oDocCli:cModFis="EPSON"
+    RETURN EJECUTAR("EPSONDLL-PRE",oForm,lSave)
+  ELSE
+    RETURN EJECUTAR("DPDOCCLIPREGRA",oForm,lSave)
+  ENDIF
+RETURN NIL
+
+// Consultar Cliente
+FUNCTION CONCLIENTE()
+  LOCAL lFound:=.F.
+
+  lFound:=!Empty(oDocCli:DOC_CODIGO) .AND. MYSQLGET("DPCLIENTES","CLI_CODIGO","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO))=oDocCli:DOC_CODIGO
+
+  IF lFound
+    EJECUTAR("DPCLIENTESCON",oDocCli,oDocCli:DOC_CODIGO)
+  ENDIF
+
+  IF !lFound .AND. oDocCli:nOption<>0
+    EVAL(oDocCli:oDOC_CODIGO:bAction) // Lista los Clientes
+  ENDIF
+
+  oDocCli:Prepare()
+RETURN .T.
+
+// Consultar Vendedor
+FUNCTION CONVENDEDOR()
+  LOCAL lFound:=.F.
+
+  lFound:=!Empty(oDocCli:DOC_CODVEN) .AND. MYSQLGET("DPVENDEDOR","VEN_CODIGO","VEN_CODIGO"+GetWhere("=",oDocCli:DOC_CODVEN))=oDocCli:DOC_CODVEN
+
+  IF lFound
+    EJECUTAR("DPVENDEDORCON",oDocCli:DOC_CODVEN)
+  ENDIF
+
+  IF !lFound .AND. oDocCli:nOption<>0
+    EVAL(oDocCli:oDOC_CODVEN:bAction) // Lista los Clientes
+  ENDIF
+RETURN .T.
+
+// Consultar Moneda
+FUNCTION CONMONEDA()
+  ? "CONMONEDA"
+RETURN .T.
+
+FUNCTION RUNDESC()
+  LOCAL nBruto:=0,nDesc
+
+    nBruto:=oDocCli:aGrids[1]:GetTotal("MOV_TOTAL")
+    nDesc :=EJECUTAR("DPDOCDESC",oDocCli,nBruto,oDocCli:DOC_DESCCO,!oDocCli:nOption=0)
+    oDocCli:Prepare()
+RETURN .T.
+
+// Totalizar
+FUNCTION TOTALIZAR(lEdit)
+  IF oDocCli:DOC_NETO=0
+    RETURN .F.
+  ENDIF
+
+  EJECUTAR("DOCTOTAL",oDocCli , .T. ,NIL , NIL , .T.,oDocCli:nOption>0)
+RETURN .T.
+
+FUNCTION DOCCODVEN()
+  LOCAL lResp:=.T.
+
+    oDocCli:SeekTable("DPVENDEDOR",oDocCli:oDOC_CODVEN,"VEN_CODIGO",NIL,"VEN_NOMBRE",;
+                       oDocCli:oVenNombre,"VEN_SITUAC='A'")
+
+    oDoc:lSelCodSuc:=.F.  // Volver a Solicitar Sucursal
+    SysRefresh(.T.)
+RETURN lResp
+
+FUNCTION ISLR(oDpCli)
+  IF UPPER(ALLTRIM(EVAL(oDpCli:bEstado<>"Pagado")))
+    EJECUTAR('DPDOCISLR',oDocCli:DOC_CODSUC,;
+                         oDocCli:DOC_TIPDOC,;
+                         oDocCli:DOC_CODIGO,;
+                         oDocCli:DOC_NUMERO,;
+                         oDocCli:cNomDoc     )
+  ENDIF
+RETURN .T.
+
+
+// Se ejecuta desde Comprobante de Pago
+FUNCTION UPDATEPAGO()
+  LOCAL cEstado:=SQLGET("DPDOCCLI","DOC_ESTADO",oDocCli:cWhere)
+
+    IF !Empty(cEstado)
+      oDocCli:DOC_ESTADO:=cEstado
+    ENDIF
+
+    oDocCli:oEstado:Refresh(.T.)
+RETURN .T.
+
+FUNCTION GRIDCODVEN()
+  LOCAL cCodVen
+
+    cCodVen:=EJECUTAR("REPBDLIST","DPVENDEDOR","VEN_CODIGO,VEN_NOMBRE",.T.,"VEN_SITUAC='A'",;
+                      "Seleccionar "+oDP:xDPVENDEDOR,NIL,oGrid:MOV_CODVEN)
+
+    IF !EMPTY(cCodVen)
+      oGrid:SET("MOV_CODVEN",cCodVen)
+    ENDIF
+RETURN .T.
+
+FUNCTION LIST()
+  LOCAL cWhere:="",dDesde,dHasta
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+            " AND DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+;
+            " AND DOC_TIPTRA='D' AND DOC_DOCORG='V' "
+
+    dHasta:=SQLGETMAX(oDocCli:cTable,"DOC_FECHA",oDocCli:cScope)
+    dDesde:=FCHINIMES(dHasta)
+
+    IF !EJECUTAR("CSRANGOFCH","DPDOCCLI",cWhere,"DOC_FECHA",dDesde,dHasta)
+      RETURN .T.
+    ENDIF
+
+    cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+            " AND DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+;
+            " AND DOC_TIPTRA='D' AND DOC_DOCORG='V' "
+
+    IF !Empty(oDp:dFchIniDoc)
+      cWhere:=cWhere+GetWhereAnd("DOC_FECHA",oDp:dFchIniDoc,oDp:dFchFinDoc)
+    ENDIF
+
+    oDocCli:ListBrw(cWhere,oDocCli:cFileBrw)
+RETURN .T.
+
+FUNCTION Crea_Cons(cTipDoc)
+  LOCAL nLen, cNumero, cWhere
+
+    IF cTipDoc="FAV" .OR. cTipDoc="DEV"    // Solo para Facturas y Devoluciones
+      IF oDocCli:nOption = 1     // Incluir
+        IF (MYSQLGET("DPEQUIPOSPOS","EPV_IP,EPV_SERIEF,EPV_NUMERO","EPV_IP"+GetWhere("=",oDp:cPcName))=oDp:cIpLocal) .AND. oDocCli:cVeces = 0
+          oDp:cTkSerie :=oDp:aRow[2]
+          oDp:cTkNumero:=oDp:aRow[3]
+
+          cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+                  " AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+;
+                  " AND DOC_TIPTRA='D' "
+
+          cNumero:=SQLGETMAX("DPDOCCLI","DOC_NUMERO",cWhere+" AND LEFT(DOC_NUMERO,1)"+GetWhere("=",oDp:cTkSerie))
+          IF Empty(cNumero)
+            cNumero:=oDp:cTkNumero
+          ENDIF
+          nLen:=10-LEN(ALLTRIM(oDp:cTkSerie))
+          cNumero:=RIGHT(cNumero,nLen)
+          cNumero:=ALLTRIM(oDp:cTkSerie)+STRZERO(VAL(cNumero)+1,nLen)
+          oDp:cTkNumero:=cNumero
+          oDocCli:DOC_NUMERO:=cNumero
+          oDocCli:oDOC_NUMERO:Refresh()
+          oDocCli:cVeces := oDocCli:cVeces  +1
+        ENDIF
+      ENDIF
+      RETURN .T.    // Evitar que se edite el numero  cNumero:=ALLTRIM(oDp:cTkSerie)+STRZERO(VAL(cNumero)+1,nLen)
+    ENDIF
+RETURN .T.
+
+FUNCTION ValCam()
+  IF oDocCli:nOption=1 .OR. oDocCli:lPar_ValCam
+    oDocCli:nValCam:=EJECUTAR("DPGETVALCAM",LEFT(oDocCli:DOC_CODMON,3),oDocCli:DOC_FECHA)
+    oDocCli:DOC_VALCAM:=oDocCli:nValCam
+    oDocCli:oDOC_VALCAM:Refresh()
+  ENDIF 
+RETURN .T.
+
+FUNCTION DOCCODTER()
+  LOCAL lResp:=.T.
+
+    oDocCli:SeekTable("DPTERCEROS",oDocCli:oDOC_CODTER,"TDC_CODIGO",NIL,"TDC_NOMBRE",;
+                                   oDocCli:oTerNombre,"TDC_ACTIVO=1")
+
+    oDocCli:oTerNombre:Refresh(.T.)
+
+    IF oDocCli:cTerceros="S" .AND. oDocCli:DOC_CODTER=oDp:cCodter
+      MensajeErr("Debe Utilizar "+oDp:xDPTERCEROS+" Diferente a "+oDp:cCodter)
+      RETURN .F.
+    ENDIF
+
+    oDoc:lSelCodSuc:=.F.  // Volver a Solicitar Sucursal
+    SysRefresh(.T.)
+RETURN lResp
+
+FUNCTION CONTERCEROS()
+RETURN .T.
+
+// Presentar Condiciones de Pago
+FUNCTION VALCONDIC()
+  LOCAL cCodigo:=SQLGET("DPCONDPAGO","CPG_CODIGO,CPG_DIAS","CPG_CODIGO"+GetWhere("=",oDocCli:DOC_CONDIC))
+
+    oDocCli:SeekTable("DPCONDPAGO",oDocCli:oDOC_CONDIC,"CPG_CODIGO",NIL,"CPG_CODIGO",NIL,NIL)
+
+    IF Empty(cCodigo) // .AND. oDocCli:lPar_Condic
+      // MensajeErr("Condición "+oDocCli:DOC_CONDIC+" no está Registrada")
+      // EVAL(oDocCli:oBtnCondic:bAction)
+      EVAL(oDocCli:oDOC_CONDIC:bAction)
+      RETURN .F.
+    ENDIF
+
+    IF !Empty(oDp:aRow)
+      oDocCli:oDOC_PLAZO:VarPut(oDp:aRow[2],.T.)
+    ENDIF
+RETURN .T.
+
+FUNCTION VALCODCLI()
+  LOCAL cWhere:="DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+                "DOC_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)+" AND "+;
+                "DOC_TIPTRA"+GetWhere("=","D")
+
+  LOCAL cUltFac,cCondic,cRif,cCodigo,cWhereCli:=""
+
+    oDocCli:oCliNombre:Refresh(.T.)
+
+    IF Empty(oDocCli:DOC_CODIGO)
+      oDocCli:oDOC_CODIGO:KeyBoard(VK_F6)
+      RETURN .F.
+    ENDIF
+
+/*
+    //Busqueda de Clientes por Similitudes, Y Si No Se Encuentra lo Crea
+    IF oDp:Get(oDocCli:DOC_TIPDOC+"LCreaCli") .AND. !ISSQLFIND("DPCLIENTES","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO))
+      cWhereCli:="CLI_CODIGO LIKE "+GetWhere("","%"+ALLTRIM(oDocCli:DOC_CODIGO)+"%") // Busca Similares
+
+      IF COUNT("DPCLIENTES",cWhereCli)>0
+        cCodigo:=EJECUTAR("REPBDLIST","DPCLIENTES","CLI_CODIGO,CLI_NOMBRE",.F.,cWhereCli,NIL,NIL,oDocCli:DOC_CODIGO,NIL,NIL,"CLI_CODIGO",oDocCli:oDOC_CODIGO)
+        IF !Empty(cCodigo) .AND. ISSQLFIND("DPCLIENTES","CLI_CODIGO"+GetWhere("=",cCodigo))
+          oDocCli:oDOC_CODIGO:VarPut(cCodigo,.T.)
+          oDocCli:DOC_CODIGO:=cCodigo
+        ENDIF
+      ELSE
+         cRif:=cCodigo
+      ENDIF
+
+      IF Empty(cCodigo) .AND. !EJECUTAR('DPCREACLI',oDocCli:oDOC_CODIGO,oDocCli:DOC_CODIGO)
+         RETURN .F.
+      ENDIF
+
+      IF !ISSQLFIND("DPCLIENTES","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO))
+         RETURN .F.
+      ENDIF
+    ENDIF
+*/
+
+    // Agregado Condicion para Evaluar Clientes con Prepagos en Facturas de Venta *EYNG*18012019
+    IF oDocCli:DOC_TIPDOC='FAV' .AND. oDp:lCliPrePag
+      oDocCli:lValCodCli:=(EJECUTAR("DPCEROCLI",oDocCli:DOC_CODIGO,oDocCli:oDOC_CODIGO) .AND. ;
+                           EJECUTAR("DPDOCCLIVALCLI",oDocCli:oDOC_CODIGO,oDocCli, oDocCli:oCliNombre ) .AND.;
+                           EJECUTAR("DPDOCCLISUC",oDocCli).AND. EJECUTAR("ERP_EVALPREPAGO",oDocCli:DOC_CODIGO))
+    ELSE
+      //Busqueda de Clientes por Codigo Directo -Version Antigua-
+      oDocCli:lValCodCli:=(EJECUTAR("DPCEROCLI",oDocCli:DOC_CODIGO,oDocCli:oDOC_CODIGO) .AND. ;
+                          EJECUTAR("DPDOCCLIVALCLI",oDocCli:oDOC_CODIGO,oDocCli, oDocCli:oCliNombre ) .AND.;
+                          EJECUTAR("DPDOCCLISUC",oDocCli))
+    ENDIF
+
+    IF oDocCli:lValCodCli
+      cUltFac:=SQLGET("DPDOCCLI","DOC_NUMERO,DOC_CONDIC",cWhere+" ORDER BY CONCAT(DOC_FECHA,DOC_HORA) DESC LIMIT 1")
+      cCondic:=DPSQLROW(2)
+
+      IF !Empty(cCondic)
+        oDocCli:oDOC_CONDIC:VarPut(cCondic,.T.)
+      ENDIF
+    ENDIF
+
+    oDocCli:oDOC_FECHA:ForWhen(.T.)
+    oDocCli:oDOC_CODVEN:ForWhen(.T.)
+    oDocCli:oDOC_CONDIC:ForWhen(.T.)
+    oDocCli:oDOC_NUMERO:ForWhen(.T.)
+
+    IF ISALLDIGIT(ALLTRIM(oDocCli:DOC_CODVEN))
+      oDocCli:DOC_CODVEN:=STRZERO(VAL(oDocCli:DOC_CODVEN),LEN(oDocCli:DOC_CODVEN))
+      oDocCli:oDOC_CODVEN:VarPut(oDocCli:DOC_CODVEN,.T.)
+      EVAL(oDocCli:oDOC_CODVEN:bValid)
+    ENDIF
+
+    IF !EJECUTAR("DPFOCUSWHEN",oDocCli:oDOC_CODIGO)
+      oDocCli:aGrids[1]:GotFocus()
+    ENDIF
+
+    IF !oDocCli:lValCodCli
+      oDocCli:oDOC_CODIGO:KeyBoard(VK_F6)
+    ENDIF
+
+    IF oDocCli:lLimite .AND. oDocCli:DOC_CODIGO<>REPLI("0",10)
+      cRif:=SQLGET("DPCLIENTES","CLI_RIF","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO))
+
+      IF LEFT(cRif,1)="V"
+        cTipPer:="N"
+      ELSE
+        oDocCli:oDOC_CODIGO:MsgErr("Factura requiere RIF de Persona Natural")
+        RETURN .F.
+      ENDIF
+    ENDIF
+
+RETURN oDocCli:lValCodCli
+
+FUNCTION BRLOTESDIS()
+  LOCAL cWhere:="MOV_CODSUC"+GetWhere("=",oDp:cSucursal)
+  
+    oGrid:GetCol("MOV_CODIGO"):ListBox(.F.,"DPINVLOTES.LBX",cWhere)
+RETURN .T.
+
+// Asignación de Centro de Costos JN 07/04/2014
+FUNCTION SETCENCOS()
+  LOCAL cWhere :="CEN_ACTIVO=1 AND CEN_CODSUC"+GetWhere("=",oDp:cSucursal)
+  LOCAL cCodCen:=EJECUTAR("REPBDLIST","DPCENCOS","CEN_CODIGO,CEN_DESCRI",.F.,cWhere,NIL,NIL,oGrid:MOV_CENCOS)
+
+    oGrid:SET("MOV_CENCOS",cCodCen,.T.)
+RETURN NIL
+
+FUNCTION VALRIF()
+  IF Empty(oDocCli:DOC_CODIGO) .OR. Empty(SQLGET("DPCLIENTES","CLI_CODIGO","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)))
+    MensajeErr("Es Necesario Indicar Código")
+    RETURN .T.
+  ENDIF
+
+  EJECUTAR("BRCLINOVALRIF","CLI_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO),NIL,NIL,NIL,NIL,"Validar RIF "+oDocCli:DOC_CODIGO)
+RETURN
+
+FUNCTION DOCCLIMAIL(lPdf)
+  LOCAL cTitle   :=ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_DESCRI","TDC_TIPO"+GetWhere("=",oDocCli:DOC_TIPDOC)))+" Número "+oDocCli:DOC_NUMERO
+  LOCAL cWhereDoc:="DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+                   "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+                   "DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO)+" AND "+;
+                   "DOC_TIPTRA"+GetWhere("=","D")
+
+  DEFAULT lPdf:=.F.
+
+    IF lPdf
+      EJECUTAR("BRCLIPERMAILPDF","DPDOCCLIHTML",oDocCli:DOC_CODIGO,NIL,cWhereDoc,cTitle,oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_NUMERO)
+    ELSE
+      EJECUTAR("BRCLIPERMAIL","DPDOCCLIHTML",oDocCli:DOC_CODIGO,NIL,cWhereDoc,cTitle,oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_NUMERO)
+    ENDIF
+RETURN .T.
+
+FUNCTION RECIBO()
+  LOCAL oRecibo,cWhere
+
+    oRecibo:=EJECUTAR("DPDOCCLIPAG2",oDocCli:DOC_CODSUC,;
+                                     oDocCli:DOC_TIPDOC,;
+                                     oDocCli:DOC_CODIGO,;
+                                     oDocCli:DOC_NUMERO,;
+                                     oDocCli:cNomDoc,;
+                                     oDocCli:DOC_CODVEN,;
+                                     .F.,;
+                                     oDocCli:lPagEle)
+
+    oRecibo:=oDp:oCliRec
+    oRecibo:lSaveAndClose:=.T.
+
+    IF oRecibo:lPagEle .OR. oDp:Get(oDocCli:DOC_TIPDOC+"LRecPag")
+
+      oRecibo:cRunGrabar:=[EJECUTAR("DPFACTURAV_PRINT",.F.,]+;
+                          GetWhere("",oDocCli:DOC_CODSUC)+","+;
+                          GetWhere("",oDocCli:DOC_TIPDOC)+","+;
+                          GetWhere("",oDocCli:DOC_CODIGO)+","+;
+                          GetWhere("",oDocCli:DOC_NUMERO)+","+;
+                          ["]+oDocCli:cWhere+["]         +","+;
+                          [NIL,]+IF(oDocCli:lDocGen,".T.",".F.")+[,NIL)]
+
+      IF oRecibo:lPagEle
+        oRecibo:oWnd:SetText(oRecibo:cTitle+" [ Pagos con Instrumentos Electrónicos ]")
+      ENDIF
+    ENDIF
+RETURN
+
+// Funcion para el Cambio por Decreto de IVA *EYNG*19092017
+FUNCTION DESCUENTO_IVA()
+  IF oDocCli:DOC_BASNET <= 0
+    RETURN NIL
+  ENDIF
+
+  IF oDocCli:DOC_BASNET > 2000000   // Validacion sobre la Base Impositiva
+    EJECUTAR("ERP_CAMBIOIVA",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,oDocCli:DOC_NETO,.T.)
+  ELSE
+    EJECUTAR("ERP_CAMBIOIVA",oDocCli:DOC_CODSUC,oDocCli:DOC_TIPDOC,oDocCli:DOC_CODIGO,oDocCli:DOC_NUMERO,oDocCli:DOC_NETO,.F.)
+  ENDIF
+
+  oDocCli:TOTALIZAR()
+
+// Asignar IVA 10% Beneficio Tributario  // Bloque Comentado por Deshuso *EYNG*19092017
+/*
+  IF oDocCli:DOC_NETO>0
+    oDocCli:oDOC_CODIGO:MsgErr("Factura ya fué Iniciada, no puede Cambiar la Condición Fiscal")
+    RETURN .F.
+  ENDIF
+
+  EJECUTAR("ERP_ADDDOCVTA",oDocCli,!oDocCli:lLimite)
+
+  // Revisa la Validación
+  IF !Empty(oDocCli:DOC_CODIGO) .AND. !EVAL(oDocCli:oDOC_CODIGO:bValid)
+    //Revierte la Condición
+    EJECUTAR("ERP_ADDDOCVTA",oDocCli,!oDocCli:lLimite)
+  ENDIF
+*/
+RETURN .T.
+//EOF()

@@ -1,0 +1,94 @@
+// "NAME": "getnumeje"
+// "DESCRIPTION": "Obtiene el Numero del Ejercicio segun Fecha"
+// "CATEGORY": "ALL"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(dFecha,lNew)
+    LOCAL nYear,cNumEje:="",nAt,nDias
+    LOCAL dDesde,dHasta,oTable,cWhere
+    LOCAL oData
+   
+    DEFAULT dFecha:=oDp:dFecha,;
+            lNew  :=.T.
+
+    oDp:aFecha:={}
+
+    nYear :=YEAR(dFecha)
+
+    DEFAULT oDp:aFchEjer:=ASQL(" SELECT EJE_DESDE,EJE_HASTA,EJE_NUMERO FROM DPEJERCICIOS "+;
+                               " WHERE EJE_CODSUC"+GetWhere("=",oDp:cSucursal))
+
+    nAt:=ASCAN(oDp:aFchEjer,{|a,n| dFecha>=a[1] .AND. dFecha<=a[2]})
+
+    IF oDp:lEjerIncrem=NIL
+       oData:=DATASET("CONFIG","ALL")
+       oDp:lEjerIncrem :=oData:Get("lEjerIncrem"  , .F.       ) // Incrementador de Ejercicios.
+       oData:End()
+    ENDIF
+
+    IF nAt=0 
+
+     IF !lNew
+        RETURN cNumEje
+     ENDIF
+
+     IF Empty(oDp:cCtaMod)
+        EJECUTAR("DPCTAMODCREA") // busca la Cuenta Modelo
+     ENDIF
+
+     EJECUTAR("DPCAMPOSADD","DPEJERCICIOS" ,"EJE_CTAMOD"   ,"C",6,0,"Cuenta Modelo")
+
+     nDias  :=oDp:dFechaFin-oDp:dFechaIni
+     dHasta :=FCHANUAL(oDp:dFechaFin,dFecha)
+     dDesde :=FCHANUAL(oDp:dFechaIni,dFecha) // -nDias)
+
+     cWhere:="EJE_CODSUC"+GetWhere("=",oDp:cSucursal)+" AND "+;
+             "EJE_DESDE" +GetWhere("=",dDesde       )+" AND "+;
+             "EJE_HASTA" +GetWhere("=",dHasta       )
+
+     oTable:=OpenTable("SELECT * FROM DPEJERCICIOS WHERE "+cWhere ,.T.)
+
+     IF oTable:RecCount()=0
+
+       IF oDp:lEjerIncrem
+         cNumEje:=SQLINCREMENTAL("DPEJERCICIOS","EJE_NUMERO","EJE_CODSUC"+GetWhere("=",oDp:cSucursal))
+       ELSE
+         cNumEje:=STRZERO(YEAR(dDesde),4)
+       ENDIF
+       // cNumEje:=EJECUTAR("GETNUMEJE",dFecha,.T.) // aqui se crea el ejercicio
+
+
+       oTable:Replace("EJE_NUMERO",cNumEje       )
+       oTable:Replace("EJE_DESDE" ,dDesde        )
+       oTable:Replace("EJE_HASTA" ,dHasta        )
+       oTable:Replace("EJE_CIERRE",.F.           )
+       oTable:Replace("EJE_CODSUC",oDp:cSucursal )
+       oTable:Replace("EJE_CTAMOD",oDp:cCtaMod   )
+       oTable:Replace("EJE_AXIINI",.F.           )
+       oTable:Replace("EJE_CIERRE",.F.           )
+
+       oTable:Commit()
+
+     ELSE
+
+       cNumEje:=oTable:EJE_NUMERO
+
+     ENDIF
+
+     oTable:End()
+
+     oDp:aFchEjer:=NIL
+
+    ELSE
+
+     cNumEje:=oDp:aFchEjer[nAt,3]
+
+    ENDIF
+
+
+RETURN cNumEje
+//EOF()

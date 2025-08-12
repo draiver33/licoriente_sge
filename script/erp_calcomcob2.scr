@@ -1,0 +1,160 @@
+// "name": "erp_calcomcob"
+// "description": "Calcular Comisiones en Cobranza"
+// "category": "Ventas"
+// "depends": ["DPFACTURAV"]
+// "data": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(dFchDesde,dFchHasta,cCobDesde,cCobHasta,oGenRep)
+  LOCAL I,oCursor,oTable,cSql,cWhere,cWhereFch,cWhereCob,aDatos:={},cFile,nNumReg:=0,cSqlCHD
+  LOCAL nCounter:=1,lDocPag:=.F.
+
+//lDocPag: Obtener Documentos Totalmente Pagados [True/False]
+
+  DEFAULT dFchDesde:='2021-02-01',dFchHasta:='2021-02-28',cCobDesde:='000001',cCobHasta:='000008'
+
+    IF EMPTY(dFchDesde) .OR. EMPTY(dFchHasta) .OR. EMPTY(cCobDesde) .OR. EMPTY(cCobHasta)
+      RETURN .F.
+    ENDIF
+
+// Bloque para Fechas de Documentos Totalmente Pagados [True/False] 
+    IF lDocPag
+      IF !EMPTY(dFchDesde) .AND. !EMPTY(dFchHasta)
+        cWhereFch:=" AND (DOC_FCHREC"+GetWhere(">=",dFchDesde)+" AND DOC_FCHREC"+GetWhere("<=",dFchHasta)+") "
+      ENDIF
+    ELSE
+      IF !EMPTY(dFchDesde) .AND. !EMPTY(dFchHasta)
+        cWhereFch:=" AND (DOC_FECHA"+GetWhere(">=",dFchDesde)+" AND DOC_FECHA"+GetWhere("<=",dFchHasta)+") "
+      ENDIF
+    ENDIF
+
+    IF !EMPTY(cCobDesde) .AND. !EMPTY(cCobHasta)
+      cWhereCob:=" AND (DOC_CODVEN"+GetWhere(">=",cCobDesde)+" AND DOC_CODVEN"+GetWhere("<=",cCobHasta)+") "
+    ENDIF
+
+
+// Bloque para Obtener Documentos Totalmente Pagados [True/False] 
+    IF lDocPag
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FACAFE,DOC_NUMGTR,TDC_CXC,DOC_FECHA "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPTIPDOCCLI ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+            "WHERE TDC_COMISI=1 AND DOC_TIPDOC<>'CHD' AND DOC_CXC<>0 AND DOC_TIPTRA='D' AND DOC_ESTADO='PA' "+;
+            "AND DOC_ACT=1 AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereFch+cWhereCob+;
+            "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO "+;
+            "ORDER BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO"
+    ELSE
+      cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FACAFE,DOC_NUMGTR,TDC_CXC,DOC_FECHA "+;
+            "FROM DPDOCCLI "+;
+            "INNER JOIN DPTIPDOCCLI ON DOC_TIPDOC=TDC_TIPO AND TDC_ACTIVO=1 "+;
+            "WHERE TDC_COMISI=1 AND DOC_TIPDOC<>'CHD' AND DOC_CXC<>0 AND DOC_TIPTRA='P' "+;
+            "AND DOC_ACT=1 AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+cWhereFch+cWhereCob+;
+            "GROUP BY DOC_CODIGO,DOC_TIPDOC,DOC_NUMERO "+;
+            "ORDER BY DOC_TIPDOC,DOC_NUMERO"
+
+    ENDIF
+
+    oTable:=OpenTable(cSql,.T.)
+    oTable:Browse() 
+
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("No Hay Documentos Comisionables en el Periodo para el Vendedor")
+      RETURN
+    ENDIF
+
+    oTable:GoTop()
+    WHILE !oTable:Eof()
+
+      cWhere:="DOC_CODSUC"+GetWhere("=",oDp:cSucursal    )+" AND "+;
+              "DOC_TIPDOC"+GetWhere("=",oTable:DOC_TIPDOC)+" AND "+;
+              "DOC_CODIGO"+GetWhere("=",oTable:DOC_CODIGO)+" AND "+;
+              "DOC_NUMERO"+GetWhere("=",oTable:DOC_NUMERO)+" AND "+;
+              "DOC_ACT=1" 
+
+
+// Consulta para Obtener Documentos del Tipo Debito
+
+      IF oTable:TDC_CXC='D'
+
+        cSql:="SELECT DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,"+;
+              "(SELECT DOC_FECHA FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+") AS DOC_FECHA,"+;
+              "(SELECT DOC_NETO FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+") AS DOC_MTOFAC,"+;
+              "(DOC_NETO*DOC_CXC*-1) AS DOC_MTOREC,"+;
+              "ROUND(((DOC_NETO*DOC_CXC*-1)*100) / (SELECT DOC_NETO FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND "+cWhere+"),2) AS DOC_MTOPOR,DOC_NETO,"+;
+              "CLI_CODIGO,CLI_NOMBRE,VEN_CODIGO,VEN_NOMBRE,"+;
+              "REC_NUMERO,REC_FECHA,REC_COMEN1,REC_COMEN2,CLI_DIAS,"+;
+              "VEN_PORVEN,VEN_PORCOB,VEN_COMPAG,VEN_CUOTA,VEN_MTOCOB "+;
+              "FROM DPDOCCLI "+;
+              "INNER JOIN DPRECIBOSCLI ON DOC_RECNUM=REC_NUMERO AND REC_ACT=1 "+;
+              "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+              "INNER JOIN DPVENDEDOR ON VEN_CODIGO=REC_CODCOB "+;
+              "WHERE DOC_TIPTRA='P' AND "+cWhere+cWhereFch
+
+        //? clpcopy(cSql)
+
+      ENDIF
+
+      oCursor:=OpenTable(cSql,.T.)
+      //oCursor:Browse()
+      oCursor:GoTop()
+
+      WHILE !oCursor:Eof()
+        AADD(aDatos,{oCursor:DOC_TIPDOC,oCursor:DOC_CODIGO,oCursor:DOC_NUMERO,oCursor:DOC_FECHA ,+;
+                     oCursor:DOC_MTOFAC,oCursor:DOC_MTOREC,oCursor:DOC_MTOPOR,oCursor:DOC_NETO  ,+;
+                     oCursor:CLI_CODIGO,oCursor:CLI_NOMBRE,oCursor:VEN_CODIGO,oCursor:VEN_NOMBRE,+;
+                     oCursor:REC_NUMERO,oCursor:REC_FECHA ,oCursor:REC_COMEN1,oCursor:REC_COMEN2,oCursor:CLI_DIAS,+;
+                     oCursor:VEN_PORVEN,oCursor:VEN_PORCOB,oCursor:VEN_COMPAG,oCursor:VEN_CUOTA ,oCursor:VEN_MTOCOB })
+
+        oCursor:DbSkip()
+      ENDDO
+
+      oCursor:End()
+      oTable:DbSkip()
+    ENDDO
+
+    oTable:End()
+    //viewarray(aDatos)
+
+    oCursor:=OpenTable("SELECT DOC_TIPDOC FROM DPDOCCLI",.F.)
+
+    FOR I=1 TO LEN(aDatos)
+      oCursor:AddRecord(.T.)
+      oCursor:Replace("DOC_TIPDOC",aDatos[I, 1])
+      oCursor:Replace("DOC_CODIGO",aDatos[I, 2])
+      oCursor:Replace("DOC_NUMERO",aDatos[I, 3])
+      oCursor:Replace("DOC_FECHA" ,aDatos[I, 4])
+      oCursor:Replace("DOC_MTOFAC",aDatos[I, 5])
+      oCursor:Replace("DOC_MTOREC",aDatos[I, 6])
+      oCursor:Replace("DOC_MTOPOR",aDatos[I, 7])
+      oCursor:Replace("DOC_NETO"  ,aDatos[I, 8])
+      oCursor:Replace("CLI_CODIGO",aDatos[I, 9])
+      oCursor:Replace("CLI_NOMBRE",aDatos[I,10])
+      oCursor:Replace("VEN_CODIGO",aDatos[I,11])
+      oCursor:Replace("VEN_NOMBRE",aDatos[I,12])
+      oCursor:Replace("REC_NUMERO",aDatos[I,13])
+      oCursor:Replace("REC_FECHA" ,aDatos[I,14])
+      oCursor:Replace("REC_COMEN1",aDatos[I,15])
+      oCursor:Replace("REC_COMEN2",aDatos[I,16])
+      oCursor:Replace("CLI_DIAS"  ,aDatos[I,17])
+      oCursor:Replace("VEN_PORVEN",aDatos[I,18])
+      oCursor:Replace("VEN_PORCOB",aDatos[I,19])
+      oCursor:Replace("VEN_COMPAG",aDatos[I,20])
+      oCursor:Replace("VEN_CUOTA" ,aDatos[I,21])
+      oCursor:Replace("VEN_MTOCOB",aDatos[I,22])
+      //oCursor:Browse()
+    NEXT
+
+    oCursor:SORT("DOC_CODIGO,DOC_TIPDOC,DOC_FECHA")
+    //oCursor:Browse()
+    IF ValType(oGenRep)="O"
+      cFile:=oDp:cPathCrp+ALLTRIM(oGenRep:REP_CODIGO)+".DBF"
+      IF (oGenRep:oRun:nOut=7 .OR. oGenRep:oRun:nOut=8)
+        oGenRep:oRun:lFileDbf:=.T.
+        oCursor:CTODBF(cFile)
+      ENDIF
+    ENDIF
+
+RETURN oCursor
+//EOF

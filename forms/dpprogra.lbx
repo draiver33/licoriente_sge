@@ -1,0 +1,175 @@
+//
+// TABLAS DE DATOS
+//
+TITLE    :=Programas Fuentes DpXbase
+TABLE    :=DPPROGRA
+SELECT   :=PRG_CODIGO,PRG_DESCRI,PRG_FCHACT,PRG_HORA,PRG_APLICA,PRG_ALTER,LENGTH(PRG_TEXTO)
+//WHERE    :=PRG_ALTER<>1
+//WHERE    :=PRG_FCHACT='2022-11-01'
+ORDER BY :=PRG_CODIGO
+GROUP BY :=
+WIDTH :=870
+HEIGHT:=560
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+STYLE     :=0
+FREEZE    :=1
+ 
+
+// Tamaño de los Botones
+BTNHEIGHT :=42
+BTNWITH   :=42
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=DPXBASEEDIT(1,oCursor:PRG_CODIGO)
+// SCRRUN("DPPROGRA",1,oCursor:PRG_CODIGO)
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+// BTN02_ACTION :=
+BTN02_ACTION :=DPXBASEEDIT(2,oCursor:PRG_CODIGO)
+BTN02_WHEN   :=.T.
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=DPXBASEEDIT(3,oCursor:PRG_CODIGO)
+BTN03_WHEN   :=.T.
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+BTN04_BMP    :=OPTIONS.BMP
+BTN04_ACTION :=EJECUTAR("LBXSETOPTIONS",oDpLbx)
+BTN04_WHEN   :=.T.
+BTN04_TOOLTIP:=Cpciones de Contenidos Comunes
+BTN04_MESSAGE:=Opciones de Contenidos Comunes
+BTN04_TYPE   :=OTHER
+
+// Eliminar
+BTN05_BMP    :=xDELETE.BMP
+BTN05_ACTION :=EJECUTAR("SCRDELETE",oDpLbx,oCursor:PRG_CODIGO)
+BTN05_WHEN   :=.T.
+BTN05_TOOLTIP:=Eliminar
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=Reporte("DPPROGRA")
+BTN08_WHEN   :=.T.
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+
+// Ejecutar Programa
+BTN09_BMP    :=RUN.BMP
+BTN09_ACTION :=Ejecutar(ALLTRIM(oCursor:PRG_CODIGO))
+BTN09_WHEN   :=.T.
+BTN09_TOOLTIP:=Ejecutar Programa
+BTN09_MESSAGE:=Ejecutar Programa
+
+// Ejecutar Programa
+BTN10_BMP    :=PROGRAMA.BMP
+BTN10_ACTION :=EJECUTAR("DPPRGFIND",oCursor:PRG_CODIGO)
+BTN10_WHEN   :=.T.
+BTN10_TOOLTIP:=Buscar en Programas
+BTN10_MESSAGE:=Buscar en Programas
+
+// Filtrar
+BTN11_BMP    :=FILTRAR.BMP
+BTN11_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN11_WHEN   :=!oCursor:Eof()
+BTN11_TOOLTIP:=Filtrar Registros
+BTN11_MESSAGE:=Filtrar Registros
+BTN11_TYPE   :=OTHER
+
+
+
+// Filtrar
+BTN12_BMP    :=EXPORTS.BMP
+BTN12_ACTION :=EJECUTAR("LBXPRGEXPORT",oDpLbx)
+BTN12_WHEN   :=!oCursor:Eof()
+BTN12_TOOLTIP:=Exportar Programas Fuentes
+BTN12_MESSAGE:=Exportar Programas Fuentes
+BTN12_TYPE   :=OTHER
+
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xTOP.BMP
+BTN14_ACTION :=oBrw:GoTop()
+BTN14_WHEN   :=.T.
+BTN14_TOOLTIP:=Primer Registro
+BTN14_TYPE   :=OTHER
+
+// Avance de Pagina
+BTN15_BMP    :=xSIG.BMP
+BTN15_ACTION :=oBrw:PageDown()
+BTN15_WHEN   :=.T.
+BTN15_TOOLTIP:=Avance de Página
+BTN15_TYPE   :=OTHER
+
+// Pagina Previa
+BTN16_BMP    :=xANT.BMP
+BTN16_ACTION :=oBrw:PageUp()
+BTN16_WHEN   :=.T.
+BTN16_TOOLTIP:=Avance de Página
+BTN16_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN17_BMP    :=xFIN.BMP
+BTN17_ACTION :=oBrw:GoBottom()
+BTN17_WHEN   :=.T.
+BTN17_TOOLTIP:=Ultimo Registro
+BTN17_TYPE   :=OTHER
+//
+BTN18_BMP    :=xSALIR.BMP
+BTN18_ACTION :=oWnd:End()
+BTN18_WHEN   :=.T.
+BTN18_TOOLTIP:=Cerrar
+BTN18_TYPE   :=OTHER
+
+// Particularidades de las Columnas
+
+
+[COLUMNAS]
+COL01_HEADER:=Código 
+COL01_WIDTH :=160 
+COL02_HEADER:=Descripción 
+COL03_HEADER:=Fecha;Actualiz.
+COL03_WIDTH :=80 
+COL04_HEADER:=Hora
+COL04_WIDTH :=45 
+COL05_HEADER:=Aplica;ción
+COL05_WIDTH :=45 
+COL06_HEADER:=Adapta;do
+COL06_VIEW  :=2
+COL06_WIDTH :=54 
+COL07_WIDTH :=54 
+COL07_HEADER:=Longi;tud

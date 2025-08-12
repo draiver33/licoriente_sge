@@ -1,0 +1,134 @@
+// Programa   : DPREIMPRES
+// Fecha/Hora : 15/10/2005 12:28:25
+// Prop¢sito  : Activar Reimpresion de Documentos de Venta
+// Creado Por : Oscar Londoño
+// Llamado por: DPMENU
+// Aplicaci¢n : Ventas y Cuentas por Cobrar
+// Tabla      : DPDOCCLI
+
+#INCLUDE "DPXBASE.CH"
+
+FUNCTION MAIN()
+  LOCAL oFont,oBtn
+
+  oReimp:=DPEDIT():New("Activar Reimpresion de Documentos de Venta","DPREIMPRES.EDT","oReimp",.T.)
+  oReimp:nRecord:=0
+  oReimp:cTipDoc:="FAV"
+  oReimp:cNumDes:=SPACE(10)
+  oReimp:cNumHas:=SqlGetMax("DPDOCCLI","DOC_NUMERO","DOC_CODSUC"+GetWhere("=", oDp:cSucursal)+" AND "+;
+                                                    "DOC_TIPTRA"+GetWhere("=",           "D")+" AND "+;
+                                                    "DOC_TIPDOC"+GetWhere("=",oReimp:cTipDoc)+" AND "+;
+                                                    "DOC_FCHIMP"+GetWhere("<>",     CTOD("")))
+
+  @ 1,1 SAY "Tipo de Documento"
+
+  @ 1,1 COMBOBOX oReimp:oTipDoc VAR oReimp:cTipDoc ITEMS {"FAV","CRE","DEB","FAS","CRS"} ON CHANGE oReimp:CamDoc();
+ 
+  @ 1,1 SAY "Numero Desde"
+
+  @ 1,1 GET oReimp:oNumDes VAR oReimp:cNumDes;
+         VALID Cero(oReimp:cNumDes,NIL,.T.);
+         SIZE 48,10
+
+  @ 1,1 SAY "Numero Hasta"
+
+  @ 1,1 GET oReimp:oNumHas VAR oReimp:cNumHas;
+         VALID Cero(oReimp:cNumHas,NIL,.T.);
+         SIZE 48,10;
+         WHEN .F.
+
+  @ 1,1 METER oReimp:oMeter VAR oReimp:nRecord
+
+  @ 1,1 SBUTTON oBtn ;
+         SIZE 42, 23 FONT oFont;
+         FILE "BITMAPS\RUN.BMP" ;
+         LEFT PROMPT "Ejecutar";
+         NOBORDER;
+         COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+         ACTION (oReimp:Reimpres())
+
+  @ 1,1 SBUTTON oBtn ;
+         SIZE 42, 23 FONT oFont;
+         FILE "BITMAPS\XSALIR.BMP" ;
+         LEFT PROMPT "Cerrar";
+         NOBORDER;
+         COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+         ACTION (oReimp:Close())
+
+  oReimp:Activate(NIL)
+
+RETURN NIL
+
+/*
+// Cambio de Documento
+*/
+FUNCTION CAMDOC()
+
+     oReimp:oNumHas:VarPut(SqlGetMax("DPDOCCLI","DOC_NUMERO","DOC_CODSUC"+GetWhere("=", oDp:cSucursal)+" AND "+;
+                                                             "DOC_TIPTRA"+GetWhere("=",           "D")+" AND "+;
+                                                             "DOC_TIPDOC"+GetWhere("=",oReimp:cTipDoc)+" AND "+;
+                                                             "DOC_FCHIMP"+GetWhere("<>",     CTOD(""))),.T.)
+
+RETURN .T.
+
+/*
+// Impresion por Lotes
+*/
+FUNCTION REIMPRES()
+   LOCAL cWhere:=""
+   LOCAL oDocCli
+
+   IF Empty(oReimp:cNumDes)
+    MensajeErr("El campo numero desde no puede estar vacio")
+    RETURN .F.
+   ENDIF
+
+   IF ((VAL(oReimp:cNumHas)-VAL(oReimp:cNumDes))>20)
+    MsgInfo("No es posible activar para reimpresion mas de veinte documentos", "Numero Desde Invalido")
+    RETURN .F.
+   ENDIF
+
+   oDocCli:=OpenTable("SELECT DOC_CODSUC,DOC_TIPTRA,DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO "+;
+                      "FROM DPDOCCLI "+;
+                      "WHERE DOC_CODSUC"+GetWhere("=" ,  oDp:cSucursal)+" AND "+;
+                            "DOC_TIPTRA"+GetWhere("=" ,            "D")+" AND "+;
+                            "DOC_TIPDOC"+GetWhere("=" , oReimp:cTipDoc)+" AND "+;
+                            "DOC_NUMERO"+GetWhere(">=", oReimp:cNumDes)+" AND "+;
+                            "DOC_NUMERO"+GetWhere("<=", oReimp:cNumHas)+" "+;
+                      "ORDER BY DOC_NUMERO",.T.)
+
+   oReimp:oMeter:SetTotal(oDocCli:RecCount())
+   WHILE !oDocCli:Eof()
+    cWhere:="DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" AND "+;
+            "DOC_TIPTRA"+GetWhere("=",oDocCli:DOC_TIPTRA)+" AND "+;
+            "DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+" AND "+;
+            "DOC_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)+" AND "+;
+            "DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO)
+
+    // Marca la Factura Como No Impresa
+    SqlUpdate("DPDOCCLI","DOC_FCHIMP",CTOD(""),cWhere)
+    SqlUpdate("DPDOCCLI","DOC_IMPRES",0,cWhere)
+
+    // Desasigna la Serie Fiscal
+    SqlUpdate("DPDOCCLI","DOC_MODFIS","",cWhere)
+
+    // Desasigna la Letra de la Serie Fiscal
+    SqlUpdate("DPDOCCLI","DOC_SERFIS","",cWhere)
+
+    // Desasigna el Numero de Paginas
+    SqlUpdate("DPDOCCLI","DOC_NUMPAG",0,cWhere)
+
+    // Desasigna el Numero Fiscal
+    SqlUpdate("DPDOCCLI","DOC_NUMFIS","",cWhere)
+
+    oReimp:oMeter:Set(oDocCli:RecNo())
+
+    oDocCli:DbSkip()
+   ENDDO
+   oDocCli:End()
+
+   MsgInfo("Documentos reactivados para impresion")
+   oReimp:Close()
+
+RETURN .T.
+// EOF

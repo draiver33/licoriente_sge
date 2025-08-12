@@ -1,0 +1,741 @@
+// "NAME": "dptipdoccli"
+// "DESCRIPTION": "Incluir/Modificar DPTIPDOCCLI"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["DPTIPDOCCLI"]
+// "DATA": ["DPTIPDOCCLI"]
+// "VERSION": "2023.06.23"
+
+#INCLUDE "DPXBASE.CH"
+#INCLUDE "TSBUTTON.CH"
+#INCLUDE "IMAGE.CH"
+
+FUNCTION DPTIPDOCCLI(nOption,cCodigo)
+  LOCAL oBtn,oTable,oData,oGet,oFont,oFontB,oFontG,nAt
+  LOCAL aTipDoc:={},aExi:={},aItems1:={"Débito","Crédito","Neutro"},aSeries:=ASQL("SELECT SFI_MODELO FROM DPSERIEFISCAL WHERE SFI_ACTIVO=1")
+  LOCAL cSql,cFile,cExcluye,cNumero:=REPLI("0",10),cSerie:=" ",cNumFis:=SPACE(10),cDocDes:=SPACE(3),cTitle:=""
+  LOCAL aDocs:=ASQL("SELECT TDC_TIPO,TDC_DESCRI FROM DPTIPDOCCLI WHERE TDC_PRODUC=1 ORDER BY TDC_TIPO")
+
+  DEFAULT cCodigo:="1234",nOption:=1
+
+  DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+  DEFINE FONT oFontB NAME oDp:cFont SIZE 0,oDp:nFont BOLD ITALIC
+  DEFINE FONT oFontG NAME oDp:cFont SIZE 0,oDp:nFontG
+
+    AADD(aDocs,{cDocDes,"Ninguno"})
+
+    AEVAL(aDocs, {|a,n|AADD(aTipDoc,ALLTRIM(a[1])),aDocs[n]:=a[2]+a[1]})
+
+    //nAt:=MAX(ASCAN(aTipDoc,cTipDoc),1)
+
+    AADD(aSeries,{"Ninguno"})
+    AEVAL(aSeries,{|a,n|aSeries[n]:=a[1]})
+
+    cExcluye:=""
+    aItems1 :=GETOPTIONS("DPTIPDOCCLI","TDC_CXC")
+    cCodigo :=ALLTRIM(cCodigo)
+    
+/*
+    IF nOption<>1
+      oData  :=DATASET("SUC_V"+oDp:cSucursal,"ALL")
+      cNumero:=oData:Get(cCodigo+"Numero",cNumero)
+      cSerie :=oData:Get(cCodigo+"Serie" ,cSerie )
+      cNumFis:=oData:Get(cCodigo+"NumFis",cNumFis)
+      oData:End(.F.)
+    ENDIF
+*/
+
+    cNumero:=IIF(Empty(cNumero),STRZERO(0,10),cNumero)
+    cSerie :=IIF(Empty(cSerie )," "          ,cSerie )
+    cNumFis:=IIF(Empty(cNumFis),STRZERO(0,10),cNumFis)
+
+    IF nOption=1
+      cSql  :=[SELECT * FROM DPTIPDOCCLI WHERE TDC_TIPO]+GetWhere("=",cCodigo)
+      cTitle:=" Incluir {oDp:DPTIPDOCCLI}"
+    ELSE
+      cSql  :=[SELECT * FROM DPTIPDOCCLI WHERE TDC_TIPO]+GetWhere("=",cCodigo)
+      cTitle:=IIF(nOption=2,"Consultar","Modificar")+" Documentos de Cliente                   "
+      cTitle:=IIF(nOption=2,"Consultar","Modificar")+" {oDp:DPTIPDOCCLI}"
+    ENDIF
+
+    oTable:=OpenTable(cSql,"WHERE"$cSql)
+
+    IF nOption=1 .AND. oTable:RecCount()=0  // Genera Cursor Vacio
+      oTable:End()
+      cSql     :=[SELECT * FROM DPTIPDOCCLI]
+      oTable   :=OpenTable(cSql,.F.)  // nOption!=1)
+    ENDIF
+
+    oTable:cPrimary:="TDC_TIPO"  //Clave de Validacion de Registro
+
+    oTIPDOCCLI:=DPEDIT():New(cTitle,"DPTIPDOCCLI2.edt","oTIPDOCCLI",.F.)
+
+    oTIPDOCCLI:nOption:=nOption
+    oTIPDOCCLI:SetTable(oTable,.F.)  // Asocia la tabla <cTabla> con el formulario oTIPDOCCLI
+    oTIPDOCCLI:SetScript()           // Asigna Funciones DpXbase como Metodos de oTIPDOCCLI
+    oTIPDOCCLI:SetDefault()          // Asume valores Estandar por Defecto, CANCEL,PRESAVE,POSTSAVE,ORDERBY
+    oTIPDOCCLI:nClrPane:=oDp:RgbPaneVta
+    oTIPDOCCLI:aCxC    :={1,-1,0}
+    oTIPDOCCLI:cNumero :=cNumero
+    oTIPDOCCLI:cSerie  :=cSerie
+    oTIPDOCCLI:cNumFis :=cNumFis
+    oTIPDOCCLI:cInvAct :=IIF(oTIPDOCCLI:TDC_INVACT=1,"Suma","Resta")
+    oTIPDOCCLI:aSeries :=ACLONE(aSeries)
+    oTIPDOCCLI:cTipDoc :=oTIPDOCCLI:TDC_TIPO
+
+    cDocDes:=IF(nOption=1,cDocDes,oTIPDOCCLI:TDC_DOCDES)
+
+    IF nOption=1 .OR. Empty(oTIPDOCCLI:TDC_DOCDES)
+      nAt:=LEN(aTipDoc)
+    ELSE
+      nAt:=MAX(ASCAN(aTipDoc,cDocDes),1)
+    ENDIF
+
+    oTIPDOCCLI:cNumero :=IF(oTIPDOCCLI:TDC_TIPO="RTI" , LEFT(oTIPDOCCLI:cNumero,8),oTIPDOCCLI:cNumero)
+    oTIPDOCCLI:cNomDoc :=aDocs[nAt]
+    oTIPDOCCLI:aTipDoc :=ACLONE(aTipDoc)
+
+    IF oTIPDOCCLI:nOption=1  
+      //Incluir en caso de ser Incremental
+      oTIPDOCCLI:TDC_SERIEF:="Libre"
+      oTIPDOCCLI:cNumero:=REPLI("0",10)
+      oTIPDOCCLI:cNumFis:=REPLI("0",10)
+      oTIPDOCCLI:TDC_ACTIVO:=.T.
+    ELSE
+      //Busca los Valores por Sucursal
+      oData:=DATASET("SUC_V"+oDp:cSucursal,"ALL")
+      oTIPDOCCLI:cNumero   :=oData:Get(oTIPDOCCLI:cTipDoc+"Numero",STRZERO(0,10))
+      oTIPDOCCLI:TDC_SERIEF:=oData:Get(oTIPDOCCLI:cTipDoc+"Serie","Libre")
+      oTIPDOCCLI:cNumFis   :=oData:Get(oTIPDOCCLI:cTipDoc+"NumFis",STRZERO(0,10))
+      oData:End(.F.)
+    ENDIF
+
+    aExi:=oTIPDOCCLI:GETVALEXI()
+
+    oTIPDOCCLI:CreateWindow(NIL,NIL,NIL,600,650)  //Presenta la Ventana
+
+    oTIPDOCCLI:ViewTable("DPCTA","CTA_DESCRI","CTA_CODIGO","TDC_CODCTA")
+
+//Grupo Tipo de Documento
+    @ 00.1,00.5 GROUP oTIPDOCCLI:oGroup TO 02.3,45.0 PROMPT " Tipo de Documento " FONT oFontB
+
+//Tipo                                    
+    @ 01.5,01.0 GET oTIPDOCCLI:oTDC_TIPO VAR oTIPDOCCLI:TDC_TIPO;
+      VALID oTIPDOCCLI:ValUnique(oTIPDOCCLI:TDC_TIPO) .AND. !VACIO(oTIPDOCCLI:TDC_TIPO,NIL);
+      WHEN (AccessField("DPTIPDOCCLI","TDC_TIPO",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFontG SIZE 20,11 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_TIPO:nTop-08,oTIPDOCCLI:oTDC_TIPO:nLeft;
+      SAY "Tipo" PIXEL;
+      FONT oFont SIZE 18,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_TIPO:cMsg    :="Tipo"
+      oTIPDOCCLI:oTDC_TIPO:cToolTip:="Tipo"
+
+//Descripcion                             
+    @ 01.5,04.0 GET oTIPDOCCLI:oTDC_DESCRI VAR oTIPDOCCLI:TDC_DESCRI;
+      VALID !VACIO(oTIPDOCCLI:TDC_DESCRI,NIL);
+      WHEN (AccessField("DPTIPDOCCLI","TDC_DESCRI",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFontG SIZE 150,11 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_DESCRI:nTop-08,oTIPDOCCLI:oTDC_DESCRI:nLeft;
+      SAY "Descripción" PIXEL;
+      FONT oFont SIZE 130,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_DESCRI:cMsg    :="Descripción"
+      oTIPDOCCLI:oTDC_DESCRI:cToolTip:="Descripción"
+
+//Campo Activo                     
+    @ 01.5,26.5 CHECKBOX oTIPDOCCLI:oTDC_ACTIVO VAR oTIPDOCCLI:TDC_ACTIVO;
+      PROMPT ANSITOOEM("Activo");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_ACTIVO",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 55,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_ACTIVO:cMsg    :="Activo"
+      oTIPDOCCLI:oTDC_ACTIVO:cToolTip:="Activo"
+
+//Grupo Impuestos
+    @ 02.5,00.5 GROUP oTIPDOCCLI:oGroup TO 07.0,15.0 PROMPT " Impuestos " FONT oFontB
+
+//Calcula I.V.A.                     
+    @ 03.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_IVA VAR oTIPDOCCLI:TDC_IVA;
+      PROMPT ANSITOOEM("Calcula I.V.A.");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_IVA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_IVA:cMsg    :="Calcula I.V.A."
+      oTIPDOCCLI:oTDC_IVA:cToolTip:="Calcula I.V.A."
+
+//Libro de Venta                     
+    @ 04.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_LIBVTA VAR oTIPDOCCLI:TDC_LIBVTA;
+      PROMPT ANSITOOEM("Libro de Venta");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_LIBVTA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_LIBVTA:cMsg    :="Libro de Venta"
+      oTIPDOCCLI:oTDC_LIBVTA:cToolTip:="Libro de Venta"
+
+//Retenciones de IVA                    
+    @ 05.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_RETIVA VAR oTIPDOCCLI:TDC_RETIVA;
+      PROMPT ANSITOOEM("Retenciones de IVA");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_RETIVA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_RETIVA:cMsg    :="Retenciones de IVA"
+      oTIPDOCCLI:oTDC_RETIVA:cToolTip:="Retenciones de IVA"
+
+//Retenciones de ISLR                     
+    @ 06.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_RETISR VAR oTIPDOCCLI:TDC_RETISR;
+      PROMPT ANSITOOEM("Retenciones de ISLR");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_RETISR",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_RETISR:cMsg    :="Retenciones de ISLR"
+      oTIPDOCCLI:oTDC_RETISR:cToolTip:="Retenciones de ISLR"
+
+//Grupo Inventario
+    @ 2.5,15.5 GROUP oTIPDOCCLI:oGroup TO 07.0,30.0 PROMPT " Inventario " FONT oFontB
+
+//Inventario Físico                       
+    @ 03.5,16.5 CHECKBOX oTIPDOCCLI:oTDC_INVFIS VAR oTIPDOCCLI:TDC_INVFIS;
+      PROMPT ANSITOOEM("Físico");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_INVFIS",oTIPDOCCLI:nOption ) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC);
+      FONT oFont SIZE 60,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta;
+      ON CHANGE oTIPDOCCLI:GETVALEXI(oTIPDOCCLI:oTDC_EXIVAL)
+
+      oTIPDOCCLI:oTDC_INVFIS:cMsg    :="Inventario Físico"
+      oTIPDOCCLI:oTDC_INVFIS:cToolTip:="Inventario Físico"     
+      
+//Inventario Lógico                       
+    @ 04.5,16.5 CHECKBOX oTIPDOCCLI:oTDC_INVLOG VAR oTIPDOCCLI:TDC_INVLOG;
+      PROMPT ANSITOOEM("Lógico");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_INVLOG",oTIPDOCCLI:nOption ) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC);
+      FONT oFont SIZE 60,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta;
+      ON CHANGE oTIPDOCCLI:GETVALEXI(oTIPDOCCLI:oTDC_EXIVAL)
+
+      oTIPDOCCLI:oTDC_INVLOG:cMsg    :="Inventario Lógico"
+      oTIPDOCCLI:oTDC_INVLOG:cToolTip:="Inventario Lógico"  
+      
+//Inventario Contable                       
+    @ 05.5,16.5 CHECKBOX oTIPDOCCLI:oTDC_INVCON VAR oTIPDOCCLI:TDC_INVCON;
+      PROMPT ANSITOOEM("Contable");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_INVCON",oTIPDOCCLI:nOption ) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC);
+      FONT oFont SIZE 60,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta;
+      ON CHANGE oTIPDOCCLI:GETVALEXI(oTIPDOCCLI:oTDC_EXIVAL)
+
+      oTIPDOCCLI:oTDC_INVCON:cMsg    :="Inventario Contable"
+      oTIPDOCCLI:oTDC_INVCON:cToolTip:="Inventario Contable"  
+
+//Multi-Almacen                           
+    @ 06.5,16.5 CHECKBOX oTIPDOCCLI:oTDC_ALMACE VAR oTIPDOCCLI:TDC_ALMACE;
+      PROMPT ANSITOOEM("Almacén");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_ALMACE",oTIPDOCCLI:nOption).AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC .AND. (oTIPDOCCLI:TDC_INVFIS .OR. oTIPDOCCLI:TDC_INVLOG .OR. oTIPDOCCLI:TDC_INVCON));
+      FONT oFont SIZE 60,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_ALMACE:cMsg    :="Multi-Almacén"
+      oTIPDOCCLI:oTDC_ALMACE:cToolTip:="Multi-Almacén"
+
+//Requiere Productos
+    @ 03.5,24.0 CHECKBOX oTIPDOCCLI:oTDC_PRODUC VAR oTIPDOCCLI:TDC_PRODUC;
+      PROMPT ANSITOOEM("Productos");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_PRODUC",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 65,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_PRODUC:cMsg    :="Requiere Productos"
+      oTIPDOCCLI:oTDC_PRODUC:cToolTip:="Requiere Productos"
+
+//Existencia Suma/Resta
+    @ 04.8,21.0 COMBOBOX oTIPDOCCLI:oEXI VAR oTIPDOCCLI:cInvAct ITEMS {"Suma","Resta"};
+      WHEN (AccessField("DPTIPDOCCLI","TDC_INVACT",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:TDC_PRODUC .AND. oTIPDOCCLI:nOption!=0 .AND.  (oTIPDOCCLI:TDC_INVFIS .OR. oTIPDOCCLI:TDC_INVLOG .OR. oTIPDOCCLI:TDC_INVCON));
+      FONT oFont SIZE 40,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+    @ oTIPDOCCLI:oEXI:nTop-08,oTIPDOCCLI:oEXI:nLeft;
+      SAY "Existencia" PIXEL;
+      FONT oFont SIZE 40,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oEXI:cMsg    :="Existencia"
+      oTIPDOCCLI:oEXI:cToolTip:="Existencia"
+
+//Valida Existencia
+    @ 06.0,21.0 COMBOBOX oTIPDOCCLI:oTDC_EXIVAL VAR oTIPDOCCLI:TDC_EXIVAL ITEMS aExi;
+      WHEN (AccessField("DPTIPDOCCLI","TDC_EXIVAL",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0 .AND. LEN(oTIPDOCCLI:oTDC_EXIVAL:aItems)>1);
+      FONT oFont SIZE 40,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_EXIVAL:cMsg    :="Existencia para Validación de Cantidad Requerida"
+      oTIPDOCCLI:oTDC_EXIVAL:cToolTip:=oTIPDOCCLI:oTDC_EXIVAL:cMsg
+
+//Grupo CxC
+    @ 2.5,30.5 GROUP oTIPDOCCLI:oGroup TO 07.0,45.0 PROMPT " Cuentas por Cobrar " FONT oFontB
+
+//Moneda Extranjera                       
+    @ 03.5,31.5 CHECKBOX oTIPDOCCLI:oTDC_MONEDA VAR oTIPDOCCLI:TDC_MONEDA;
+      PROMPT ANSITOOEM("En Divisa");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_MONEDA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 75,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_MONEDA:cMsg    :="Moneda Extranjera"
+      oTIPDOCCLI:oTDC_MONEDA:cToolTip:="Moneda Extranjera"
+
+//Revalorizable                           
+    @ 04.5,31.5 CHECKBOX oTIPDOCCLI:oTDC_REVALO VAR oTIPDOCCLI:TDC_REVALO;
+      PROMPT ANSITOOEM("Revalorizable");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_REVALO",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 75,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_REVALO:cMsg    :="Revalorizable"
+      oTIPDOCCLI:oTDC_REVALO:cToolTip:="Revalorizable"
+
+//Acepta Pagos                            
+    @ 05.5,31.5 CHECKBOX oTIPDOCCLI:oTDC_PAGOS VAR oTIPDOCCLI:TDC_PAGOS;
+      PROMPT ANSITOOEM("Acepta Pagos");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_PAGOS",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 75,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_PAGOS:cMsg    :="Acepta Pagos"
+      oTIPDOCCLI:oTDC_PAGOS:cToolTip:="Acepta Pagos"
+
+//Cuentas por Cobrar
+    @ 06.0,30.0 COMBOBOX oTIPDOCCLI:oCXC VAR oTIPDOCCLI:TDC_CXC ITEMS aItems1;
+      WHEN (AccessField("DPTIPDOCCLI","TDC_CXC",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 40,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      ComboIni(oTIPDOCCLI:oCXC)
+
+    @ oTIPDOCCLI:oCXC:nTop+2,oTIPDOCCLI:oCXC:nLeft-18;
+      SAY "CxC:" PIXEL;
+      FONT oFont SIZE 12,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oCXC:cMsg    :="Tipo de Cuenta"
+      oTIPDOCCLI:oCXC:cToolTip:="Tipo de Cuenta"
+
+//Grupo Contabilidad
+    @ 07.3,00.5 GROUP oTIPDOCCLI:oGroup TO 09.5,45.0 PROMPT " Relación Contable " FONT oFontB
+
+//Asientos Contables                      
+    @ 08.3,15.0 CHECKBOX oTIPDOCCLI:oTDC_CONTAB VAR oTIPDOCCLI:TDC_CONTAB;
+      PROMPT ANSITOOEM("Asientos Contables");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_CONTAB",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_CONTAB:cMsg    :="Asientos Contables"
+      oTIPDOCCLI:oTDC_CONTAB:cToolTip:="Asientos Contables"
+
+//Asientos Contables Automáticos                     
+    @ 08.3,25.0 CHECKBOX oTIPDOCCLI:oTDC_CONAUT VAR oTIPDOCCLI:TDC_CONAUT;
+      PROMPT ANSITOOEM("Automático");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_CONAUT",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_CONTAB);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_CONAUT:cMsg    :="Asientos Automáticos"
+      oTIPDOCCLI:oTDC_CONAUT:cToolTip:="Asientos Automáticos"
+
+//Cuenta Contable                         
+    @ 09.3,01.0 BMPGET oTIPDOCCLI:oTDC_CODCTA VAR oTIPDOCCLI:TDC_CODCTA;
+      NAME "bitmaps\find.bmp";
+      ACTION (oDpLbx:=DpLbx("DPCTA"),oDpLbx:GetValue("CTA_CODIGO",oTIPDOCCLI:oTDC_CODCTA)); 
+      VALID oTIPDOCCLI:oDPCTA:SeekTable("CTA_CODIGO",oTIPDOCCLI:oTDC_CODCTA,NIL,oTIPDOCCLI:oCTA_DESCRI);
+      WHEN (AccessField("DPTIPDOCCLI","TDC_CODCTA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_CONTAB);
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_CODCTA:nTop-10,oTIPDOCCLI:oTDC_CODCTA:nLeft;
+      SAY GETFROMVAR("{oDp:xDPCTA}")+" del Documento" PIXEL;
+      FONT oFont SIZE 90,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+    @ oTIPDOCCLI:oTDC_CODCTA:nTop,oTIPDOCCLI:oTDC_CODCTA:nRight+5;
+      SAY oTIPDOCCLI:oCTA_DESCRI PROMPT oTIPDOCCLI:oDPCTA:CTA_DESCRI PIXEL;
+      FONT oFont SIZE 210,11 COLOR oDp:RbgTextDes,oDp:RgbBackDes BORDER 
+
+      oTIPDOCCLI:oTDC_CODCTA:cMsg    :="Cuenta Contable"
+      oTIPDOCCLI:oTDC_CODCTA:cToolTip:="Cuenta Contable"
+
+//Grupo Fiscal
+    @ 09.8,00.5 GROUP oTIPDOCCLI:oGroup TO 16.5,15.0 PROMPT " Sucursal ["+oDp:cSucursal+"] " FONT oFontB
+
+//Editar Numero de Documento
+    @ 11.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_NUMEDT VAR oTIPDOCCLI:TDC_NUMEDT;
+      PROMPT ANSITOOEM("Nro de Documento Editable");
+      WHEN (AccessField("TIPDOCCLI","TDC_NUMEDT",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_NUMEDT:cMsg    :="Editar Número de Documento"
+      oTIPDOCCLI:oTDC_NUMEDT:cToolTip:="Editar Número de Documento"
+
+//Numero del Documento
+    @ 12.5,07.5 GET oTIPDOCCLI:oNumero VAR oTIPDOCCLI:cNumero;  
+      PICTURE IF(oTIPDOCCLI:TDC_TIPO="RTI","99999999","X999999999");
+      VALID CERO(oTIPDOCCLI:cNumero);
+      WHEN (oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 42,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oNumero:nTop,oTIPDOCCLI:oNumero:nLeft-50;
+      SAY "Nro Documento:" PIXEL;
+      FONT oFont SIZE 50,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oNumero:cMsg    :="Número del Documento"
+      oTIPDOCCLI:oNumero:cToolTip:="Número del Documento"
+
+//Transacción Libro de ventas
+    @ 13.5,07.5 GET oTIPDOCCLI:oTDC_LIBTRA VAR oTIPDOCCLI:TDC_LIBTRA;
+      WHEN (oTIPDOCCLI:TDC_LIBVTA .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 20,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_LIBTRA:nTop,oTIPDOCCLI:oTDC_LIBTRA:nLeft-50;
+      SAY "Transacción:" PIXEL;
+      FONT oFont SIZE 50,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_LIBTRA:cMsg    :="Transacción Indicada en el Libro de Ventas"
+      oTIPDOCCLI:oTDC_LIBTRA:cToolTip:="Transacción Indicada en el Libro de Ventas"
+
+//Modelo de Serie Fiscal
+    @ 13.5,04.0 COMBOBOX oTIPDOCCLI:oTDC_SERIEF VAR oTIPDOCCLI:TDC_SERIEF ITEMS aSeries;
+      WHEN oTIPDOCCLI:TDC_LIBVTA .AND. (AccessField("DPTIPDOCCLI","TDC_SERIEF",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 70,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      ComboIni(oTIPDOCCLI:oTDC_SERIEF)
+
+    @ oTIPDOCCLI:oTDC_SERIEF:nTop+2,oTIPDOCCLI:oTDC_SERIEF:nLeft-20;
+      SAY "Serie:" PIXEL;
+      FONT oFont SIZE 20,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_SERIEF:="Serie Fiscal"
+      oTIPDOCCLI:oTDC_SERIEF:="Serie Fiscal"
+
+//Numero Fiscal      
+    @ 15.8,07.5 GET oTIPDOCCLI:oNumFis VAR oTIPDOCCLI:cNumFis;
+      PICTURE "9999999999";
+      VALID CERO(oTIPDOCCLI:cNumFis);
+      WHEN (oTIPDOCCLI:TDC_LIBVTA .AND. (oTIPDOCCLI:nOption=1 .OR. oTIPDOCCLI:nOption=3));
+      FONT oFont SIZE 42,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oNumFis:nTop,oTIPDOCCLI:oNumFis:nLeft-50;
+      SAY "Nro Control:" PIXEL;
+      FONT oFont SIZE 50,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oNumFis:cMsg    :="Número de Control Fiscal"
+      oTIPDOCCLI:oNumFis:cToolTip:="Número de Control Fiscal"
+
+//Cantidad de Items  //SPINNER   
+    @ 16.8,07.5 GET oTIPDOCCLI:oTDC_NITEMS VAR oTIPDOCCLI:TDC_NITEMS;
+      PICTURE "9999";
+      WHEN (oTIPDOCCLI:TDC_LIBVTA .AND. oTIPDOCCLI:TDC_PRODUC .AND. AccessField("DPTIPDOCCLI","TDC_NITEMS",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 20,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_NITEMS:nTop,oTIPDOCCLI:oTDC_NITEMS:nLeft-50;
+      SAY "Items Max.:" PIXEL;
+      FONT oFont SIZE 50,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_NITEMS:cMsg    :="Cantidas de Items"
+      oTIPDOCCLI:oTDC_NITEMS:cToolTip:="Cantidas de Items"
+
+//Grupo Exportacion
+    @ 16.8,00.5 GROUP oTIPDOCCLI:oGroup TO 19.8,30.0 PROMPT " Parametros de Exportacion " FONT oFontB
+
+//Documento Destino
+    @ 18.0,01.3 COMBOBOX oTIPDOCCLI:oTDC_DOCDES VAR oTIPDOCCLI:cNomDoc ITEMS aDocs;
+      WHEN (AccessField("DPTIPDOCCLI","TDC_DOCDES",oTIPDOCCLI:nOption ) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC);
+      FONT oFont SIZE 125,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+    @ oTIPDOCCLI:oTDC_DOCDES:nTop-08,oTIPDOCCLI:oTDC_DOCDES:nLeft;
+      SAY "Documento Destino" PIXEL;
+      FONT oFont SIZE 80,08 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      //oTIPDOCCLI:oTDC_DOCDES:="Asignar Documento Destino"
+      //oTIPDOCCLI:oTDC_DOCDES:="Asignar Documento Destino"
+
+//Genera Documento Periodico
+    @ 20.5,01.5 CHECKBOX oTIPDOCCLI:oTDC_DOCPRG VAR oTIPDOCCLI:TDC_DOCPRG;
+      PROMPT ANSITOOEM("Genera "+oDp:DPCLIENTEPROG);
+      WHEN (AccessField("DPTIPDOCCLI","TDC_DOCPRG",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0 );
+      FONT oFont SIZE 125,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_DOCPRG:cMsg    :="Genera "+oDp:DPCLIENTEPROG
+      oTIPDOCCLI:oTDC_DOCPRG:cToolTip:="Genera "+oDp:DPCLIENTEPROG
+
+//Genera Centro de Costo
+    @ 20.5,18.0 CHECKBOX oTIPDOCCLI:oTDC_CENCOS  VAR oTIPDOCCLI:TDC_CENCOS;
+      PROMPT ANSITOOEM("Genera Centro de Costo?");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_CENCOS",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 105,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_CENCOS:cMsg    :="Requiere Centro de Costo"
+      oTIPDOCCLI:oTDC_CENCOS:cToolTip:="Requiere Centro de Costo"
+
+//Imagen en Bmp                           
+    @ 20.5,26.5 BMPGET oTIPDOCCLI:oTDC_FILBMP VAR oTIPDOCCLI:TDC_FILBMP ;
+      NAME "bitmaps\find.bmp"; 
+      ACTION (cFile:=cGetFile32("Bmp File (*.bmp) |*.bmp|Archivos BitMaps (*.bmp) |*.bmp","Seleccionar Archivo BITMAP (BMP)",1,cFilePath(oTIPDOCCLI:TDC_FILBMP),.f.,.t.),;
+      cFile:=STRTRAN(cFile,"\","/"),oTIPDOCCLI:TDC_FILBMP:=IIF(!EMPTY(cFile),cFile,oTIPDOCCLI:TDC_FILBMP),oTIPDOCCLI:oTDC_FILBMP:Refresh(),oTIPDOCCLI:oImage1:LoadBmp(cFile));
+      WHEN (AccessField("DPTIPDOCCLI","TDC_FILBMP",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 100,10 COLOR oDp:RgbTextGet,oDp:RgbBackGet
+
+    @ oTIPDOCCLI:oTDC_FILBMP:nTop-10,oTIPDOCCLI:oTDC_FILBMP:nLeft+10;
+      SAY "Imagen en Bmp" PIXEL;
+      FONT oFont SIZE 50,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+    @ oTIPDOCCLI:oTDC_FILBMP:nTop-20,oTIPDOCCLI:oTDC_FILBMP:nLeft+80;
+      BITMAP oTIPDOCCLI:oImage1 FILENAME oTIPDOCCLI:TDC_FILBMP PIXEL;
+      SIZE 20,20
+
+      oTIPDOCCLI:oTDC_FILBMP:cMsg    :="Imagen en Bmp"
+      oTIPDOCCLI:oTDC_FILBMP:cToolTip:="Imagen en Bmp"
+
+//Grupo Mas Parametros
+//Acceso desde Documentos
+    @ 10.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_DOCEDI VAR oTIPDOCCLI:TDC_DOCEDI;
+      PROMPT ANSITOOEM("Acceso desde Documentos");
+      WHEN (oTIPDOCCLI:oCXC:nAt<>3 .AND. AccessField("TIPDOCCLI","TDC_DOCEDI",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+                
+      oTIPDOCCLI:oTDC_DOCEDI:cMsg    :="Acceso desde Documentos"
+      oTIPDOCCLI:oTDC_DOCEDI:cToolTip:="Acceso desde Documentos"
+
+//Requiere Items de Cuenta
+    @ 10.5,31.0 CHECKBOX oTIPDOCCLI:oTDC_LITEM VAR oTIPDOCCLI:TDC_LITEM;
+      PROMPT ANSITOOEM("Requiere Items de Cuenta");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_LITEM",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta              
+
+     oTIPDOCCLI:oTDC_LITEM:cMsg    :="Requiere Items de Cuenta"
+     oTIPDOCCLI:oTDC_LITEM:cToolTip:="Requiere Items de Cuenta"
+
+//Menú Otros Definibles
+    @ 11.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_MNUOTR VAR oTIPDOCCLI:TDC_MNUOTR;
+      PROMPT ANSITOOEM("Menú Otros Definibles");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_MNUOTR",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+              
+      oTIPDOCCLI:oTDC_MNUOTR:cMsg    :="Menú Otros Definibles"
+      oTIPDOCCLI:oTDC_MNUOTR:cToolTip:="Menú Otros Definibles"
+
+//Auto Impresión
+    @ 11.5,31.0 CHECKBOX oTIPDOCCLI:oTDC_AUTIMP VAR oTIPDOCCLI:TDC_AUTIMP;
+      PROMPT ANSITOOEM("Auto Impresión");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_AUTIMP",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta              
+
+     oTIPDOCCLI:oTDC_AUTIMP:cMsg    :="AutoImpresión"
+     oTIPDOCCLI:oTDC_AUTIMP:cToolTip:="AutoImpresión"
+
+//Impresión en Formato Plano                      
+    @ 12.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_FORTXT VAR oTIPDOCCLI:TDC_FORTXT;
+      PROMPT ANSITOOEM("Impresión en Formato Plano");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_FORTXT",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+              
+      oTIPDOCCLI:oTDC_FORTXT:cMsg    :="Impresión en Formato Plano"
+      oTIPDOCCLI:oTDC_FORTXT:cToolTip:="Impresión en Formato Plano"
+
+//Comisiones de Venta
+    @ 13.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_COMISI VAR oTIPDOCCLI:TDC_COMISI;
+      PROMPT ANSITOOEM("Afecta Comisiones de Venta");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_COMISI",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+              
+      oTIPDOCCLI:oTDC_COMISI:cMsg    :="Afecta Comisiones de Venta"
+      oTIPDOCCLI:oTDC_COMISI:cToolTip:="Afecta Comisiones de Venta"
+
+//Otras Retenciones
+    @ 13.5,31.0 CHECKBOX oTIPDOCCLI:oTDC_RETMUN VAR oTIPDOCCLI:TDC_RETMUN;
+      PROMPT ANSITOOEM("Otras Retenciones");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_RETMUN",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+              
+      oTIPDOCCLI:oTDC_RETMUN:cMsg    :="Retenciones Municipales"
+      oTIPDOCCLI:oTDC_RETMUN:cToolTip:="Retenciones Municipales"
+
+//Requiere Digitalización
+    @ 14.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_REQDIG VAR oTIPDOCCLI:TDC_REQDIG;
+      PROMPT ANSITOOEM("Requiere Digitalización");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_REQDIG",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_REQDIG:cMsg    :="Requiere Digitalización"
+      oTIPDOCCLI:oTDC_REQDIG:cToolTip:="Requiere Digitalización"
+
+//Requiere Scanear Documento al Finalizar
+    @ 14.5,31.0 CHECKBOX oTIPDOCCLI:oTDC_REQSCA VAR oTIPDOCCLI:TDC_REQSCA;
+      PROMPT ANSITOOEM("Requiere Scanner al Finalizar");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_REQSCA",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 115,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+               
+      oTIPDOCCLI:oTDC_REQSCA:cMsg    :="Requiere Scanner al Finalizar"
+      oTIPDOCCLI:oTDC_REQSCA:cToolTip:="Requiere Scanner al Finalizar"
+
+//Valida Fechas Restringidas
+    @ 15.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_VALFCH VAR oTIPDOCCLI:TDC_VALFCH;
+      PROMPT ANSITOOEM("Valida Fechas Restringidas");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_VALFCH",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_VALFCH:cMsg    :="Valida Fechas Restringidas"
+      oTIPDOCCLI:oTDC_VALFCH:cToolTip:="Valida Fechas Restringidas"
+
+  //Productos en Moneda Extranjera                       
+    @ 16.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_INVMON VAR oTIPDOCCLI:TDC_INVMON;
+      PROMPT ANSITOOEM("Productos en Divisas");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_INVMON",oTIPDOCCLI:nOption ) .AND. oTIPDOCCLI:nOption!=0 .AND. oTIPDOCCLI:TDC_PRODUC) .AND.  oTIPDOCCLI:TDC_PRODUC .AND. LEFT(oTIPDOCCLI:TDC_CXC,1)="N";
+      FONT oFont SIZE 110,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+              
+      oTIPDOCCLI:oTDC_INVMON:cMsg    :="Productos en Moneda Extranjera"
+      oTIPDOCCLI:oTDC_INVMON:cToolTip:="Productos en Moneda Extranjera"
+
+//Genera Proyecto
+    @ 17.5,16.0 CHECKBOX oTIPDOCCLI:oTDC_GENPRO VAR oTIPDOCCLI:TDC_GENPRO;
+      PROMPT ANSITOOEM("Genera Proyecto?");
+      WHEN (AccessField("DPTIPDOCCLI","TDC_GENPRO",oTIPDOCCLI:nOption) .AND. oTIPDOCCLI:nOption!=0);
+      FONT oFont SIZE 85,10 COLOR oDp:RgbTextVta,oDp:RgbPaneVta
+
+      oTIPDOCCLI:oTDC_GENPRO:cMsg    :="Requiere Proyecto"
+      oTIPDOCCLI:oTDC_GENPRO:cToolTip:="Requiere Proyecto"
+
+
+//Botones de Grabar y Cerrar
+    IF nOption!=2
+      @ 15.5,40.5 SBUTTON oBtn;
+        LEFT PROMPT "Grabar" FILE "bitmaps\xsave.bmp" BORDER;
+        ACTION (oTIPDOCCLI:Save());
+        FONT oFont SIZE 45,20 COLORS oDp:RgbButtonG,{oDp:RgbButtonA,oDp:RgbButtonB,1}
+
+        oBtn:cToolTip:="Grabar Registro"
+        oBtn:cMsg    :="Grabar Registro"
+
+      @ 15.5,50.5 SBUTTON oBtn ;
+        LEFT PROMPT "Cancelar" FILE "bitmaps\xcancel.bmp" BORDER;
+        ACTION (oTIPDOCCLI:Cancel()) CANCEL ;
+        FONT oFont SIZE 45,20 COLORS oDp:RgbButtonC,{oDp:RgbButtonA,oDp:RgbButtonB,1}
+
+        oBtn:lCancel :=.T.
+        oBtn:cToolTip:="Cancelar Registro"
+        oBtn:cMsg    :="Cancelar Registro"
+    ELSE
+      @ 00.5,44.0 SBUTTON oBtn ;
+        LEFT PROMPT "Salir" FILE "bitmaps\xsalir.bmp" BORDER;
+        ACTION (oTIPDOCCLI:Cancel()) CANCEL ;
+        FONT oFont SIZE 45,20 COLORS oDp:RgbButtonC,{oDp:RgbButtonA,oDp:RgbButtonB,1}
+
+        oBtn:lCancel :=.T.
+        oBtn:cToolTip:="Cerrar Formulario"
+        oBtn:cMsg    :="Cerrar Formulario"
+    ENDIF
+
+    oTIPDOCCLI:Activate(NIL)
+    STORE NIL TO oTable,oGet,oFont,oGetB,oFontG
+
+RETURN oTIPDOCCLI
+
+// Carga de Datos, para Incluir
+FUNCTION LOAD()
+  IF oTIPDOCCLI:nOption=1 // Incluir en caso de ser Incremental
+    //AutoIncremental 
+  ENDIF
+RETURN .T.
+
+// Ejecuta Cancelar
+FUNCTION CANCEL()
+RETURN .T.
+
+// Ejecucion PreGrabar
+FUNCTION PRESAVE()
+  LOCAL lResp:=.T.
+
+    lResp:=oTIPDOCCLI:ValUnique(oTIPDOCCLI:TDC_TIPO  )
+
+    oTIPDOCCLI:TDC_INVACT:=IIF(LEFT(oTIPDOCCLI:cInvAct,1)="S",1,-1)
+    oTIPDOCCLI:TDC_FECHA :=DPFECHA()
+    oTIPDOCCLI:TDC_HORA  :=DPHORA()
+    oTIPDOCCLI:TDC_ALTER :=.T.
+    oTIPDOCCLI:TDC_DOCDES:=IF(oTIPDOCCLI:TDC_PRODUC,oTIPDOCCLI:aTipDoc[oTIPDOCCLI:oTDC_DOCDES:nAt],"")
+
+    IF !(oTIPDOCCLI:nOption!=0 .AND.  (oTIPDOCCLI:TDC_INVFIS .OR. oTIPDOCCLI:TDC_INVLOG .OR. oTIPDOCCLI:TDC_INVCON))
+      oTIPDOCCLI:TDC_ALMACE:=.F.
+    ENDIF
+
+    IF (!oTIPDOCCLI:TDC_INVLOG .AND. !oTIPDOCCLI:TDC_INVFIS .AND. !oTIPDOCCLI:TDC_INVCON)
+      oTIPDOCCLI:TDC_INVACT:=0
+    ENDIF
+
+    IF !oTIPDOCCLI:TDC_LIBVTA
+      oTIPDOCCLI:TDC_SERIEF:=ATAIL( oTIPDOCCLI:aSeries)
+    ENDIF
+
+    IF !lResp
+       MsgAlert("Registro "+CTOO(oTIPDOCCLI:TDC_TIPO),"Ya Existe")
+    ENDIF
+
+    IF EMPTY(oTIPDOCCLI:TDC_TIPO)
+       MensajeErr("Tipo no Puede estar Vacio")
+       RETURN .F.
+    ENDIF
+
+    IF Empty(oTIPDOCCLI:TDC_CODCTA)
+      oTIPDOCCLI:TDC_CODCTA:=oDp:cCtaIndef
+    ENDIF
+RETURN lResp
+
+// Ejecucion despues de Grabar
+FUNCTION POSTSAVE()
+  LOCAL oData,cCodigo:=ALLTRIM(oTIPDOCCLI:TDC_TIPO)
+
+    oData:=DATASET("SUC_V"+oDp:cSucursal,"ALL")
+    oData:Set(cCodigo+"Numero",oTIPDOCCLI:cNumero)
+    oData:Set(cCodigo+"Serie" ,oTIPDOCCLI:TDC_SERIEF)
+    oData:Set(cCodigo+"NumFis",oTIPDOCCLI:cNumFis)
+    oData:Save(.T.)
+    oData:End()
+
+    IF oTIPDOCCLI:nOption=3
+      EJECUTAR("DPTIPDOCCLILOAD")
+      //? "Este Programa ahora es llamado desde DPTIPDOCCLIMNU"
+      //EJECUTAR("CXCFIX" , oTIPDOCCLI:TDC_TIPO )
+
+      // Realiza Cambios en Tablas sin Integridad
+      IF !(oTIPDOCCLI:cTipDoc=oTIPDOCCLI:TDC_TIPO)
+        SQLUPDATE("DPMOVINV"    ,"MOV_TIPDOC",oTIPDOCCLI:TDC_TIPO,"MOV_TIPDOC"+GetWhere("=",oTIPDOCCLI:cTipDoc)+" AND MOV_APLORG='V'")
+        SQLUPDATE("DPMOVINV"    ,"MOV_ASOTIP",oTIPDOCCLI:TDC_TIPO,"MOV_ASOTIP"+GetWhere("=",oTIPDOCCLI:cTipDoc)+" AND MOV_APLORG='V'")
+        SQLUPDATE("DPASIENTOS"  ,"MOC_TIPO"  ,oTIPDOCCLI:TDC_TIPO,"MOC_TIPO"  +GetWhere("=",oTIPDOCCLI:cTipDoc)+" AND MOC_ORIGEN='VTA'")
+        SQLUPDATE("DPDOCCLI"    ,"DOC_TIPAFE",oTIPDOCCLI:TDC_TIPO,"DOC_TIPAFE"+GetWhere("=",oTIPDOCCLI:cTipDoc))
+        SQLUPDATE("DPTAREASAUTM","TAU_TIPDOC",oTIPDOCCLI:TDC_TIPO,"TAU_TIPDOC"+GetWhere("=",oTIPDOCCLI:cTipDoc))
+      ENDIF
+
+      EJECUTAR("DPTIPDOCCLIMNU",oTIPDOCCLI:TDC_TIPO)
+    ENDIF
+
+    IF oTIPDOCCLI:TDC_REQSCA .AND. oDp:nVersion>=5
+      EJECUTAR("DPTABXUSU",oTIPDOCCLI:TDC_TIPO,oTIPDOCCLI:TDC_DESCRI,"DPTIPDOCCLISCANNER","Usuarios con Scanner para el [Tipo de Documento "+oTIPDOCCLI:TDC_TIPO+" ]")
+    ENDIF
+
+    // Ubica; si es una Impresora Fiscal
+    IF oTIPDOCCLI:TDC_LIBVTA
+      //EJECUTAR("DPEQUIPOSPOLBX",oTIPDOCCLI:TDC_TIPO,.F.)
+    ENDIF
+
+    IF (oTIPDOCCLI:TDC_INVFIS .OR. oTIPDOCCLI:TDC_INVCON .OR. oTIPDOCCLI:TDC_INVLOG) .AND. COUNT("DPINVUTILIZ"," LEFT JOIN DPTIPDOCCLIUTILIZ ON UTL_CODIGO=TDU_UTILIZ WHERE TDU_TIPDOC"+GetWhere("=",oTIPDOCCLI:TDC_TIPO))=0
+      //EJECUTAR("DPTIPDOCCLIUTILIZ",oTIPDOCCLI:TDC_TIPO)
+    ENDIF
+
+RETURN .T.
+
+// Genera Tipo de Existencia
+FUNCTION GETVALEXI(oCbx)
+  LOCAL aExi:={}
+
+    IF oTIPDOCCLI:TDC_INVFIS
+      AADD(aExi,"Físico")
+    ENDIF
+
+    IF oTIPDOCCLI:TDC_INVLOG
+      AADD(aExi,"Lógico")
+    ENDIF
+
+    IF oTIPDOCCLI:TDC_INVCON
+      AADD(aExi,"Contable")
+    ENDIF
+
+    IF Empty(aExi)
+      AADD(aExi,"Ninguno")
+    ENDIF
+
+    IF !oCbx=NIL
+      oCbx:SetItems(aExi)
+      COMBOINI(oCbx)
+    ENDIF
+RETURN aExi

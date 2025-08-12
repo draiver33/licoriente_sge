@@ -1,0 +1,8 @@
+TMDICHILD|1|0|0|1001|411|15724527||1|1|Integrantes de la Empresa  C:\DPADMWIN\\FORMS\DPEMPRESAPER.EDT [Modificar]|
+TGROUP|5|45|4|732|51|15724527|0|2|1|Empresas y Bases de Datos  [ 0000 ]|
+TSAY|5|64|12|708|24|8454143|0|3|1||
+TXBROWSE|5|104|0|990|240|15532031|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"MS Sans Serif",0,-16,.T.,700,.F.}
+FONT|{"Times New Roman",0,-12,.F.,0,.F.}

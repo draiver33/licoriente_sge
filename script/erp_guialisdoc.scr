@@ -1,0 +1,556 @@
+// "NAME": "erp_guialisdoc"
+// "DESCRIPTION": "Busqueda de Documentos a Guia de Carga"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["APLVTA","ERP_GUIACARGA"]
+// "DATA": ["DPGUIACARGA"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN(aBrw)
+    LOCAL oDlgM, aDocCli:={}, aDocGuia:={}, cSql, aDataM, aZonas:={}, I, cZona:="", aDatos, aCopy, aTotal, nTotal:=0
+    LOCAL aBZonas:={}, aBEstados:={}, aBMunicip:={}, aBParroq:={}, aBTipDoc:={}, aBClientes:={}
+    LOCAL aEstados:={}, aMunicip:={}, aParroq:={}, cEstados:="", cMunicip:="", cParroq:=""
+    LOCAL aTipDoc:={}, cTipDoc:="", aClientes:={}, cClientes:="", cTdoc:="", cNDoc:=""
+    LOCAL nColMarca:=10   // Columna de Marcado en aDocCli.
+    LOCAL oBrwM, oFontBrw, oFontB, oDlg, oCol, oBtn1, oBtn2
+    LOCAL oZona, oEstados, oMunicip, oParroq, oTipDoc, oClientes, oCuantos
+    LOCAL nTop:=84, nLeft:=0, nWidth:=798, nHeight:=460, nAncho:=90, nTotal:=0, Total:={}
+    LOCAL nLetra:=15724527, nFondo:=5197647
+    LOCAL nZona:=5, nEstados:=6, nMunicip:=7, nParroq:=8, nTipDoc:=9, nClientes:=12, nCuantos:=0
+
+    DEFAULT  cZona :="-Todos", cEstados :="-Todos", cMunicip:="-Todos", cParroq:="-Todas",;
+        cTipDoc:="-Todos", cClientes:="-Todos"
+
+/*
+    cSql:="SELECT DOC_TIPDOC, DOC_NUMERO, DOC_FECHA, DOC_NETO, CLI_PAIS, CLI_ESTADO,"+;
+        "CLI_MUNICI,CLI_PARROQ,TDC_DESCRI,SUM(UND_PESO*MOV_CANTID*MOV_CXUND*1000) "+;
+        "AS TONELADA,DOC_CODIGO,CLI_NOMBRE FROM DPDOCCLI "+;
+        "INNER JOIN DPCLIENTES  ON CLI_CODIGO=DOC_CODIGO "+;
+        "INNER JOIN DPTIPDOCCLI ON TDC_TIPO  =DOC_TIPDOC "+;
+        "INNER JOIN DPMOVINV    ON DOC_CODSUC=MOV_CODSUC AND DOC_TIPDOC=MOV_TIPDOC "+;
+        "AND DOC_NUMERO=MOV_DOCUME INNER JOIN DPUNDMED ON MOV_UNDMED=UND_CODIGO "+;
+        "WHERE "+;
+        "DOC_TIPTRA"+GetWhere("=",'D' )+" AND "+;
+        "DOC_ESTADO"+GetWhere("=",'AC')+" AND "+;
+        "DOC_ACT"+GetWhere("=",'1'    )+" AND "+;
+        "DOC_NUMGTR"+GetWhere("=",''  )+" AND "+;
+        "DOC_FECHA"+GetWhere(">",'2015-12-31')   +" AND "+;
+        "(DOC_TIPDOC"+GetWhere("=",'FAV')+" OR DOC_TIPDOC"+GetWhere("=",'CON')+")"+;
+        "GROUP BY DOC_TIPDOC,DOC_NUMERO,DOC_FECHA,DOC_NETO,CLI_PAIS,CLI_ESTADO,"+;
+        "CLI_MUNICI,CLI_PARROQ,TDC_DESCRI"
+*/
+
+
+// SE AGREGAN LAS PAGADAS
+
+    cSql:="SELECT DOC_TIPDOC, DOC_NUMERO, DOC_FECHA, DOC_NETO, CLI_PAIS, CLI_ESTADO,"+;
+        "CLI_MUNICI,CLI_PARROQ,TDC_DESCRI,SUM(UND_PESO*MOV_CANTID*MOV_CXUND*1000) "+;
+        "AS TONELADA,DOC_CODIGO,CLI_NOMBRE FROM DPDOCCLI "+;
+        "INNER JOIN DPCLIENTES  ON CLI_CODIGO=DOC_CODIGO "+;
+        "INNER JOIN DPTIPDOCCLI ON TDC_TIPO  =DOC_TIPDOC "+;
+        "INNER JOIN DPMOVINV    ON DOC_CODSUC=MOV_CODSUC AND DOC_TIPDOC=MOV_TIPDOC "+;
+        "AND DOC_NUMERO=MOV_DOCUME INNER JOIN DPUNDMED ON MOV_UNDMED=UND_CODIGO "+;
+        "WHERE "+;
+        "DOC_CODSUC"+GetWhere("=",oDp:cSucursal )+" AND "+;
+        "DOC_TIPTRA"+GetWhere("=",'D' )+" AND "+;
+        "DOC_ACT"+GetWhere("=",'1'    )+" AND "+;
+        "DOC_NUMGTR"+GetWhere("=",''  )+" AND "+;
+        "DOC_FECHA"+GetWhere(">=",'2025-01-01')   +" AND "+;
+        "(DOC_TIPDOC"+GetWhere("=",'FAV')+" OR DOC_TIPDOC"+GetWhere("=",'CON')+")"+;
+        "GROUP BY DOC_TIPDOC,DOC_NUMERO,DOC_FECHA,DOC_NETO,CLI_PAIS,CLI_ESTADO,"+;
+        "CLI_MUNICI,CLI_PARROQ,TDC_DESCRI"
+
+    aDocCli:=ASQL(cSql)
+
+    IF Empty(aDocCli)
+        MensajeErr("No Hay Documentos por Despachar")
+        //EYNG - Return {}
+        Return .F.
+    ENDIF
+
+// ViewArray(aDocCli)
+    AADD(aZonas   , "-Todos")
+    AADD(aEstados , "-Todos")
+    AADD(aMunicip , "-Todos")
+    AADD(aParroq  , "-Todas")
+    AADD(aTipDoc  , "-Todos")
+    AADD(aClientes, "-Todos")
+
+    AEVAL(aDocCli, { |a, n, nAt| aDocCli[n, nColMarca]:=.F. })
+
+    AEVAL(aBrw, {|a, n, nAt|cTDoc:=aBrw[n, 1], cNDoc:=aBrw[n, 2], Cambia()})
+    AEVAL(aDocCli, {|a, n|nCuantos:=nCuantos+IIF(a[10], 1, 0)})
+
+    CreaCombo2(aDocCli)
+
+    cZona    :=IIF( LEN(aZonas   )=2, aZonas[2]   , aZonas[1]   )
+    cEstados :=IIF( LEN(aEstados )=2, aEstados[2] , aEstados[1] )
+    cMunicip :=IIF( LEN(aMunicip )=2, aMunicip[2] , aMunicip[1] )
+    cParroq  :=IIF( LEN(aParroq  )=2, aParroq[2]  , aParroq[1]  )
+    cTipDoc  :=IIF( LEN(aTipDoc  )=2, aTipDoc[2]  , aTipDoc[1]  )
+    cClientes:=IIF( LEN(aClientes)=2, aClientes[2], aClientes[1])
+
+    DEFINE FONT oFontBrw NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+    DEFINE FONT oFontB   NAME "MS Sans Serif" SIZE 0,oDp:nFont BOLD
+
+    aDataM:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes)
+    aCopy :=ACLONE(aDataM)
+
+    DEFINE DIALOG oDlgM TITLE " Documentos para Guia de Carga " COLOR NIL, oDp:nGris
+
+    @ 0.3, 01.4 SAY oDp:xDPPAISES    +":" COLORS nLetra, nFondo SIZE nAncho, 07 Font oFontB
+    @ 0.3, 17.4 SAY oDp:xDPESTADOS   +":" COLORS nLetra, nFondo SIZE nAncho, 07 Font oFontB
+    @ 0.3, 33.4 SAY oDp:xDPMUNICIPIOS+":" COLORS nLetra, nFondo SIZE nAncho, 07 Font oFontB
+    @ 0.3, 49.4 SAY oDp:xDPPARROQUIAS+":" COLORS nLetra, nFondo SIZE nAncho, 07 Font oFontB
+    @ 1.8, 01.4 SAY oDp:xDPTIPDOCCLI +":" COLORS nLetra, nFondo SIZE nAncho, 07 Font oFontB
+    @ 1.8, 17.4 SAY oDp:xDPCLIENTES  +":" COLORS nLetra, nFondo SIZE nAncho+50, 07 Font oFontB
+
+    @ 01, 01  COMBOBOX oZona VAR cZona ITEMS aZonas;
+        ON CHANGE ChgCombo("Zona");
+        FONT oFontB;
+        SIZE nAncho,NIL
+
+    @ 1,13  COMBOBOX oEstados VAR cEstados ITEMS aEstados;
+        ON CHANGE ChgCombo("Estados");
+        WHEN LEN(oEstados:aItems)>2;
+        FONT oFontB;
+        SIZE nAncho,NIL
+
+    @ 1,25  COMBOBOX oMunicip VAR cMunicip ITEMS aMunicip;
+        ON CHANGE ChgCombo("Municip");
+        WHEN LEN(oMunicip:aItems)>2;
+        FONT oFontB;
+        SIZE nAncho,NIL
+
+    @ 1,37  COMBOBOX oParroq VAR cParroq ITEMS aParroq;
+        ON CHANGE ChgCombo("Parroq");
+        WHEN LEN(oParroq:aItems)>2;
+        FONT oFontB;
+        SIZE nAncho,NIL
+
+    @ 2.6,1 COMBOBOX oTipDoc VAR cTipDoc ITEMS aTipDoc;
+        ON CHANGE ChgCombo("TipDoc");
+        WHEN LEN(oTipDoc:aItems)>2;
+        FONT oFontB;
+        SIZE nAncho,NIL
+
+    @ 2.6,13 COMBOBOX oClientes VAR cClientes ITEMS aClientes;
+        ON CHANGE ChgCombo("Clientes");
+        WHEN LEN(oClientes:aItems)>2;
+        FONT oFontB;
+        SIZE nAncho+50,NIL
+
+    oDlgM:lHelpIcon:=.F.
+
+    oBrwM:=TXBrowse():New(oDlg )
+    oBrwM:SetArray( aDataM ,.T.)
+    oBrwM:lHScroll  := .T.
+    oBrwM:lVScroll  := .T.
+    oBrwM:nFreeze   :=  0
+    oBrwM:oFont     := oFontBrw
+    oBrwM:nDataLines:=  1
+    oBrwM:lFooter   := .F.
+    oBrwM:lHeader   := .T.
+
+    oCol:=oBrwM:aCols[1]
+    oCol:cHeader :="Doc"
+
+    oCol:nWidth  :=35
+
+    oCol:=oBrwM:aCols[2]
+    oCol:cHeader :="# Doc."
+    oCol:nWidth  :=080
+    oCol:bStrData:={||RIGHT(aDataM[oBrwM:nArrayAt, 2], 10)}
+
+    oCol:=oBrwM:aCols[3]
+    oCol:cHeader :="Fecha"
+    oCol:nWidth  :=75
+
+    oCol:=oBrwM:aCols[4]
+    oCol:cHeader :="Monto"
+    oCol:nWidth  :=140
+    oCol:bStrData:={||TRAN(aDataM[oBrwM:nArrayAt, 4], "999,999,999.99")}
+    oCol:nDataStrAlign:= AL_RIGHT
+    oCol:nHeadStrAlign:= AL_RIGHT
+    oCol:nFootStrAlign:= AL_RIGHT
+
+    oCol:=oBrwM:aCols[5]
+    oCol:cHeader :=oDp:xDPPAISES
+    oCol:nWidth  :=130
+
+    oCol:=oBrwM:aCols[6]
+    oCol:cHeader :=oDp:xDPESTADOS
+    oCol:nWidth  :=90
+
+    oCol:=oBrwM:aCols[7]
+    oCol:cHeader :=oDp:xDPMUNICIPIOS
+    oCol:nWidth  :=90
+
+    oCol:=oBrwM:aCols[8]
+    oCol:cHeader :=oDp:xDPPARROQUIAS
+    oCol:nWidth  :=99
+
+    oCol:=oBrwM:aCols[11]
+    oCol:cHeader :="Código"
+    oCol:nWidth  :=80
+
+    oCol:=oBrwM:aCols[12]
+    oCol:cHeader :=oDp:xDPCLIENTES
+    oCol:nWidth  :=300
+
+    oBrwM:bLDblClick:={||DocSelect()}
+    oBrwM:bClrStd   :={|nAt|nAt:=oBrwM:nArrayAt, { iif( oBrwM:aArrayData[nAt,10], CLR_BLACK,  CLR_GRAY ),;
+                                                    iif( oBrwM:nArrayAt%2=0, 14737632 ,  16777215  ) } }
+
+    oBrwM:bClrHeader:={|| {0, 65535 }}
+    oBrwM:bClrFooter:={|| {0, 14671839 }}
+    oBrwM:CreateFromCode()
+
+    oBrwM:DelCol(09)
+    oBrwM:DelCol(09)
+
+    @2.2,46.6 SBUTTON oBtn1 ;
+        SIZE 45, 16 FONT oFontB;
+        FILE "bitmaps\xfind.bmp";
+        NOBORDER;
+        LEFT PROMPT "Buscar";
+        COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+        ACTION EJECUTAR("BRWSETFIND",oBrwM) CANCEL
+
+    @2.2,56.4 SBUTTON oBtn1 ;
+        SIZE 45, 16 FONT oFontB;
+        FILE "bitmaps\xsave2.bmp","bitmaps\xsave.bmp","bitmaps\xsaveg.bmp";
+        NOBORDER;
+        LEFT PROMPT "Aceptar";
+        COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+        ACTION CreaGuiaCarga(oBrwM) CANCEL;
+        WHEN (nTotal > 0)
+
+    @2.2,66   SBUTTON oBtn2 ;
+        SIZE 45, 16 FONT oFontB;
+        FILE "bitmaps\xcancel.bmp","bitmaps\xcancel.bmp","bitmaps\xcancelg.bmp";
+        NOBORDER;
+        LEFT PROMPT "Cancelar";
+        COLORS CLR_BLACK, { CLR_WHITE, CLR_HGRAY, 1 };
+        ACTION oDlgM:End() CANCEL
+
+    @ 200, 1 SAY "Documentos:" RIGHT PIXEL;
+        COLORS nLetra,nFondo SIZE 40,07 Font oFontB
+
+    @ 200, 42 SAY oCuantos PROMPT TRAN(nCuantos,"999")  RIGHT PIXEL;
+        COLORS 65535,13395456 SIZE 17,07 Font oFontB
+
+    ACTIVATE DIALOG oDlgM ON INIT(oDlgM:Move(nTop, nLeft, nWidth, nHeight, .T.),;
+        oBrwM:Move(95,0,nWidth-5,nHeight-160,.T.), oBrwM:SetColor(0, 16777215), oBrwM:SetFocus(), .F.)
+
+RETURN aDocGuia
+
+*** Get*Zona
+FUNCTION GetxZona(cZona,cEstados,cMunicip,cParroq,cTipDoc,cClientes,oBrw,cDesde)
+    LOCAL aData:={},I
+    LOCAL Mensaje
+    IF LEN(cZona)=0   .OR. LEN(cEstados)=0 .OR. LEN(cMunicip)=0 .OR. LEN(cParroq)=0 .OR.;
+        LEN(cTipDoc)=0 .OR. LEN(cClientes)=0
+        MensajeErr("Variables Vacias.")
+        RETURN
+    ENDIF
+
+    FOR I=1 TO LEN(aDocCli)
+        IF (cZona= aDocCli[I, nZona] .OR. "-Todos" $cZona) .AND.;
+            (cEstados= aDocCli[I, nEstados] .OR. "-Todos" $cEstados).AND.;
+            (cMunicip= aDocCli[I, nMunicip] .OR. "-Todos" $cMunicip).AND.(;
+            (cParroq= aDocCli[I, nParroq] .OR. "-Todas" $cParroq) .OR. ;
+            (cParroq= aDocCli[I, nParroq] .OR. "-Todos" $cParroq)) .AND.;
+            (cTipDoc= aDocCli[I, nTipDoc] .OR. "-Todos" $cTipDoc) .AND.;
+            (cClientes= aDocCli[I, nClientes] .OR. "-Todos" $cClientes)
+            AADD(aData,aDocCli[I])
+        ENDIF
+    NEXT I
+
+    IF Empty(aData)
+        MensajeErr("Se ha generado un Vector Erroneo.")
+        aData:=ACLONE(aCopy)
+    ENDIF
+
+    IF ValType(oBrw)="O"
+        oBrw:aArrayData:=ACLONE(aData)
+        oBrw:Gotop()
+        oBrw:Refresh(.T.)
+    ENDIF
+
+    aDataM:=ACLONE(aData)
+
+RETURN aData
+
+FUNCTION DocSelect()
+    LOCAL aLine:=oBrwM:aArrayData[oBrwM:nArrayAt]
+    LOCAL nAt:=ASCAN( aDocCli , {|a,n| a[1]=aLine[1] .AND. a[2]=aLine[2] } )
+
+    nCuantos:=0
+
+    oBrwM:aArrayData[oBrwM:nArrayAt,10]:=!oBrwM:aArrayData[oBrwM:nArrayAt,10]
+    aDocCli[nAt, 10]:=oBrwM:aArrayData[oBrwM:nArrayAt, 10]
+    aTotal :=ATOTALES(aDocCli, {|aLine|aLine[10]})
+
+    //ViewArray(aTotal)
+    nTotal := aTotal[4]
+    AEVAL(aDocCli, {|a, n|nCuantos:=nCuantos+IIF(a[10], 1, 0)})
+
+    oCuantos:Refresh(.T.)
+
+    oBtn1:ForWhen()
+    oBtn1:Refresh(.T.)
+    oBrwM:DrawLine(.T.)
+
+RETURN .T.
+
+FUNCTION CreaCombo(aDatos, aData, cData, nData, oData, cCombo, lError)
+    LOCAL lCambia:=.F., I
+
+    aData   :={}
+
+    Do Case
+        Case cCombo="Zona"
+            cEstados:="-Todos"
+            cMunicip:="-Todos"
+            cParroq:="-Todas"
+            cTipDoc:="-Todos"
+            cClientes:="-Todos"
+            aBEstados:={}
+            aBMunicip:={}
+            aBParroq:={}
+            aBTipDoc:={}
+            aBClientes:={}
+
+        Case cCombo="Estados"
+            cMunicip:="-Todos"
+            cParroq:="-Todas"
+            cTipDoc:="-Todos"
+            cClientes:="-Todos"
+            aBMunicip:={}
+            aBParroq:={}
+            aBTipDoc:={}
+            aBClientes:={}
+        Case cCombo="Municip"
+            cParroq:="-Todas"
+            cTipDoc:="-Todos"
+            cClientes:="-Todos"
+            aBParroq:={}
+            aBTipDoc:={}
+            aBClientes:= {}
+        Case cCombo="Parroq"
+            cTipDoc:="-Todos"
+            cClientes:="-Todos"
+            aBTipDoc:={}
+            aBClientes:={}
+        Case cCombo="TipDoc"
+            cClientes:="-Todos"
+            aBClientes:={}
+    EndCase
+
+    DEFAULT lError:=.F.
+
+    Do Case
+        Case cCombo="Zona"
+            aBEstados:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM, cCombo)
+            AADD(aData, "-Todos")
+            FOR I=1 TO LEN(aBEstados)
+                IF ASCAN(aData, aBEstados[I, nData])=0
+                    AADD(aData, aBEstados[I, nData])
+                ENDIF
+            NEXT I
+
+            oEstados:SetItems(aData)
+            oEstados:Select(IIF(LEN(aData )=2, 2, 1))
+            cEstados:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oEstados:ForWhen()                                  // Reevaluar la condicion del ComboBox
+            oEstados:Refresh(.T.)                               // Repintar
+        Case cCombo="Estados"
+            aBMunicip:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM)
+
+        // Genero la Lista para el ComboBox
+            AADD(aData, "-Todos")
+            FOR I=1 TO LEN(aBMunicip)
+                IF ASCAN(aData, aBMunicip[I, nData])=0
+                    AADD(aData, aBMunicip[I, nData])
+                ENDIF
+            NEXT I
+
+        //  Actualizo y muestro valores cambiados en el ComboBox
+            oMunicip:SetItems(aData)
+            oMunicip:Select(IIF(LEN(aData )=2, 2, 1))
+            cMunicip:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oMunicip:ForWhen()                                  // Reevaluar la condicion del ComboBox
+            oMunicip:Refresh(.T.)                               // Repintar
+
+        Case cCombo="Municip"
+            aBParroq:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM)
+
+            // Genero la Lista para el ComboBox
+            AADD(aData, "-Todas")
+            FOR I=1 TO LEN(aBParroq)
+                IF ASCAN(aData, aBParroq[I, nData])=0
+                    AADD(aData, aBParroq[I, nData])
+                ENDIF
+            NEXT I
+
+            //  Actualizo y muestro valores cambiados en el ComboBox
+            oParroq:SetItems(aData)
+            oParroq:Select(IIF(LEN(aData )=2,2,1))
+            cParroq:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oParroq:ForWhen()                                  // Reevaluar la condicion del ComboBox
+            oParroq:Refresh(.T.)                               // Repintar
+
+        Case cCombo="Parroq"
+            aBTipDoc:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM)
+
+            // Genero la Lista para el ComboBox
+            AADD(aData, "-Todos")
+            FOR I=1 TO LEN(aBTipDoc)
+                IF ASCAN(aData, aBTipDoc[I, nData])=0
+                    AADD(aData, aBTipDoc[I, nData])
+                ENDIF
+            NEXT I
+
+            //  Actualizo y muestro valores cambiados en el ComboBox
+            oTipDoc:SetItems(aData)
+            oTipDoc:Select(IIF(LEN(aData )=2, 2, 1))
+            cTipDoc:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oTipDoc:ForWhen()                                  // Reevaluar la condicion del ComboBox
+            oTipDoc:Refresh(.T.)                               // Repintar
+
+        Case cCombo="TipDoc"
+            aBClientes:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM)
+
+            // Genero la Lista para el ComboBox
+            AADD(aData, "-Todos")
+            FOR I=1 TO LEN(aBClientes)
+                IF ASCAN(aData, aBClientes[I, nData])=0
+                    AADD(aData, aBClientes[I, nData])
+                ENDIF
+            NEXT I
+
+            //  Actualizo y muestro valores cambiados en el ComboBox
+            oClientes:SetItems(aData)
+            oClientes:Select(IIF(LEN(aData )=2, 2, 1))
+            cClientes:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oClientes:ForWhen()                               // Reevaluar la condicion del ComboBox
+            oClientes:Refresh(.T.)                            // Repintar
+
+        Case cCombo="Clientes"
+            aBClientes:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM)
+
+            // Genero la Lista para el ComboBox
+            AADD(aData   ,"-Todos")
+            FOR I=1 TO LEN(aBClientes)
+                IF ASCAN(aData, aBClientes[I, nData])=0
+                    AADD(aData, aBClientes[I, nData])
+                ENDIF
+            NEXT I
+
+            //  Actualizo y muestro valores cambiados en el ComboBox
+            oClientes:SetItems(aData)
+            oClientes:Select(IIF(LEN(aData )=2, 2, 1))
+            cClientes:=IIF(LEN(aData)=2, aData[2], aData[1] )
+            oClientes:ForWhen()                               // Reevaluar la condicion del ComboBox
+            oClientes:Refresh(.T.)                            // Repintar
+    EndCase
+
+RETURN .T.
+
+FUNCTION CreaCombo2(aDocCli)
+
+    FOR I=1 TO LEN(aDocCli)
+
+        IF ASCAN(aZonas, aDocCli[I, nZona])=0
+            AADD(aZonas, aDocCli[I, nZona])
+        ENDIF
+
+        IF ASCAN(aEstados, aDocCli[I, nEstados])=0
+            AADD(aEstados, aDocCli[I, nEstados])
+        ENDIF
+
+        IF ASCAN(aMunicip, aDocCli[I, nMunicip])=0
+            AADD(aMunicip, aDocCli[I, nMunicip])
+        ENDIF
+
+        IF ASCAN(aParroq, aDocCli[I, nParroq])=0
+            AADD(aParroq, aDocCli[I, nParroq])
+        ENDIF
+
+        IF ASCAN(aTipDoc, aDocCli[I, nTipDoc])=0
+            AADD(aTipDoc, aDocCli[I, nTipDoc])
+        ENDIF
+
+        IF ASCAN(aClientes, aDocCli[I, nClientes])=0
+            AADD(aClientes, aDocCli[I, nClientes])
+        ENDIF
+
+    NEXT I
+
+RETURN
+
+FUNCTION CreaGuiaCarga(oBrwM)
+    LOCAL I
+
+    FOR I=1 TO LEN(aDocCli)
+        IF aDocCli[I,10]
+            AADD(aDocGuia,{aDocCli[I,1],aDocCli[I,2],aDocCli[I,3],aDocCli[I,4],;
+            aDocCli[I,5],aDocCli[I,6],aDocCli[I,7],aDocCli[I,8],aDocCli[I,12]})
+        ENDIF
+    NEXT I
+
+    oDlgM:End()
+
+RETURN .T.
+
+FUNCTION ChgCombo(cCombo)
+    aDatos:={}
+    IF LEN(cZona)>0 .AND. LEN(cEstados)>0 .AND. LEN(cMunicip)>0 .AND. LEN(cParroq)>0 .AND. ;
+        LEN(cTipDoc)>0 .AND. LEN(cClientes)>0
+        DO CASE
+            CASE cCombo="Zona"
+                aDatos:=GetxZona(cZona, "-Todos", "-Todos", "-Todas", "-Todos", "-Todos", oBrwM, cCombo)
+                CreaCombo(aDatos, aEstados, cEstados, nEstados, oEstados, cCombo,.T.)
+                CreaCombo(aDatos, aMunicip, cMunicip, nMunicip, oMunicip, "Estados",.T.)
+                CreaCombo(aDatos, aParroq, cParroq, nParroq, oParroq, "Municip",.T.)
+                CreaCombo(aDatos, aTipDoc, cTipDoc, nTipDoc, oTipDoc, "Parroq",.T.)
+                CreaCombo(aDatos, aClientes, cClientes, nClientes, oClientes, "TipDoc",.T.)
+            CASE cCombo="Estados"
+                aDatos:=GetxZona(cZona, cEstados, "-Todos", "-Todas", "-Todos", "-Todos", oBrwM, cCombo)
+                CreaCombo(aDatos, aMunicip, cMunicip, nMunicip, oMunicip, cCombo,.T.)
+                CreaCombo(aDatos, aParroq, cParroq, nParroq, oParroq, "Municip",.T.)
+                CreaCombo(aDatos, aTipDoc, cTipDoc, nTipDoc, oTipDoc, "Parroq",.T.)
+                CreaCombo(aDatos, aClientes, cClientes, nClientes, oClientes, "TipDoc",.T.)
+            CASE cCombo="Municip"
+                aDatos:=GetxZona(cZona, cEstados, cMunicip, "-Todas", "-Todos", "-Todos", oBrwM, cCombo)
+                CreaCombo(aDatos, aParroq, cParroq, nParroq, oParroq, cCombo, .T.)
+                CreaCombo(aDatos, aTipDoc, cTipDoc, nTipDoc, oTipDoc, "Parroq", .T.)
+                CreaCombo(aDatos, aClientes, cClientes, nClientes, oClientes, "TipDoc", .T.)
+            CASE cCombo="Parroq"
+                aDatos:=GetxZona(cZona, cEstados, cMunicip, cParroq, "-Todos", "-Todos", oBrwM, cCombo)
+                CreaCombo(aDatos, aTipDoc, cTipDoc, nTipDoc, oTipDoc, cCombo, .T.)
+                CreaCombo(aDatos, aClientes, cClientes, nClientes, oClientes, "TipDoc", .T.)
+            CASE cCombo="TipDoc"
+                aDatos:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, "-Todos", oBrwM, cCombo)
+                CreaCombo(aDatos, aClientes, cClientes, nClientes, oClientes, cCombo, .T.)
+            CASE cCombo="Clientes"
+                aDatos:=GetxZona(cZona, cEstados, cMunicip, cParroq, cTipDoc, cClientes, oBrwM, cCombo)
+        ENDCASE
+    ENDIF
+RETURN
+
+FUNCTION CAMBIA()
+    Local nLin:=0
+    nLin:=ASCAN(aDocCli,{|a,n|cTDoc=a[1].AND.cNDoc=a[2]})
+
+    IF nLin > 0
+        aDocCli[nLin,nColMarca]:=.T.
+    ENDIF
+
+    aTotal :=ATOTALES(aDocCli,{|aLine|aLine[10]})
+    nTotal := aTotal[4]
+    oBtn1:ForWhen()
+RETURN .T.
+//EOF()

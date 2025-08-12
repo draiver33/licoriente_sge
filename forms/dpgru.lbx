@@ -1,0 +1,192 @@
+//
+// TABLAS DE DATOS
+//
+TITLE     :={oDp:DPGRU}
+TABLE     :=DPGRU
+SELECT    :=GRU_CODIGO,GRU_DESCRI,IF(INV_GRUPO<>'',COUNT(*),0) AS CUANTOS,GRU_ACTIVO
+
+INNER     :=LEFT JOIN DPINV ON GRU_CODIGO=INV_GRUPO OR INV_GRUPO IS NULL
+WHERE     :=
+ORDER BY  :=GRU_CODIGO
+GROUP BY  :=GRU_CODIGO,GRU_DESCRI
+WIDTH     :=765
+HEIGHT    :=340
+APLICACION:=
+TOPIC     :=
+FILECHM   :=
+DELETECOL :=INV_GRUPO
+
+STYLE     :=0
+COLORPANE1:=15790320
+COLORPANE2:=14671839
+FREEZE    :=0
+
+
+// Tamaño de los Botones
+BTNHEIGHT :=50
+BTNWITH   :=40
+
+// Color de los Botones
+BTNCLRPANE:=0
+BTNCLRTEXT:=0
+
+// Antes de Borrar
+[BOTONES]
+BTN01_BMP    :=xNEW.BMP
+BTN01_ACTION :=SCRRUN("DPGRU",1,IIF(oCursor:Eof(),NIL,oCursor:GRU_CODIGO))
+BTN01_WHEN   :=
+BTN01_TOOLTIP:=Incluir
+BTN01_MESSAGE:=Incluir
+BTN01_TYPE   :=NEW
+
+// Consultar
+BTN02_BMP    :=VIEW.BMP
+BTN02_ACTION :=EJECUTAR("DPGRUCON",NIL,oCursor:GRU_CODIGO)
+BTN02_WHEN   :=!oCursor:Eof()
+BTN02_TOOLTIP:=Consultar
+BTN02_MESSAGE:=Consultar
+BTN02_TYPE   :=VIEW
+
+// Modificar
+BTN03_BMP    :=xEDIT.BMP
+BTN03_ACTION :=SCRRUN("DPGRU",3,oCursor:GRU_CODIGO)
+BTN03_WHEN   :=!oCursor:Eof()
+BTN03_TOOLTIP:=Modificar
+BTN03_MESSAGE:=Modificar
+BTN03_TYPE   :=OPEN
+
+
+// Eliminar
+BTN04_BMP    :=xDELETE.BMP
+BTN04_ACTION :=oDpLbx:Delete()
+BTN04_WHEN   :=!oCursor:Eof()
+BTN04_TOOLTIP:=Eliminar
+BTN04_MESSAGE:=Eliminar Registro
+BTN04_TYPE   :=DELETE
+
+// UNIR
+BTN05_BMP    :=xUnir.BMP
+BTN05_ACTION :=SCRRUN("DPCHANGECOD","DPGRU","GRU_CODIGO","GRU_DESCRI",oCursor:GRU_CODIGO)
+BTN05_WHEN   :=!oCursor:Eof() .AND. ISTABMOD("DPGRU")
+BTN05_TOOLTIP:=Unir Grupos
+BTN05_MESSAGE:=Unir Grupos
+BTN05_TYPE   :=OTHER
+
+// Buscar
+BTN06_BMP    :=xFIND.BMP
+BTN06_ACTION :=oDpLbx:Find()
+BTN06_WHEN   :=.T.
+BTN06_TOOLTIP:=Buscar Registro
+BTN06_MESSAGE:=Buscar Registro
+BTN06_TYPE   :=FIND
+
+// Ejecutar Query
+BTN07_BMP    :=QUERY.BMP
+BTN07_ACTION :=oDpLbx:Query()
+BTN07_WHEN   :=.T.
+BTN07_TOOLTIP:=Ejecutar Query de Búsqueda
+BTN07_MESSAGE:=Ejecutar Query de Búsqueda
+BTN07_TYPE   :=QUERY
+
+// Ejecutar Query
+BTN08_BMP    :=xPRINT.BMP
+BTN08_ACTION :=REPORTE("DPGRU")
+BTN08_WHEN   :=!oCursor:Eof()
+BTN08_TOOLTIP:=Ejecutar de Reporte
+BTN08_MESSAGE:=Ejecutar de Reporte
+BTN08_TYPE   :=QUERY
+
+// Acceso
+BTN09_BMP    :=xunlock.BMP
+BTN09_ACTION :=EJECUTAR("DPTABXUSU",oCursor:GRU_CODIGO,oCursor:GRU_DESCRI,"DPGRU","Usuarios por "+GetFromVar("DPGRU"))
+BTN09_WHEN   :=oDp:lPermisos
+BTN09_TOOLTIP:=Usuarios Autorizados
+BTN09_MESSAGE:=Usuarios Autorizados
+BTN09_TYPE   :=OTHER  
+
+// Acceso  antes BTN10_ACTION :=EJECUTAR("DPGRUCTA",3,oCursor:GRU_CODIGO)
+//BTN10_ACTION :=EJECUTAR("DPGRUMNUCTA",oCursor:GRU_CODIGO)
+
+BTN10_BMP    :=contabilidad.BMP
+BTN10_ACTION :=EJECUTAR("CSGRUCTAMNU",oCursor:GRU_CODIGO)
+BTN10_WHEN   :=oDp:lCuentas
+BTN10_TOOLTIP:=Cuentas Contables
+BTN10_MESSAGE:=Cuentas Contables
+BTN10_TYPE   :=OTHER  
+
+
+// Productos Asociados
+BTN11_BMP    :=producto.BMP 
+BTN11_ACTION :=DPLBX("DPINV.LBX",oDp:DPINV+","+oDp:xDPGRU+":"+oCursor:GRU_CODIGO+" "+ALLTRIM(oCursor:GRU_DESCRI),"INV_GRUPO"+GetWhere("=",oCursor:GRU_CODIGO))
+BTN11_WHEN   :=.T.
+BTN11_TOOLTIP:=Productos
+BTN11_MESSAGE:=Productos
+BTN11_TYPE   :=OTHER  
+
+// Abastecimiento
+BTN12_BMP    :=ACTIVOS.BMP
+BTN12_ACTION :=EJECUTAR("DPINVPLAABASTG","INV_GRUPO"+GetWhere("=",oCursor:GRU_CODIGO),"DPGRU",oCursor:GRU_CODIGO,oCursor:GRU_DESCRI)
+BTN12_WHEN   :=oDp:P_LDpAbastec
+BTN12_TOOLTIP:=Planificar Abastecimiento
+BTN12_MESSAGE:=Planificar Abastecimiento
+BTN12_TYPE   :=OTHER  
+
+
+BTN13_BMP    :=FILTRAR.BMP
+BTN13_ACTION :=EJECUTAR("LBXSETFILTER",oDpLbx)
+BTN13_WHEN   :=!oCursor:Eof()
+BTN13_TOOLTIP:=Filtrar Registros
+BTN13_MESSAGE:=Filtrar Registros
+BTN13_TYPE   :=OTHER
+
+// Ir Final final del Archivo
+BTN14_BMP    :=xTOP.BMP
+BTN14_ACTION :=oBrw:GoTop()
+BTN14_WHEN   :=!oCursor:Eof()
+BTN14_TOOLTIP:=Primer Registro
+BTN14_TYPE   :=TOP
+
+// Avance de Pagina
+BTN15_BMP    :=xSIG.BMP
+BTN15_ACTION :=oBrw:PageDown()
+BTN15_WHEN   :=!oCursor:Eof()
+BTN15_TOOLTIP:=Siguiente
+BTN15_TYPE   :=FORWARD
+
+// Pagina Previa
+BTN16_BMP    :=xANT.BMP
+BTN16_ACTION :=oBrw:PageUp()
+BTN16_WHEN   :=!oCursor:Eof()
+BTN16_TOOLTIP:=Anterior
+BTN16_TYPE   :=REWIND
+
+// Ir Final final del Archivo
+BTN17_BMP    :=xFIN.BMP
+BTN17_ACTION :=oBrw:GoBottom()
+BTN17_WHEN   :=!oCursor:Eof()
+BTN17_TOOLTIP:=Ultimo Registro
+BTN17_TYPE   :=BOTTOM
+
+//
+BTN18_BMP    :=xSALIR.BMP
+BTN18_ACTION :=oWnd:End()
+BTN18_WHEN   :=.T.
+BTN18_TOOLTIP:=Cerrar
+BTN18_TYPE   :=EXIT
+
+// Particularidades de las Columnas
+
+[COLUMNAS]
+COL01_HEADER:=Código
+COL02_HEADER:=Descripción 
+COL02_WIDTH :=470
+COL03_HEADER:=Productos
+COL03_WIDTH :=095
+COL03_DATA  :=TRAN(oCursor:CUANTOS,"999999")
+COL03_ALING :=1
+COL04_HEADER:=Activo
+COL04_WIDTH :=045
+COL04_VIEW  :=2
+FILERTF:=3,1,2
+
+

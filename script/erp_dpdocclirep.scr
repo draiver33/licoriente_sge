@@ -1,0 +1,143 @@
+// "NAME": "erp_dpdocclirep"
+// "DESCRIPTION": "Consulta Reportes de Clientes DPDOCCLI"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["00000003"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "dpxbase.ch"
+#INCLUDE "dpxreport.ch"
+
+FUNC MAIN(oGenRep,cTipDoc,lGen)
+  LOCAL oTable,oRepo,dFecha,dHora,cSql,cNumero,cTipName,cTipREP:="",nValCam:=1
+  LOCAL cNumIni:=RGO_I1,cNumFin:=RGO_F1,cMonRep:=RGO_C1
+
+  DEFAULT cTipDoc:="A1S",lGen:=.F.
+		  
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      RETURN .F.
+    ENDIF
+	
+    IF !EMPTY(cNumIni) .AND. !EMPTY(cNumFin)
+      IF cNumIni<>cNumFin
+        MensajeErr("El Numero Inicial "+cNumIni+" y El Numero Final "+cNumFin+" "+CRLF+;
+                   "Deben Ser El Mismo...")
+	   RETURN .F.
+      ENDIF
+    ELSE
+      MensajeErr("El Numero Inicial "+cNumIni+" o El Numero Final "+cNumFin+" "+CRLF+;
+                 "No Pueden Estar Vacios...")
+      RETURN .F.	
+    ENDIF.
+
+    cTipName:=ALLTRIM(SQLGET("DPTIPDOCCLI","TDC_DESCRI","TDC_TIPO"+GetWhere("=",cTipDoc)))
+
+    oRepo:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO "+;
+                     "FROM DPDOCCLI "+;
+                     "WHERE DOC_TIPTRA='D' AND DOC_DOCORG='V' "+; 
+                     "AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+" "+;
+                     "AND DOC_NUMERO"+GetWhere(">=",cNumIni)+" AND DOC_NUMERO"+GetWhere("<=",cNumFin)+" "+;
+                     "GROUP BY DOC_NUMERO",.T.)
+
+    IF oRepo:RecCount()=0
+      oRepo:End()
+      MensajeErr("No Hay Documentos de "+cTipName+" Registrados con Este Numero","SIN REGISTROS")
+      RETURN .F.
+    ENDIF
+
+    cNumero:=oRepo:DOC_NUMERO
+    oRepo:End()
+
+*** DOCUMENTO DESDE DPDOCCLI
+    IIF(lGen,cTipREP:="doccligen_doc",cTipREP:="doccli"+cTipDoc+"_doc")
+
+    cSql:="SELECT * FROM DPDOCCLI "+;
+          "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+          "INNER JOIN DPVENDEDOR ON DOC_CODVEN=VEN_CODIGO "+;
+          "INNER JOIN DPTERCEROS ON DOC_CODTER=TDC_CODIGO "+;
+          "LEFT  JOIN DPDOCCLIDIR ON DOC_TIPDOC=DIR_TIPDOC AND DOC_CODIGO=DIR_CODIGO AND DOC_NUMERO=DIR_NUMDOC "+;
+          "LEFT  JOIN DPCLIENTESCERO ON DOC_TIPDOC=CCG_TIPDOC AND DOC_NUMERO=CCG_NUMDOC AND DOC_CODSUC=CCG_CODSUC "+;
+          "LEFT  JOIN DPCLIENTESSUC  ON DOC_CODIGO=SDC_CODCLI AND DOC_SUCCLI=SDC_CODIGO "+;
+          "LEFT  JOIN DPMEMO ON MEM_NUMERO=DOC_NUMMEM "+;
+          "WHERE DOC_TIPTRA='D' AND DOC_ACT=1 AND DOC_DOCORG='V' "+;
+          "AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+;
+          "AND DOC_TIPDOC"+GetWhere("=",cTipDoc)+" "+;
+          "AND DOC_NUMERO"+GetWhere("=",cNumero)+" "+;
+          "ORDER BY CLI_CODIGO,DOC_NUMERO ASC "
+
+    IF oDp:lDevel=.T.
+      ? CLPCOPY(cSql)
+    ENDIF
+
+    oTable:=OpenTable(cSql,.T.)
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("No Hay "+cTipName+" ("+cTipDoc+") Activos con Este Numero","ANULADO")
+      RETURN
+    ENDIF
+
+    IF oDp:lValCamRep .OR. oTable:DOC_VALCAM <= 1
+      nValCam:=EJECUTAR("DPGETVALCAM",cMonRep,oTable:DOC_FECHA)
+      oTable:Replace("DOC_VALCAM",nValCam)
+    ENDIF
+
+    nValCam:=EJECUTAR("DPGETVALCAM",oDp:cMonedaExt,oTable:DOC_FECHA)
+    
+    IF oTable:DOC_TIPDOC<>"FAV"
+      oTable:Replace("DOC_MTOCOM",nValCam) //oTable:DOC_MTOCOM*
+    ENDIF
+
+    oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+    oTable:End()
+
+    FERASE(oDp:cPathCrp+cTipREP+".cdx")
+      USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+      INDEX ON DOC_NUMERO TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+    CLOSE ALL
+
+*** MOVIMIENTOS DESDE DPMOVINV
+    IIF(lGen,cTipREP:="doccligen_mov",cTipREP:="doccli"+cTipDoc+"_mov")
+
+    cSql:="SELECT * FROM DPMOVINV "+;
+          "INNER JOIN DPINV ON INV_CODIGO=MOV_CODIGO "+;
+          "LEFT JOIN DPMEMO ON MEM_NUMERO=MOV_NUMMEM "+;
+          "WHERE MOV_INVACT=1 AND MOV_APLORG='V' "+;
+          "AND MOV_CODSUC"+GetWhere("=" ,oDp:cSucursal)+" "+;
+          "AND MOV_TIPDOC"+GetWhere("=",cTipDoc)+" "+;
+          "AND MOV_DOCUME"+GetWhere("=",cNumero)+" "+;
+          "ORDER BY MOV_ITEM ASC "
+
+    IF oDp:lDevel=.T.
+      ? CLPCOPY(cSql)
+    ENDIF
+
+    oTable:=OpenTable(cSql,.T.)
+    IF oTable:RecCount()=0
+      oTable:End()
+      MensajeErr("No Hay Movimientos Activos Para El Documento "+cTipName+" ("+cTipDoc+") con Este Numero","NO HAY MOVIMIENTOS")
+      RETURN
+    ENDIF
+
+    oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+    oTable:End()
+
+    FERASE(oDp:cPathCrp+cTipREP+".cdx")
+      USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+      INDEX ON MOV_DOCUME TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+    CLOSE ALL
+
+*** REGISTRO FINAL DEL REPORTE
+    cSql:="SELECT "+GetWhere("","'True'"      )+" AS LPRINT ,"+;
+                    GetWhere("",oDp:cForInv   )+" AS CTIPREP,"+;
+                    GetWhere("",cMonRep       )+" AS CMONREP,"+;
+                    GetWhere("",oDp:cMoneda   )+" AS CMONNAC,"+;
+                    GetWhere("",oDp:cMonedaExt)+" AS CMONEXT "+;
+          "FROM DPDOCCLI LIMIT 1"
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.)
+      RETURN .F.
+    ENDIF
+    
+RETURN NIL
+//EOF()

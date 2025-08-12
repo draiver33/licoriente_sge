@@ -1,0 +1,34 @@
+//
+// TABLAS DE DATAOS
+//
+TITLE     :=Grupo de Cuentes Contables
+TABLE     :=DPCTAGRU
+SELECT    :=GRC_CODIGO,GRC_DESCRI
+WHERE     :=
+ORDER BY  :=GRC_CODIGO
+GROUP BY  :=
+TOP       :=10
+LEFT      :=20
+WIDTH     :=69
+HEIGHT    :=20
+LIMIT     :=0
+LVSCROLL  := .T.
+LHSCROLL  := .F.
+COLORPANE1:=16770764
+COLORPANE2:=16566954
+COLORTEXT :=0
+STYLE     :=0
+FREEZE    :=0
+
+
+
+[BOTONES]
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Código
+COL01_FIELD :=GRC_CODIGO
+COL02_HEADER:=Descripción
+COL02_FIELD :=GRC_DESCRI
+COL02_WIDTH :=440
+[JOIN]

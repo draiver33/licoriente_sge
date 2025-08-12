@@ -1,0 +1,62 @@
+// "NAME": "teamviewerqs"
+// "DESCRIPTION": "Ejecutar Proceso de conexion remota"
+// "CATEGORY": "Configuracion"
+// "DEPENDS": ["ALL"]
+// "DATA": ["ALL"]
+// "VERSION": "2023.02.01"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN()
+   LOCAL oSayRef
+   LOCAL cTitle:="Solicitar Asistencia Remota"
+
+   DPEDIT():New(cTitle,"rustdesk.EDT","oAsiRem",.T.)
+   oAsiRem:lMsgBar:=.F.
+   oAsiRem:cMemo  :=MEMOREAD("DP\rustdesk.txt")
+   oAsiRem:nAcepta:=1
+
+   @ 0,0 GET oAsiRem:cMemo  MULTILINE ;
+         SIZE 100,200
+
+   // Nombre del Cliente
+   //@ 11,0 SAY oSayRef PROMPT "Visitar a : http://www.rustdesk.com"
+
+   //SayAction(oSayRef,{||EJECUTAR("WEBRUN","http://www.rustdesk.com/es/index.aspx",.F.)})
+
+   @ 12,10 RADIO oAsiRem:oAcepta VAR oAsiRem:nAcepta;
+          PROMPT ANSITOOEM("No Acepto"),ANSITOOEM("Acepto")
+          
+   @ 14,1 BUTTON "Conexion";
+          ACTION oAsiRem:ISTEAMVIEW();
+          WHEN oAsiRem:nAcepta=2
+
+   @ 10,1 BUTTON "Cerrar";
+          ACTION oAsiRem:Close()
+
+   oAsiRem:Activate()
+
+RETURN .T.
+
+
+// Iniciación
+FUNCTION TEAMVIEWERQS()
+    SysRefresh(.T.)
+RETURN .T.
+
+FUNCTION ISTEAMVIEW()
+
+  IF !FILE("tools\rustdesk.exe")
+    IF MsgYesNo("Programa para conexion no Existe"+CRLF+"Desea Descargarlo","Seleccione una Opción")
+      EJECUTAR("WEBRUN","https://www.rustdesk.com/",.F.)
+      RETURN .F.
+    ELSE
+      RETURN NIL 
+    ENDIF
+  ENDIF
+
+  BITMAPFRAMEEND()
+  WINEXEC("tools\rustdesk.exe")
+
+RETURN .T.
+//EOF()

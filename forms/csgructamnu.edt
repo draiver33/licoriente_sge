@@ -1,0 +1,7 @@
+TMDICHILD|1|0|0|255|237|16772810||1|1|Modificar Cuentas Contables CSGRUCTAMNU.edt|
+TSBUTTON|5|20|2|242|38|16772810||2|1|Método Periódico|
+TSBUTTON|10|60|2|242|38|16772810||2|1|Documentos del Cliente|
+TSBUTTON|15|100|2|242|38|16772810||2|1|Documentos del Proveedor|
+TSBUTTON|20|140|2|242|38|16772810||2|1|Salir|
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-10,.T.,700,.F.}

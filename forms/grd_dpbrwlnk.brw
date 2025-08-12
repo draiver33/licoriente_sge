@@ -1,0 +1,32 @@
+//
+// Facturas
+//
+TITLE     :={oDp:DPBRWLNK}
+TABLE     :=DPBRWLNK
+SELECT    :=EBR_CODIGO
+WHERE     :=
+ORDER BY  :=EBR_CODIGO
+TOP       :=03
+LEFT      :=00
+WIDTH     :=83
+HEIGHT    :=30
+LIMIT     :=0
+LVSCROLL  := .T.
+LHSCROLL  := .F.
+COLORPANE1:=14087148
+COLORPANE2:=11790521
+
+COLORTEXT :=0
+STYLE     :=0
+FREEZE    :=0
+
+[BOTONES]
+
+// Particularidades de las Columnas
+[COLUMNAS]
+COL01_HEADER:=Código
+COL01_FIELD :=EBR_CODIGO
+
+[JOIN]
+
+

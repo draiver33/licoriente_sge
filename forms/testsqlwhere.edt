@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|1031|555|15724527|0|1|1|Optimizar Comando SQL forms\TESTSQLWHERE.edt|
+TSAY|5|46|12|148|20|15724527|0|2|1|SQL Origen  (0)|
+TSAY|10|254|12|184|20|15724527|0|2|1|SQL Optimizado (0)|
+TMULTIGET|5|64|8|984|176|16777215|0|3|1||
+TMULTIGET|10|280|8|984|200|16777215|0|4|1||
+FONT|{"Ms Sans Serif",0,-12,.F.,0,.F.}
+FONT|{"MS Sans Serif",0,-11,.T.,700,.F.}
+FONT|{"Courier New",0,-12,.T.,700,.F.}
+FONT|{"Courier New",0,-13,.T.,700,.F.}

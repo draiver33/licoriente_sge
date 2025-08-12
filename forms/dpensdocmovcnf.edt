@@ -1,0 +1,9 @@
+TMDICHILD|1|0|0|685|217|15790320|0|1|1|Configurar Codigos de Transacción en Ensamblaje |
+TSAY|5|64|12|60|18|15790320|0|2|1|Entrada:|
+TBMPGET|5|60|80|68|24|16777215|0|2|1||
+TSAY|10|94|12|60|18|15790320|0|2|1|Salida:|
+TBMPGET|10|94|80|68|24|16777215|0|2|1||
+TSAY|15|62|152|472|24|16744448|16777215|2|1| Ingreso por Inventario F­sico      |
+TSAY|20|92|152|472|24|8388863|16777215|2|1| Ajuste de Egreso                   |
+FONT|{"TAHOMA",0,-12,.F.,0,.F.}
+FONT|{"Tahoma",0,-12,.T.,700,.F.}

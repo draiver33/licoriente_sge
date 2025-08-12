@@ -1,0 +1,140 @@
+// "NAME": "erp_cliactzona"
+// "DESCRIPTION": "Consulta Reportes de Clientes Activados o NO"
+// "CATEGORY": "Ventas"
+// "DEPENDS": ["00000003"]
+// "DATA": ["DPDOCCLI"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "dpxbase.ch"
+#INCLUDE "dpxreport.ch"
+
+FUNC MAIN(oGenRep,lAct)
+  LOCAL oTable,cSql,cTipREP:="",cWhereVen:="",cWhereCxC:="",nValCam:=1
+  LOCAL dFchIni:=RGO_I1,dFchFin:=RGO_F1,cVenIni:=RGO_I2,cVenFin:=RGO_F2,cMonRep:=RGO_C1
+  LOCAL lValcam:=IIF(cMonRep=oDp:cMoneda,.F.,.T.)
+
+  DEFAULT lAct:=.T.
+
+    IF oGenRep=NIL .OR. !(oGenRep:oRun:nOut=8 .OR. oGenRep:oRun:nOut=9)
+      RETURN .F.
+    ENDIF
+
+    IF EMPTY(dFchIni) .OR. EMPTY(dFchFin)
+      MensajeErr("No Puede Emitir Este Reporte **SIN FECHA**","Verifique El Rango")
+      RETURN .F.
+    ENDIF
+
+    IF !EMPTY(cVenIni) .AND. !EMPTY(cVenFin)
+      cWhereVen:=" AND (DOC_CODVEN"+GetWhere(">=",RGO_I2)+" AND DOC_CODVEN"+GetWhere("<=",RGO_F2)+") "
+    ENDIF
+
+    cWhereCxC:=EJECUTAR("ERP_WHERETIPDOC","D")
+
+    IF lAct
+
+      cTipREP:="erp_cliactzona_act"
+
+      *** DOCUMENTOS DE VENTA PARA LAS CONSULTA -ACTIVADOS-
+      cSql:="SELECT * FROM DPDOCCLI "+;
+            "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+            "INNER JOIN DPVENDEDOR ON DOC_CODVEN=VEN_CODIGO "+;
+            "INNER JOIN DPTERCEROS ON DOC_CODTER=TDC_CODIGO "+;
+            "LEFT  JOIN DPCLIENTESCERO ON DOC_TIPDOC=CCG_TIPDOC AND DOC_NUMERO=CCG_NUMDOC AND DOC_CODSUC=CCG_CODSUC "+;
+            "LEFT  JOIN DPCLIENTESSUC  ON DOC_CODIGO=SDC_CODCLI AND DOC_SUCCLI=SDC_CODIGO "+;
+            "WHERE DOC_TIPTRA='D' AND DOC_ACT=1 AND DOC_DOCORG='V' AND LEFT(CLI_SITUAC,1)='A' "+;
+            "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+            "AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+cWhereVen+cWhereCxC+;
+            "ORDER BY CLI_CODIGO,DOC_NUMERO ASC "
+
+      IF oDp:lDevel=.T.
+        ? CLPCOPY(cSql)
+      ENDIF
+
+      oTable:=OpenTable(cSql,.T.)
+      IF oTable:RecCount()=0
+        oTable:End()
+        MensajeErr("No Hay Documentos de Ventas Registrados para la Consulta","Verifique los Parametros")
+        RETURN
+      ENDIF
+
+      IF oDp:lValCamRep .OR. oTable:DOC_VALCAM <= 1
+        oTable:GoTop()
+        WHILE !oTable:Eof()
+          nValCam:=EJECUTAR("DPGETVALCAM",cMonRep,oTable:DOC_FECHA)
+          oTable:Replace("DOC_VALCAM",nValCam)
+          oTable:DbSkip()
+        ENDDO
+      ENDIF
+
+      oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+      oTable:End()
+
+      FERASE(oDp:cPathCrp+cTipREP+".cdx")
+        USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+        INDEX ON DOC_NUMERO TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+      CLOSE ALL
+
+    ELSE
+
+      cTipREP:="erp_clidsazona_dsa"
+
+      cSql:="SELECT * FROM DPDOCCLI "+;
+            "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+            "INNER JOIN DPVENDEDOR ON DOC_CODVEN=VEN_CODIGO "+;
+            "INNER JOIN DPTERCEROS ON DOC_CODTER=TDC_CODIGO "+;
+            "LEFT  JOIN DPCLIENTESCERO ON DOC_TIPDOC=CCG_TIPDOC AND DOC_NUMERO=CCG_NUMDOC AND DOC_CODSUC=CCG_CODSUC "+;
+            "LEFT  JOIN DPCLIENTESSUC  ON DOC_CODIGO=SDC_CODCLI AND DOC_SUCCLI=SDC_CODIGO "+;
+            "WHERE DOC_TIPTRA='D' AND DOC_ACT=1 AND DOC_DOCORG='V' AND LEFT(CLI_SITUAC,1)='A' "+;
+            "AND DOC_FECHA"+GetWhere("<",dFchIni)+" "+;
+            "AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+cWhereVen+cWhereCxC+;
+            "AND DOC_CODIGO NOT IN (SELECT DISTINCT DOC_CODIGO FROM DPDOCCLI "+;
+            "WHERE DOC_TIPTRA='D' AND DOC_ACT=1 AND DOC_DOCORG='V' AND LEFT(CLI_SITUAC,1)='A' "+;
+            "AND (DOC_FECHA"+GetWhere(">=",dFchIni)+" AND DOC_FECHA"+GetWhere("<=",dFchFin)+") "+;
+            "AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+" "+cWhereVen+cWhereCxC+") "+;
+            "ORDER BY CLI_CODIGO,DOC_NUMERO ASC "
+
+      IF oDp:lDevel=.T.
+        ? CLPCOPY(cSql)
+      ENDIF
+
+      oTable:=OpenTable(cSql,.T.)
+      IF oTable:RecCount()=0
+        oTable:End()
+        MensajeErr("No Hay Documentos de Ventas Registrados para la Consulta","Verifique los Parametros")
+        RETURN
+      ENDIF
+
+      IF lValCam
+        oTable:GoTop()
+        WHILE !oTable:Eof()
+          nValCam:=EJECUTAR("DPGETVALCAM",cMonRep,oTable:DOC_FECHA)
+          oTable:Replace("DOC_VALCAM",nValCam)
+          oTable:DbSkip()
+        ENDDO
+      ENDIF
+
+      oTable:CTODBF(oDp:cPathCrp+cTipREP+".dbf","DBFCDX")
+      oTable:End()
+
+      FERASE(oDp:cPathCrp+cTipREP+".cdx")
+        USE (oDp:cPathCrp+cTipREP+".dbf") VIA "DBFCDX" EXCLU NEW
+        INDEX ON DOC_NUMERO TAG cTipREP TO (oDp:cPathCrp+cTipREP+".cdx")
+      CLOSE ALL
+
+    ENDIF
+
+*** REGISTRO FINAL DEL REPORTE
+    cSql:="SELECT "+GetWhere("","'True'"      )+" AS LPRINT ,"+;
+                    GetWhere("",oDp:cForInv   )+" AS CTIPREP,"+;
+                    GetWhere("",cMonRep       )+" AS CMONREP,"+;
+                    GetWhere("",oDp:cMoneda   )+" AS CMONNAC,"+;
+                    GetWhere("",oDp:cMonedaExt)+" AS CMONEXT "+;
+          "FROM DPDOCCLI LIMIT 1"
+
+    oGenRep:cSql:=cSql
+    IF !oGenRep:OutPut(.T.)
+      RETURN .F.
+    ENDIF
+
+RETURN NIL
+//EOF()

@@ -1,0 +1,475 @@
+// 'name': 'dpdeblot'
+// 'description': 'Imprimir Documento en LPT - FORMA LIBRE'
+// 'category': 'Ventas'
+// 'depends': ['DPFACTURAV']
+// 'data': ['DPDOCCLI','DPMOVINV']
+// 'versions': '2021.02.18'
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN()
+  LOCAL oBtn, oFont, oFontB, oFontG 
+  LOCAL cFileEdt:="forms\impdeblot.edt",;
+        cTitle  :="Impresion de Notas de Debito Por Lote"  
+
+  DEFINE FONT oFont  NAME "Arial" SIZE 0, -14
+  DEFINE FONT oFontB NAME "Arial" SIZE 0, -14 BOLD 
+  DEFINE FONT oFontG NAME "Arial" SIZE 0, -16
+
+  oWnd:=DPEDIT():New(cTitle,cFileEdt,"oWnd",.T.) //,.T.
+  oWnd:CreateWindow(NIL,1,550,300,480)
+
+  oWnd:cNumIni:=SqlIncremental("DPDOCCLI","DOC_NUMERO",+;
+    " DOC_TIPTRA    "+GetWhere("=",          "D")+;
+    " AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+    " AND DOC_TIPDOC"+GetWhere("=",        "DEB")+;
+    " AND DOC_FCHIMP"+GetWhere("<>",    CTOD("")))
+
+  oWnd:cNumFis:=SqlIncremental("DPDOCCLI","DOC_NUMFIS",+;
+    " DOC_TIPTRA    "+GetWhere("=",          "D")+;
+    " AND DOC_CODSUC"+GetWhere("=",oDp:cSucursal)+;
+    " AND (DOC_TIPDOC='CRE' OR DOC_TIPDOC='DEB')"+;
+    " AND DOC_SERFIS"+GetWhere("=",          "N")+;
+    " AND DOC_MODFIS"+GetWhere("=","Notas"))
+
+  oWnd:cNumFin:=SPACE(10)
+  oWnd:nRecord:=0
+  oWnd:lActivo:=.T.
+  oWnd:Test:=.T.
+  oWnd:nValCam:=0
+
+//PARA PRUEBAS
+  //oWnd:cNumIni:='0000097007'
+  //oWnd:cNumFin:='0000097007'
+
+  @ 02,01 GET oWnd:oNumIni VAR oWnd:cNumIni;
+      VALID CERO(oWnd:cNumIni,NIL,.T.);
+      WHEN .F.;
+      FONT oFont SIZE 48,10
+
+  @ oWnd:oNumIni:nTop-10,oWnd:oNumIni:nLeft;
+      SAY "Numero Desde: " PIXEL;
+      FONT oFontB SIZE 90,07
+
+  @ 02,10 GET oWnd:oNumFin VAR oWnd:cNumFin;
+      VALID CERO(oWnd:cNumFin,NIL,.T.);
+      FONT oFont SIZE 48,10
+
+  @ oWnd:oNumFin:nTop-10,oWnd:oNumFin:nLeft;
+      SAY "Numero Hasta: " PIXEL;
+      FONT oFontB SIZE 90,07
+
+  @ 02,21 GET oWnd:oNumFis VAR oWnd:cNumFis;
+      VALID CERO(oWnd:cNumFis,NIL,.T.);
+      WHEN .F.;
+      FONT oFont SIZE 48,10
+
+  @ oWnd:oNumFis:nTop-10,oWnd:oNumFis:nLeft;
+      SAY "Numero de Control: " PIXEL;
+      FONT oFontB SIZE 90,07
+
+  @ 3,01 METER oWnd:oMeter VAR oWnd:nRecord;
+          SIZE 220,15
+
+  @ 4,15 SBUTTON oBtn;
+           LEFT PROMPT "Ejecutar";
+           FILE "BITMAPS\RUN.BMP";
+           ACTION (oWnd:IMPRIMIR());
+           FONT oFontG SIZE 45,20 NOBORDER;
+           COLORS CLR_BLACK, {CLR_WHITE, CLR_HGRAY, 1}
+
+  @ 4,25 SBUTTON oBtn;
+           LEFT PROMPT "Cerrar";
+           FILE "BITMAPS\XSALIR.BMP";
+           ACTION (oWnd:Close());
+           FONT oFontG SIZE 45,20 NOBORDER;
+           COLORS CLR_BLACK, {CLR_WHITE, CLR_HGRAY, 1}
+
+  @ 5,01 CHECKBOX oWnd:lActivo PROMPT "Vista Previa"
+
+  oWnd:Activate()
+  oWnd:oNumFin:SetFocus()
+
+RETURN NIL
+
+**************************************************************
+FUNCTION IMPRIMIR()
+  LOCAL aData, I:=0, J:=0, oDocCli, oDocAfe, cMemo, cOutLpt:=IIF(oDp:cSucursal="000002","LPT2","LPT3")
+  LOCAL cCodSuc:=oDp:cSucursal, cTipDoc:="DEB",cDocTipAfe:="Documento"
+  LOCAL cInvImpPvp, cMovImpPro, cInvIvaPer, cNumero, lValidar 
+  LOCAL nTotImpTra:=0, nTotBasPer:=0, nTotIvaPer:=0, nTotBasNet:=0, nTotDtcVta:=0 
+  LOCAL nTotTasIva:=0, nTotIvaVta:=0, nTotPvpVta:=0, nTotImpNac:=0, nLineas:=6
+
+  oWnd:nRecord:=0
+
+    IF (IIF(oDp:cSucursal="000002","LPT2","LPT3")$cOutLpt .AND. !ISPRINTER())
+      //IF cOutLpt <> "LPT2" .AND. !ISPRINTER()
+      MensajeErr("Impresora "+cOutLpt+" no está en Línea, Revise papel","Impresora Fuera de Linea")
+      RETURN .F.
+    ENDIF
+
+    //Consulta para el Encabezado y Pie de Pagina del Documento
+    oDocCli:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_CODIGO,DOC_NUMERO,DOC_FECHA,DOC_TIPAFE,DOC_FACAFE,DOC_NETO,DOC_DOCORG,DOC_BASNET,"+;
+                       "DOC_VALCAM,DOC_ACT,CLI_NOMBRE,CLI_RIF,CLI_NIT,CLI_LICENC,"+;
+	                   "CONCAT(TRIM(CLI_DIR1),' ',TRIM(CLI_DIR2),' ' ,TRIM(CLI_DIR3),' ' ,TRIM(CLI_ESTADO),' ' ,TRIM(CLI_MUNICI)) AS CLI_DIR1,"+;
+	                   "CONCAT(TRIM(CLI_AREA),' ',TRIM(CLI_TEL1),' ',TRIM(CLI_CELUL1)) AS CLI_TEL1 "+;
+                       "FROM DPDOCCLI "+;
+                       "INNER JOIN DPCLIENTES ON DOC_CODIGO=CLI_CODIGO "+;
+                       "WHERE DOC_TIPTRA"+GetWhere("=" ,         "D")+;
+                       " AND DOC_CODSUC "+GetWhere("=" ,     cCodSuc)+;
+                       " AND DOC_TIPDOC "+GetWhere("=" ,     cTipDoc)+;
+                       " AND DOC_NUMERO "+GetWhere(">=",oWnd:cNumIni)+;
+                       " AND DOC_NUMERO "+GetWhere("<=",oWnd:cNumFin)+;
+                       " AND DOC_EDICIO "+GetWhere("=",          .F.)+;
+                       " AND DOC_FCHIMP "+GetWhere("=",     CTOD(""))+;
+                       " ORDER BY DOC_NUMERO",.T.)
+    //oDocCli:Browse()
+
+    VSECUENCIA() // Validar que no Exista Salto en Numeracion o Documentos Anulados
+    IF !lValidar
+      RETURN .F.
+    ENDIF
+
+    //Inicio de la Secuncia para Impresion
+    oWnd:oMeter:SetTotal(oDocCli:RecCount())
+    oDocCli:GoTop()
+
+    WHILE !oDocCli:Eof()
+      STORE 0 TO nTotImpTra,nTotBasPer,nTotIvaPer,nTotBasNet,nTotDtcVta,nTotTasIva,nTotIvaVta,nTotPvpVta,nTotImpNac
+
+      //Consulta para Informacion del Documento Afectado
+      oDocAfe:=OpenTable("SELECT DOC_CODSUC,DOC_TIPDOC,DOC_NUMERO,DOC_FECHA,DOC_NETO "+;
+						 "FROM DPDOCCLI "+;
+						 "WHERE DOC_TIPTRA"+GetWhere("=",               "D")+;
+						 " AND DOC_CODSUC "+GetWhere("=",oDocCli:DOC_CODSUC)+;
+						 " AND DOC_TIPDOC "+GetWhere("=",oDocCli:DOC_TIPAFE)+;
+						 " AND DOC_CODIGO "+GetWhere("=",oDocCli:DOC_CODIGO)+;
+						 " AND DOC_NUMERO "+GetWhere("=",oDocCli:DOC_FACAFE)+;
+						 " AND DOC_ACT = 1",.T.)
+
+      IF oDocAfe:DOC_TIPDOC="CRE"
+        cDocTipAfe:=" Credito "
+      ENDIF
+
+      IF oDocAfe:DOC_TIPDOC="DEB"
+        cDocTipAfe:="  Debito "
+      ENDIF
+
+      IF oDocAfe:DOC_TIPDOC="FAV"
+        cDocTipAfe:=" Factura "
+      ENDIF
+
+      IF oDocAfe:DOC_TIPDOC="FAB"
+        cDocTipAfe:=" Factura B"
+      ENDIF
+
+//SPACE(20)+CHR(27)+CHR(69)+"NOTA DE DEBITO Nro. :"+oDocCli:DOC_NUMERO+CHR(27)+CHR(70)+CRLF+;
+
+***ENCABEZADO
+      cMemo:=" "+CHR(15)+CRLF+CRLF+;
+      SPACE(125)+"NOTA DE DEBITO Nro. :"+oDocCli:DOC_NUMERO+CRLF+;
+      "  "+PADR("Cliente: "+oDocCli:CLI_MARCA,70)+PADR("RIF/CI: "+oDocCli:CLI_RIF,30)+CRLF+;
+      "  "+PADR("Codigo:"+oDocCli:DOC_CODIGO,20)+SPACE(20)+PADR("Licencia: "+oDocCli:CLI_LICENC,30)+;
+	 IIF(oDocCli:DOC_CODSUC="000003","Lugar de Emision: Lecherias","Lugar de Emision: Lecherias")+SPACE(06)+"Fecha Emision: "+DTOC(oDocCli:DOC_FECHA)+CRLF+;
+      "  "+PADR("Direccion: "+oDocCli:CLI_DIR1,120)+CRLF+;
+      "  "+PADR("Telf.: "+oDocCli:CLI_TEL1,35)+" "+cDocTipAfe+PADR(" Nro: "+oDocAfe:DOC_NUMERO,16)+"       "+PADR("Monto: "+TRAN(oDocAfe:DOC_NETO,"9,999,999,999,999.99"),30)+SPACE(03)+"Fecha Fac: "+DTOC(oDocAfe:DOC_FECHA)+CRLF+;
+      " "+"====================================================================================================================================="+" "+CRLF+;
+      " "+IIF(oDocCli:DOC_DOCORG="V",+;
+      " CODIGO     CANT   UND  DESCRIPCION DEL PRODUCTO                  CAP.   IMPUESTO PVP IMP.PROD.EXP.  PRECIO UNT.     PRECIO TOTAL.    ",+;
+      "                   DESCRIPCION DEL CONCEPTO                                              PRECIO BASE.           PRECIO TOTAL.        ")+" "+CRLF+;
+      " "+"====================================================================================================================================="+" "+;
+      IIF(oDocCli:DOC_DOCORG = "V","",CRLF)
+
+      oDocAfe:End()
+
+***CONTENIDO
+      //Consulta para el Detalle del Documento en DPMOVINV y en DPDOCCLICTA
+      IF oDocCli:DOC_DOCORG = "V"
+        aData:=ASQL("SELECT MOV_CODIGO,MOV_UNDMED,MOV_CANTID,MOV_CXUND,MOV_IVA,MOV_IMPOTR,MOV_IMPPRO,"+;
+                    "MOV_EXPEND,MOV_BANDA,MOV_PRECIO,MOV_DESCUE,MOV_TOTAL,MOV_BASPER,MOV_IMPTRA,"+;
+                    "INV_CAPACI,INV_DESCRI,INV_IMPPVP,INV_PREPER "+;
+                    "FROM DPMOVINV "+;
+                    "INNER JOIN DPINV ON MOV_CODIGO=INV_CODIGO "+;
+                    "WHERE MOV_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+;
+                    " AND MOV_TIPDOC "+GetWhere("=",oDocCli:DOC_TIPDOC)+;
+                    " AND MOV_DOCUME "+GetWhere("=",oDocCli:DOC_NUMERO)+;
+                    " AND MOV_TIPO='I' AND MOV_INVACT=1")
+        //ViewArray(aData)
+
+        FOR  I=1 TO LEN(aData)
+          //Variables de Impuestos de Licores
+          //Modificado por Autorizacion del Sr. Arnoldo para mostrar precios de impuestos unitarios -28022017
+          //ORIGINAL EYNG        cInvImpPvp = DECIMAL(TRAN(ROUND(aData[I,6],2),"99,999.99"))
+          //ORIGINAL EYNG        cMovImpPro = DECIMAL(TRAN(ROUND(aData[I,7]+aData[I,8]+aData[I,9],3),"999.999"))
+          //Modificacion para eliminar la linea de cInvIvaPer por Autorizacion del Sr. Arnoldo -21042017
+          //ORIGINAL EYNG        cInvIvaPer = IIF(aData[I,13] > 0,"PVP:"+DECIMAL(TRAN(ROUND(aData[I,13],3),"999,999.999"))," ")
+
+          cInvImpPvp = DECIMAL(TRAN(ROUND(aData[I,6]/aData[I,3],2),"99,999,999.99"))  //Ampliacion del campo 12/11/2017 *eyng*
+          cMovImpPro = DECIMAL(TRAN(ROUND((aData[I,7]+aData[I,8]+aData[I,9])/aData[I,3],3),"999.999"))
+          cInvIvaPer = IIF(aData[I,13] > 0," "," ")  
+
+          cMemo:=cMemo+;
+          IIF(Empty(cMemo),"",CRLF)+;
+          SPACE(2)+PADR(aData[I,1], 10)+;                             // Columna - Codigo 
+          SPACE(1)+DECIMAL(TRAN(aData[I,3], "9,999"))+;               // Columna - Cantidad
+          SPACE(2)+PADR(aData[I,2], 3)+;                              // Columna - Unidad
+          SPACE(2)+PADR(aData[I,16], 40)+;                            // Columna - Descripcion
+          SPACE(2)+DECIMAL(TRAN(aData[I,15], "9.999"))+;              // Columna - Capacidad
+          SPACE(2)+IIF(cCodSuc="000002", SPACE(7), cInvImpPvp)+;      // Columna - Impuesto PVP (MOV_IMPOTR)
+          SPACE(2)+IIF(cCodSuc="000002", SPACE(7), cMovImpPro)+;      // Columna - Produccion+Expedicion+Banda
+          SPACE(1)+DECIMAL(TRAN(aData[I,10],   "9,999,999,999.99"))+; // Columna - Precio Unitario
+          SPACE(1)+DECIMAL(TRAN(aData[I,12], "999,999,999,999.99"))+; // Columna - Precio Total
+          ""
+
+          //Acumula Saldos Totales de DPMOVINV
+          nTotImpTra := nTotImpTra+aData[I,14]
+          nTotTasIva := IIF(aData[I,5]>0,aData[I,5],nTotTasIva)
+          nTotBasPer := nTotBasPer+ROUND(aData[I,13],2)
+          nTotIvaPer := nTotIvaPer+ROUND(PORCEN(aData[I,13],aData[I,5]),2)
+          nTotBasNet := nTotBasNet+aData[I,12]
+          nTotIvaVta := nTotIvaVta+ROUND(PORCEN(aData[I,12],aData[I,5]),2)
+          nTotPvpVta := nTotPvpVta+aData[I,6]
+          nTotImpNac := nTotImpNac+ROUND(aData[I,7]+aData[I,8]+aData[I,9],2)
+
+        NEXT I
+      ELSE
+        aData:=ASQL("SELECT CCD_DESCRI,CCD_MONTO,CCD_TIPIVA,CCD_PORIVA "+;
+                    "FROM DPDOCCLICTA "+;
+                    "WHERE CCD_TIPTRA"+GetWhere("=",               "D")+;
+                    " AND CCD_CODSUC "+GetWhere("=",oDocCli:DOC_CODSUC)+;
+                    " AND CCD_TIPDOC "+GetWhere("=",oDocCli:DOC_TIPDOC)+;
+                    " AND CCD_NUMERO "+GetWhere("=",oDocCli:DOC_NUMERO)+;
+                    " AND CCD_ACT = 1",.T.)
+        //ViewArray(aData)
+
+        FOR I=1 TO LEN(aData)
+          cMemo:=cMemo+;
+          IIF(Empty(cMemo),"",CRLF)+;
+          SPACE(06)+PADR(aData[I,1],60)+;                                 // Columna - Descripcion
+          SPACE(20)+DECIMAL(TRAN(aData[I,2],"9,999,999,999,999.99"))+;    // Columna - Precio Unitario
+          SPACE(05)+DECIMAL(TRAN(aData[I,2],"9,999,999,999,999.99"))      // Columna - Precio Total
+
+          // Acumula Saldos Totales de DPDOCCLICTA
+          nTotBasNet := nTotBasNet+aData[I,2]
+          nTotTasIva := IIF(aData[I,4]>0,aData[I,4],nTotTasIva)
+          nTotIvaVta := nTotIvaVta+ROUND(PORCEN(aData[I,2],aData[I,4]),2)
+        NEXT I
+      ENDIF
+
+      nLineas := nLineas-LEN(aData)
+
+      //? LEN(aData),nLineas
+   
+      FOR J=1 TO nLineas
+        cMemo:=cMemo+CRLF
+      NEXT J
+
+      //Inicializar tamaño de la pagina
+      nLineas:=6
+
+***PIE DE PAGINA
+      //Variables para Totales
+
+      //Obtener el Valor Cambiario del Documento Original
+      oWnd:nValCam:=SQLGET("DPDOCCLI","DOC_VALCAM","DOC_TIPDOC"+GetWhere("=",oDocAfe:DOC_TIPDOC)+" AND "+;
+                                      "DOC_NUMERO"+GetWhere("=",oDocAfe:DOC_NUMERO)+" AND "+;
+                                      "DOC_TIPTRA='D' ")
+
+      //Validar que el valor cambiario no sea igual a cero
+      IF oWnd:nValCam = 0 
+        oWnd:nValCam:=oDocCli:DOC_VALCAM
+        IF oWnd:nValCam = 0
+          oWnd:nValCam = 1
+        ENDIF
+      ENDIF
+
+      IF (oDocCli:DOC_DOCORG="V")
+        nTotImpTra = "Impuesto Trasladable "+SPACE(21)+DECIMAL(TRAN(nTotImpTra,"9,999,999.99"))
+        nTotIvaPer = "IVA Percibido        "+TRAN(nTotTasIva,"99.99")+" % SOBRE BS."+DECIMAL(TRAN(nTotBasPer,"9,999,999,999.99"))+" "+DECIMAL(TRAN(nTotIvaPer,"9,999,999,999.99"))
+      ELSE
+        nTotImpTra = ""
+        nTotIvaPer = "" 
+      ENDIF
+
+      IF (cCodSuc="000001")
+        cMemo:=cMemo+;
+        CRLF+CRLF+;
+        SPACE(55)+nTotImpTra+CRLF+;  // Total Impuesto Trasladado
+        SPACE(55)+nTotIvaPer+CRLF    // Total Iva Percibido 
+      ENDIF
+
+      cMemo:=cMemo+;
+      SPACE(84)+"Sub - Total               : "+DECIMAL(TRAN(nTotBasNet,"9,999,999,999,999.99"))+CRLF+;                                  // Total Base Neto
+      SPACE(84)+"Total Descuento           : "+DECIMAL(TRAN(nTotDtcVta,"9,999,999,999,999.99"))+CRLF+;                                  // Total Descuento
+      SPACE(84)+"Base Imponible            : "+DECIMAL(TRAN(oDocCli:DOC_BASNET,"9,999,999,999,999.99"))+CRLF+;                          // Total Imponible
+      SPACE(84)+"Total Impuesto P.V.P      : "+DECIMAL(TRAN(nTotPvpVta,"9,999,999,999,999.99"))+CRLF+;                                  // Total Impuesto PVP
+      SPACE(08)+"______________"+SPACE(20)+"______________"+;
+      SPACE(28)+"Total Impuesto Prod y Exp.: "+IIF(cCodSuc="000002","",DECIMAL(TRAN(nTotImpNac,"9,999,999,999,999.99")))+CRLF+;         // Total Impuesto de Produccion
+      SPACE(10)+" APROBADO "+SPACE(24)+"VERIFICADO"+;
+      SPACE(30)+"Total I.V.A. "+DECIMAL(TRAN(nTotTasIva,"99.99"))+"%       : "+DECIMAL(TRAN(nTotIvaVta,"9,999,999,999,999.99"))+CRLF+;  // Total Iva
+      SPACE(57)+"Referencia:"+DECIMAL(TRAN(oDocCli:DOC_NETO/oDocCli:DOC_VALCAM,"999,999.99"))+;
+      SPACE(06)+"TOTAL A ADEBITAR          : "+DECIMAL(TRAN(oDocCli:DOC_NETO,"9,999,999,999,999.99"))+CRLF+;                            // Total Neto
+      CRLF+CRLF+CRLF+CRLF+CRLF+CHR(18)
+
+      oWnd:oMeter:Set(oDocCli:RecNo())
+
+      //Visualizar en Vista Previa en Pantalla
+      IF oWnd:lActivo
+        PANTALLA(cMemo,cOutLpt)
+      ELSE
+        PRINTLPT(cMemo,cOutLpt)
+      ENDIF
+
+      oDocCli:DbSkip()
+    ENDDO
+    oDocCli:End()
+
+RETURN .T.
+
+**************************************************************
+FUNCTION DECIMAL(cTexto)
+  cTexto:=strtran(cTexto,",","-")
+  cTexto:=strtran(cTexto,".",",")
+  cTexto:=strtran(cTexto,"-",".")
+RETURN cTexto
+
+**************************************************************
+FUNCTION PANTALLA(cMemo,cOutLpt)
+  LOCAL oFont,oFontB,oDlg,oBtn,oMemo
+  LOCAL nTop:=100,nLeft:=10,nAncho:=1150,nAlto:=600,nClrPane1:=16774636,cTitulo:="NOTA DE DEBITO"
+
+  DEFINE FONT oFont   NAME "Courier New" SIZE 0, -12 BOLD
+  DEFINE FONT oFontB  NAME "Arial"       SIZE 0, -14 BOLD
+
+  DEFINE DIALOG oDlg TITLE cTitulo;
+    COLOR NIL, 16773862
+
+  @ 00,00 GET oMemo  VAR cMemo;
+    MEMO SIZE 80,80; 
+    READONLY;
+    FONT oFont
+
+  @ 15.0,65 BUTTON oBtn PROMPT " Imprimir "; 
+    FONT oFontB;
+    SIZE 40,14;
+    ACTION (MsgRun("Imprimiendo","Por Favor Espere",{||PRINTLPT(cMemo,cOutLpt)}),oDlg:End())
+
+  @ 15.0,75 BUTTON " Cerrar "; 
+    FONT oFontB;
+    SIZE 40,14;
+    ACTION oDlg:End()
+
+  ACTIVATE DIALOG oDlg ON INIT (oDlg:Move(nTop,nLeft,nAncho,nAlto,.T.),;
+    oMemo:SetSize(nAncho-10,nAlto-70,.T.),;
+    oMemo:SetColor(NIL,12713983),;
+    DPFOCUS(oBtn),.F.)  
+
+RETURN .T.
+
+**************************************************************
+FUNCTION PRINTLPT(cMemo,cOutLpt)
+  LOCAL cWhere
+
+  cWhere:="DOC_TIPTRA"+GetWhere("=",               "D")+;
+          " AND DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+;
+          " AND DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPDOC)+;
+          " AND DOC_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO)+;
+          " AND DOC_NUMERO"+GetWhere("=",oDocCli:DOC_NUMERO)
+
+  IF oWnd:Test
+    //Asigna Valor Cambiario del Documento Original
+    SqlUpdate("DPDOCCLI","DOC_VALCAM",oWnd:nValCam,cWhere)
+
+    // Marca la Nota de Debito Como Impresa
+    SqlUpdate("DPDOCCLI","DOC_FCHIMP",oDp:dFecha,cWhere)
+
+    // Asigna la Serie Fiscal
+    SqlUpdate("DPDOCCLI","DOC_MODFIS","Notas",cWhere)
+
+    // Asigna la Letra de la Serie Fiscal
+    SqlUpdate("DPDOCCLI","DOC_SERFIS","N",cWhere)
+
+    // Asigna el Numero de Paginas
+    SqlUpdate("DPDOCCLI","DOC_NUMPAG",1,cWhere)
+
+    // Asigna que fue Impresa
+    SqlUpdate("DPDOCCLI","DOC_IMPRES",1,cWhere)
+
+    // Asigna el Numero Fiscal
+    SqlUpdate("DPDOCCLI","DOC_NUMFIS",oWnd:cNumFis,cWhere)
+    oWnd:cNumFis:=StrZero(Val(oWnd:cNumFis)+1,10)
+  ENDIF
+
+  Set(24,cOutLpt,.T. )
+  Set(23,"ON" )
+
+    cMemo:=ANSITOOEM(cMemo)
+    QOut(cMemo)
+
+  Set(23,"OFF" )
+  Set PRINT OFF
+  Set PRINT TO
+
+RETURN .T.
+
+**************************************************************
+FUNCTION VSECUENCIA()
+  LOCAL oDocChk
+
+    oDocCli:GoTop()
+    cNumero:=oWnd:cNumIni
+    lValidar:=.T.
+  
+    WHILE !oDocCli:Eof()
+      IF oDocCli:DOC_NUMERO>cNumero
+        MensajeErr("Documento "+cNumero+" (Mayor): Debe Desbloquear","Validacion de Documento")
+        oDocCli:End()
+        lValidar:=.F.
+        RETURN lValidar
+      ENDIF
+
+      IF cNumero>oDocCli:DOC_NUMERO
+        MensajeErr("Documento "+oDocCli:DOC_NUMERO+" (Menor): Debe Desbloquear","Validacion de Documento")
+        oDocCli:End()
+        lValidar:=.F.
+        RETURN lValidar
+      ENDIF
+
+      IF oDocCli:DOC_ACT=0
+        MensajeErr("Documento "+cNumero+" (Anulado): Debe Reactivar","Validacion de Documento")
+        oDocCli:End()
+        lValidar:=.F.
+        RETURN lValidar
+      ENDIF
+
+      oDocChk:=OpenTable("SELECT DOC_NUMERO FROM DPDOCCLI WHERE DOC_TIPTRA='D' AND DOC_ACT=1 "+;
+                         "AND DOC_CODSUC"+GetWhere("=",oDocCli:DOC_CODSUC)+" "+;
+                         "AND DOC_TIPDOC"+GetWhere("=",oDocCli:DOC_TIPAFE)+" "+;
+                         "AND DOC_NUMERO"+GetWhere("=",oDocCli:DOC_FACAFE)+" "+;
+                         "AND DOC_CODIGO"+GetWhere("=",oDocCli:DOC_CODIGO),.T.)
+
+      IF oDocChk:RecCount()=0
+        MensajeErr("Nota de Debito Nro: "+oDocCli:DOC_NUMERO+" "+CRLF+;
+                   "Presenta Inconsistencia Con El Documento Afectado"+;
+                   "Tipo: "+oDocCli:DOC_TIPAFE+" Numero: "+oDocCli:DOC_FACAFE,"Validacion de Documento")
+        oDocCli:End()
+        oDocChk:End()
+        lValidar:=.F.
+        RETURN lValidar
+      ENDIF
+
+      oDocChk:End()
+
+      IF oDocCli:DOC_NUMERO=cNumero
+        cNumero:=StrZero((Val(cNumero)+1),10)
+        oDocCli:DbSkip()
+      ENDIF
+
+    ENDDO
+
+RETURN lValidar
+
+**************************************************************
+FUNCTION CORREGIR()
+RETURN .T.
+//EOF()
