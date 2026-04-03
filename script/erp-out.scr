@@ -1,0 +1,479 @@
+// "NAME": "ERP-OUT"
+// "DESCRIPTION": "Generar ERP OUT"
+// "CATEGORY": "Tributacion"
+// "DEPENDS": ["DPMENU"]
+// "DATA": ["DPDOCPRO"]
+// "VERSION": "2023.01.20"
+
+#INCLUDE "DPXBASE.CH"
+
+FUNC MAIN()
+  LOCAL oBtn,oFont,cModelo:="",aSeries:={},oSay
+  LOCAL cTipDoc:="PRT",cWhere,dFecha,oData
+  LOCAL dDesde,dHasta,cRefere,cLibCom,cTitle
+  oDp:dDesde:=FCHINIMES(oDp:dFecha)
+  oDp:dhasta:=FCHFINMES(oDp:dFecha)
+  cTitle:="Archivos de Salida para Denario (ERP-OUT)"
+
+  DPEDIT():New(cTitle,"forms\ERP-OUT.edt","oLibTxt",.T.)
+
+  oLibTxt:dDesde  :=FCHINIMES(oDp:dFecha)
+  oLibTxt:dHasta  :=FCHFINMES(oDp:dFecha)
+  oLibTxt:nRecord :=0
+  oLibTxt:cCodSuc :=oDp:cSucursal
+  oLibTxt:nRecord :=0
+  oData:=DATASET("PRGEXPORT","PC")
+  oLibTxt:oData:=oData
+  oLibTxt:oEmpresas:=oPenTable("SELECT * FROM DPEMPRESA WHERE EMP_CODIGO > 0 ORDER BY EMP_CODIGO",.T.)
+  oLibTxt:cEmpresa:=SPACE(5)
+ // oLibTxt:cFileTxt:=CURDRIVE()+":\"+CURDIR()+PADR("\temp\enterprise.txt",400)
+  oLibTxt:cDir   :=STRTRAN(PADR(oData:Get("CPATH","C:"),60),"\\","\")       
+
+  @ 3,2 SAY "Desde:" RIGHT
+  @ 3,20 SAY "Hasta:" RIGHT
+
+  @ 4.1,1 BMPGET oLibTxt:oDesde VAR oLibTxt:dDesde;
+                 NAME "BITMAPS\CALENDAR.BMP";
+                 WHEN .T.;
+                 ACTION (LbxDate(oLibTxt:oDesde ,oLibTxt:dDesde));
+                 SIZE 48,10
+
+  @ 4.1,10 BMPGET oLibTxt:oHasta VAR oLibTxt:dHasta;
+                 NAME "BITMAPS\CALENDAR.BMP";
+                 WHEN .T.;
+                 ACTION (LbxDate(oLibTxt:oHasta ,oLibTxt:dHasta));
+                 SIZE 48,10
+
+  
+  @ 7,2 SAY oLibTxt:oSayRecord PROMPT "Registros:"
+
+// SUCURSAL
+  @ 2.1,10 BMPGET oLibTxt:oCodSuc VAR oLibTxt:cCodSuc;
+                 VALID CERO(oLibTxt:cCodSuc,NIL,.T.) .AND.;
+                            oLibTxt:FindCodSuc();
+                 WHEN .T.;
+                 NAME "BITMAPS\FIND.BMP";
+                 ACTION (oDpLbx:=DpLbx("DPSUCURSAL",NIL,NIL),;
+                         oDpLbx:GetValue("SUC_CODIGO",oLibTxt:oCodSuc));
+                 SIZE 48,10
+
+  @ 2.1,20 SAY oLibTxt:oSucNombre PROMPT SQLGET("DPSUCURSAL","SUC_DESCRI","SUC_CODIGO"+GetWhere("=",oLibTxt:cCodSuc));
+            UPDATE
+
+  @ 9,01 METER oLibTxt:oMeter VAR oLibTxt:nRecord
+
+  @ 2.1,1 SAY GetFromVar("{oDp:xDPSUCURSAL}")+":"
+
+  @ 5,1 SAY "Nombre y Ubicacion del Archivo:"
+
+
+// Campo : cFilexml
+// Uso   : Dirección del Archivo
+
+ // @ 6.5,1      BMPGET oLibTxt:oFileTxt    VAR oLibTxt:cFileTxt  ;
+             NAME "BITMAPS\FIND.BMP";
+             ACTION  (cFile:=cGetFile32("Fichero(*.txt) |*.xml|Ficheros (*.txt) |*.txt",;
+                     "Seleccionar Archivo (*.txt)",1,cFilePath(oLibTxt:cFileTxt),.f.,.t.),;
+                     cFile:=STRTRAN(cFile,"/","/"),;
+                     oLibTxt:cFileTxt:=IIF(!EMPTY(cFile),cFile,oLibTxt:cFileTxt),;
+                     oLibTxt:oFileTxt:KeyBoard(13));
+                     SIZE 200,10
+
+
+ @ 6.5,01 BMPGET oLibTxt:oDir VAR oLibTxt:cDir NAME "BITMAPS\FOLDER5.BMP";
+                          ACTION (cDir:=cGetDir(oLibTxt:cDir),;
+                          IIF(!EMPTY(cDir),oLibTxt:cDir:=PADR(cDir,60),NIL),DPFOCUS(oLibTxt:oDir))
+
+
+
+
+
+
+
+
+   oLibTxt:Activate({||oLibTxt:IniBar()})
+
+RETURN .t.
+
+// ================================================================
+// BARRA DE BOTONES (sin cambios)
+// ================================================================
+FUNCTION IniBar()
+   LOCAL oCursor,oBar,oBtn,oFont,oCol
+   LOCAL oDlg:=oLibTxt:oDlg
+   LOCAL nLin:=330
+
+   DEFINE CURSOR oCursor HAND
+   DEFINE BUTTONBAR oBar SIZE 52-15,60-15 OF oDlg 3D CURSOR oCursor
+   DEFINE FONT oFont  NAME oDp:cFont SIZE 0,oDp:nFont BOLD
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XRUN.BMP";
+          ACTION (CursorWait(),;
+                  oLibTxt:Exportar(oLibTxt:dDesde,oLibTxt:dHasta))
+
+   oBtn:cToolTip:="Ejecutar"
+
+   DEFINE BUTTON oBtn;
+          OF oBar;
+          NOBORDER;
+          FONT oFont;
+          FILENAME "BITMAPS\XSALIR.BMP";
+          ACTION oLibTxt:Close()
+
+   oBar:SetColor(CLR_BLACK,15724527)
+
+  AEVAL(oBar:aControls,{|o,n|o:SetColor(CLR_BLACK,15724527)})
+
+  //oLibTxt:HACERFECHA()
+
+RETURN .T.
+
+// ================================================================
+// FUNCIÓN PRINCIPAL DE EXPORTACIÓN (AHORA ORQUESTADORA)
+// ================================================================
+FUNCTION Exportar(dDesde, dHasta)
+   LOCAL cFchHor := CTOO(YEAR(oDp:dFecha),"C") + ;
+                    STRZERO(MONTH(oDp:dFecha),2) + ;
+                    STRZERO(DAY(oDp:dFecha),2) + ;
+                    LEFT(STRTRAN(TIME(),":",""),4)
+
+   DEFAULT dDesde := oLibTxt:dDesde, dHasta := oLibTxt:dHasta
+
+   oLibTxt:cDir := ALLTRIM(oLibTxt:cDir)
+   oLibTxt:cDir := PADR(oLibTxt:cDir + IIF(RIGHT(oLibTxt:cDir,1)="\","","\"),60)
+
+   oLibTxt:oData := DATASET("TABEXPORT","PC")
+   oLibTxt:oData:SET("cPath", ALLTRIM(oLibTxt:cDir))
+   oLibTxt:oData:End()
+
+   CursorWait()
+   oLibTxt:oSayRecord:SetText("Iniciando exportación Denario...")
+
+   // ------------------------------------------------------------
+   // Aquí agregas todos los archivos 
+   // ------------------------------------------------------------
+   oLibTxt:cEmpresa:=IIF(oDp:cRif = "J313129313", "00002", "00001")
+
+ 
+   /*
+   oLibTxt:ExportEnterpr(cFchHor)      // empresas
+   oLibTxt:ExportUnit(cFchHor)           //unidades de medida
+
+   oLibTxt:ExportBank(cFchHor)           //Bancos
+  
+
+   oLibTxt:ExportDocTyp(cFchHor)           //Tipos de Documento
+   oLibTxt:ExportDisCha(cFchHor)           //Canales de Distribucion
+   oLibTxt:ExportPayCon(cFchHor)           //Condiciones de Pago
+  */
+   oLibTxt:ExportWare(cFchHor)           //Almacenes
+  
+   oLibTxt:oSayRecord:SetText("¡Exportación finalizada correctamente!")
+   MsgInfo("Archivos TXT generados en:" + CRLF + ALLTRIM(oLibTxt:cDir))
+
+   CursorArrow()
+RETURN .T.
+
+// ================================================================
+// HELPER: Nombre de archivo (evita repetir la lógica de nombre)
+// ================================================================
+STATIC FUNCTION GetExpFile(cEmpresa,cType, cFchHor)
+   // Puedes cambiar el prefijo "00000" si cada archivo usa uno distinto
+   RETURN ALLTRIM(oLibTxt:cDir) + cEmpresa +"_" + cFchHor + "_" + UPPER(cType) + ".txt"
+
+FUNCTION GenArchivo(cFileTxt, cCampos, cDatos)
+   ferase(cFileTxt)
+
+   IF FILE(cFileTxt)
+      MensajeErr("No se pudo borrar el archivo " + cFileTxt + CRLF + ;
+                 "Posiblemente está abierto en otro programa.")
+      RETURN .F.
+   ENDIF
+
+   MemoWrit(cFileTxt, STRSQLOFF(cCampos + cDatos))
+   // ? "Archivo generado ? " + cFileTxt   // descomenta para debug
+RETURN .T.
+
+// ================================================================
+// EXPORT ENTERPRISE 
+// ================================================================
+FUNCTION ExportEnterpr(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt
+   LOCAL cCodEmp := IIF(oDp:cRif = "J313129313", "00002", "00001")
+   LOCAL cMunicipio := "Diego Bautista Urbaneja", cParroquia := "Lecheria"
+
+   cFileTxt := oLibTxt:GetExpFile("00000","ENTERPRISE", cFchHor)
+
+   cCampos := "co_enterprise;na_enterprise;lb_enterprise;nu_rif;em_enterprise;" + ;
+              "tx_address_fiscal;nu_phone;co_sector;na_sector;co_parish;na_parish;" + ;
+              "co_municipality;na_municipality;co_state;na_state;co_country;na_country;" + ;
+              "co_currency_default;enterprise_default;co_operation" + CRLF
+
+   cSql := "SELECT * FROM DPEMPRESA WHERE EMP_CODIGO > 0 ORDER BY EMP_CODIGO"
+   oTable := OpenTable(cSql, .T.)
+   //oLibTxt:oEmpresas:=OpenTable(cSql, .T.)
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+   oLibTxt:oEmpresas:GoTop()
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+      cLinea := '"' + cCodEmp + '";"' + ALLTRIM(oTable:EMP_NOMBRE) + '";"' + ALLTRIM(oTable:EMP_NOMBRE) + '";' + ;
+                '"' + ALLTRIM(oTable:EMP_RIF) + '";"cnunez@tutargetca.com";"' + ;
+                ALLTRIM(oDp:cDir1 + oDp:cDir2 + oDp:cDir3) + '";"' + ALLTRIM(oDp:cTel1) + '";' + ;
+                '0;"'+ALLTRIM(oDp:cCiudad) + '";0;"' + cParroquia+ '";0;"' + cMunicipio + '";0;"' + ALLTRIM(oDp:cDir4) + ;
+                '";0;"Venezuela";"USD";"Y";"I"'
+
+      cDatos += cLinea + CRLF
+
+      oTable:DbSkip()
+      //oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+  //  ?cdatos
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+// ================================================================
+// TEMPLATE EXPORT UNIT (unidades de medida)
+// ================================================================
+FUNCTION ExportUnit(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile("00000","UNIT", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+   denario.unit
+   co_unit          Código de la unidad (ej: "KG", "LT", "PZA")     varchar(10)
+   na_unit          Nombre completo de la unidad                     varchar(80)
+   co_enterprise   Código de la empresa  Este código debe varchar(30) NOT NULL
+   co_operation     I=Insertar/Actualizar   D=Eliminar               char(1)
+   */
+   // =====================================================================================
+
+   cCampos := "co_unit;na_unit;co_enterprise;co_operation" + CRLF
+
+   cSql := "SELECT DISTINCT UND_CODIGO,UND_DESCRI FROM DPINVMED INNER JOIN DPUNDMED WHERE IME_UNDMED=UND_CODIGO"  
+
+   oTable := OpenTable(cSql, .T.)
+  // OTABLE:BROWSE()
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+
+   //oLibTxt:oEmpresas:browse()
+   oLibTxt:oEmpresas:GoTop()
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+    oLibTxt:oEmpresas:GoTop()
+    FOR I=1 TO LEN(oLibTxt:oEmpresas:RecCount())
+      // ? AQUÍ CONSTRUYES LA LÍNEA SEGÚN LA ESPECIFICACIÓN DE DENARIO
+      cCodUni := ALLTRIM(oTable:UND_CODIGO)     
+      cNomUni := ALLTRIM(oTable:UND_DESCRI)     
+
+      cLinea := '"' + cCodUni + '";"' + cNomUni + '";"0' +oLibTxt:oEmpresas:EMP_CODIGO+'";' + '"I"'
+
+      cDatos += cLinea + CRLF
+      oLibTxt:oEmpresas:DbSkip()
+      NEXT I
+      oTable:DbSkip()
+      oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+
+
+// ================================================================
+// TEMPLATE EXPORT BANK (Bancos)
+// ================================================================
+FUNCTION ExportBank(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile("00000","BANK", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+   denario.bank
+   co_bank Código del banco [PK] varchar(30) NOT NULL
+   na_bank Nombre del banco varchar(80) NOT NULL
+   co_enterprise Código de la empresa.  Este código debe existir en el archivo ENTERPRISE varchar(30) NOT NULL
+   co_operation Tipo de operacion en la sincronizacion del registro Caracter(1)
+   */
+   // =====================================================================================
+
+   cCampos := "co_bank;na_bank;co_enterprise;co_operation" + CRLF
+
+   cSql := "SELECT BAN_CODIGO,BAN_NOMBRE FROM DPBANCOS"  
+
+   oTable := OpenTable(cSql, .T.)
+  // OTABLE:BROWSE()
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+
+   //oLibTxt:oEmpresas:browse()
+   oLibTxt:oEmpresas:GoTop()
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+    oLibTxt:oEmpresas:GoTop()
+    FOR I=1 TO LEN(oLibTxt:oEmpresas:RecCount())
+      // ? AQUÍ CONSTRUYES LA LÍNEA SEGÚN LA ESPECIFICACIÓN DE DENARIO
+      cCodUni := ALLTRIM(oTable:BAN_CODIGO)     
+      cNomUni := ALLTRIM(oTable:BAN_NOMBRE)     
+
+      cLinea := '"' + cCodUni + '";"' + cNomUni + '";"0' +oLibTxt:oEmpresas:EMP_CODIGO+'";' + '"I"'
+
+      cDatos += cLinea + CRLF
+      oLibTxt:oEmpresas:DbSkip()
+      NEXT I
+      oTable:DbSkip()
+      oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+
+
+// ================================================================
+// TEMPLATE EXPORT DOCUMENT_SALE_TYPE (Tipos de Documento)
+// ================================================================
+FUNCTION ExportDocTyp(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile("00000","DOCUMENT_SALE_TYPE", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+   co_document_sale_type Código del tipo de documento. varchar(30) NOT NULL
+   na_document_sale_type Nombre del tipo de documento. varchar(80) NOT NULL
+   co_enterprise Código de la empresa  Este código debe existir en el archivo ENTERPRISE. varchar(30) NOT NULL
+   co_operation Tipo de operacion en la sincronizacion del registro.  Caracter(1)
+   */
+   // =====================================================================================
+
+   cCampos := "co_document_type;na_document_sale_type;co_enterprise;co_operation" + CRLF
+
+   cSql := "SELECT TDC_TIPO,TDC_DESCRI FROM DPTIPDOCCLI WHERE TDC_TIPO IN ('FAV','CRE','DEB','PED')"  
+
+   oTable := OpenTable(cSql, .T.)
+  // OTABLE:BROWSE()
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+   oLibTxt:oEmpresas:GoTop()
+  // oLibTxt:oEmpresas:browse()
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+   
+    oLibTxt:oEmpresas:GoTop()
+    FOR I=1 TO LEN(oLibTxt:oEmpresas:RecCount())
+      // ? "AQUÍ CONSTRUYES LA LÍNEA SEGÚN LA ESPECIFICACIÓN DE DENARIO"
+      cCodUni := ALLTRIM(oTable:TDC_TIPO)   
+      cNomUni := ALLTRIM(oTable:TDC_DESCRI)     
+      //?oLibTxt:oEmpresas:EMP_CODIGO
+      cLinea := '"' + cCodUni + '";"' + cNomUni + '";"0' +oLibTxt:oEmpresas:EMP_CODIGO+'";' + '"I"'
+      cDatos += cLinea + CRLF
+      oLibTxt:oEmpresas:DbSkip()
+      NEXT I
+      oTable:DbSkip()
+      oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+
+
+// ================================================================
+// TEMPLATE EXPORT DISTRIBUTION_CHANNEL (Canales de distribucion)
+// Mayoristas, Detal
+// ================================================================
+FUNCTION ExportDisCha(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile(oLibTxt:cEmpresa,"DISTRIBUTION_CHANNEL", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+   */
+   // =====================================================================================
+
+   cCampos := "co_distribution_channel;na_distribution_channel;co_list;short_na_distribution_channel;co_enterprise;co_operation" + CRLF
+
+  cLinea:='"' +"001" +'";' +'"' +"UNICO" +'";"' +"NULL" +'";"' +"CANAL UNICO" +'";"' +oLibTxt:cEmpresa +'";"' +"I" +'"'
+  cDatos += cLinea + CRLF
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+
+
+// ================================================================
+// TEMPLATE EXPORT PAYMENT_CONDITION (Condiciones de Pago)
+// ================================================================
+FUNCTION ExportPayCon(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile(oLibTxt:cEmpresa,"PAYMENT_CONDITION", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+   co_payment_condition Codigo del tipo de condicion de pago varchar(30) NOT NULL
+   na_payment_condition Nombre del tipo de condicion de pago varchar(80) 
+   co_enterprise Código de la empresa. Este código debe existir en el archivo ENTERPRISE varchar(30) NOT NULL 
+   co_operation Tipo de operacion en la sincronizacion del registro Caracter(1)
+ 
+   */
+   // =====================================================================================
+
+   cCampos := "co_payment_condition;na_payment_condition;co_enterprise;co_operation" + CRLF
+
+   cSql := "SELECT CPG_DIAS,CPG_CODIGO FROM DPCONDPAGO"
+
+   oTable := OpenTable(cSql, .T.)
+  // OTABLE:BROWSE()
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+   
+
+      // ? "AQUÍ CONSTRUYES LA LÍNEA SEGÚN LA ESPECIFICACIÓN DE DENARIO"
+      cCodUni := CTOO(oTable:CPG_DIAS,"C")   
+      cNomUni := ALLTRIM(oTable:CPG_CODIGO)     
+      //?oLibTxt:oEmpresas:EMP_CODIGO
+      cLinea := '"' + cCodUni + '";"' + cNomUni + '";"0' +oLibTxt:cEmpresa+'";' + '"I"'
+      cDatos += cLinea + CRLF
+
+      oTable:DbSkip()
+      oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
+
+
+
+
+
+FUNCTION FINDCODSUC()
+   oLibTxt:oSucNombre:Refresh(.T.)
+
+   IF !oLibTxt:cCodSuc==SQLGET("DPSUCURSAL","SUC_CODIGO","SUC_CODIGO"+GetWhere("=",oLibTxt:cCodSuc))
+
+      EVAL(oLibTxt:oCodSuc:bAction)
+
+      RETURN .F.
+
+   ENDIF
+RETURN .T.
