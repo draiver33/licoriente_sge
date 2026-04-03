@@ -26,6 +26,8 @@ FUNC MAIN()
   oLibTxt:oData:=oData
   oLibTxt:oEmpresas:=oPenTable("SELECT * FROM DPEMPRESA WHERE EMP_CODIGO > 0 ORDER BY EMP_CODIGO",.T.)
   oLibTxt:cEmpresa:=SPACE(5)
+  oLibTxt:cMunicipio := "Diego Bautista Urbaneja"
+  oLibTxt:cParroquia := "Lecheria"
  // oLibTxt:cFileTxt:=CURDRIVE()+":\"+CURDIR()+PADR("\temp\enterprise.txt",400)
   oLibTxt:cDir   :=STRTRAN(PADR(oData:Get("CPATH","C:"),60),"\\","\")       
 
@@ -362,7 +364,7 @@ FUNCTION ExportDocTyp(cFchHor)
 
    cCampos := "co_document_type;na_document_sale_type;co_enterprise;co_operation" + CRLF
 
-   cSql := "SELECT TDC_TIPO,TDC_DESCRI FROM DPTIPDOCCLI WHERE TDC_TIPO IN ('FAV','CRE','DEB','PED')"  
+   cSql := "SELECT TDC_TIPO,TDC_DESCRI FROM DPTIPDOCCLI WHERE TDC_TIPO IN ('FAV','CRE','DEB','CON','DCO','PED')"  
 
    oTable := OpenTable(cSql, .T.)
   // OTABLE:BROWSE()
@@ -462,6 +464,55 @@ FUNCTION ExportPayCon(cFchHor)
    oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
 RETURN .T.
 
+// ================================================================
+// TEMPLATE EXPORT WAREHOUSE (Almacenes)
+// ================================================================
+FUNCTION ExportWare(cFchHor)
+   LOCAL cSql, oTable, cLinea, cDatos := "", cCampos, cFileTxt,I
+   LOCAL cCodUni, cNomUni   // ? variables de ejemplo, cámbialas según tus campos
+
+   cFileTxt := GetExpFile(oLibTxt:cEmpresa,"WAREHOUSE", cFchHor)
+
+   // ====================== ESPECIFICACIÓN DENARIO ======================
+   /*
+  
+ 
+   */
+   // =====================================================================================
+
+   cCampos := "co_warehouse;na_warehouse;lb_warehouse;tx_address;nu_phone;co_sector;"+;
+              "na_sector;co_parish;na_parish;"+;
+              "co_municipality;na_municipality;co_state;"+;
+              "na_state;co_country;na_country;co_enterprise;co_operation" + CRLF
+
+   cSql := "SELECT ALM_CODIGO,ALM_DESCRI FROM DPALMACEN WHERE ALM_ACTIVO=1"
+
+
+   oTable := OpenTable(cSql, .T.)
+  // OTABLE:BROWSE()
+   oLibTxt:oMeter:SetTotal(oTable:RecCount())
+   oTable:Gotop()
+   WHILE !oTable:Eof()
+   
+
+      // ? "AQUÍ CONSTRUYES LA LÍNEA SEGÚN LA ESPECIFICACIÓN DE DENARIO"
+      cCodUni := ALLTRIM(oTable:ALM_CODIGO)
+      cNomUni := ALLTRIM(oTable:ALM_DESCRI)     
+      //?oLibTxt:oEmpresas:EMP_CODIGO
+      cLinea := '"' + cCodUni + '";"' + cNomUni + '";"'  +cNomUni  +'";"' + "NULL" + '";"' +  "NULL"  + '";' + "0" +';"'+;
+                ALLTRIM(oDp:cCiudad) + '";'+"0" +';"' + oLibTxt:cParroquia +'";' + "0" +';"' + oLibTxt:cMunicipio+'";'+ "0"+';"'+;
+                ALLTRIM(oDp:cDir4)+'";' + "0" + ';"' + "Venezuela" +'";"' + oLibTxt:cEmpresa + '";' + '"I"'
+      cDatos += cLinea + CRLF
+
+
+
+      oTable:DbSkip()
+      oLibTxt:oMeter:Increment()
+   ENDDO
+   oTable:End()
+
+   oLibTxt:GenArchivo(cFileTxt, cCampos, cDatos)
+RETURN .T.
 
 
 
